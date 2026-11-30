@@ -176,8 +176,39 @@
           <a href="{% url 'admin-compliance-reviews' %}" class="submenu-link">Compliance Review</a>
           <a href="{% url 'admin-docs-approved' %}" class="submenu-link">Approved Documents</a>
           <a href="{% url 'admin-docs-all' %}?status=REJECTED" class="submenu-link">Rejected Documents</a>
-          <a href="{% url 'admin-support-integrations' %}" class="submenu-link">Customer Support Integrations</a>
           <a href="{% url 'admin-mobile-app-access-settings' %}" class="submenu-link">Mobile App Access (iPhone / iPad)</a>
+          <a href="{% url 'admin-app-update-settings' %}" class="submenu-link">App Update (Android / iPhone)</a>
+        </div>
+      </div>
+
+      <div class="admin-section">
+        <button type="button" class="admin-main-toggle" data-toggle="cashback_section">
+          <span class="flex items-center gap-2 min-w-0">
+            <i class="fa-solid fa-coins nav-icon"  aria-hidden="true"></i>
+            <span>Cashback</span>
+          </span>
+          <span class="arrow" aria-hidden="true">&rsaquo;</span>
+        </button>
+        <div id="cashback_section" class="admin-submenu" data-display="block">
+          <a href="{% url 'admin-cashback-settings' %}" class="submenu-link">Cashback Settings</a>
+          <a href="{% url 'admin-cashback-rules' %}" class="submenu-link">Cashback Rules</a>
+          <a href="{% url 'admin-cashback-history' %}" class="submenu-link">Cashback History</a>
+        </div>
+      </div>
+
+      <div class="admin-section">
+        <button type="button" class="admin-main-toggle" data-toggle="support_section">
+          <span class="flex items-center gap-2 min-w-0">
+            <i class="fa-solid fa-headset nav-icon"  aria-hidden="true"></i>
+            <span>Support</span>
+          </span>
+          <span class="arrow" aria-hidden="true">&rsaquo;</span>
+        </button>
+        <div id="support_section" class="admin-submenu" data-display="block">
+          <a href="{% url 'admin-tickets' %}" class="submenu-link">Support Tickets</a>
+          <a href="{% url 'admin-live-chat' %}" class="submenu-link">Live Chat</a>
+          <a href="{% url 'admin-chat-settings' %}" class="submenu-link">Live Chat Settings</a>
+          <a href="{% url 'admin-support-integrations' %}" class="submenu-link">Customer Support Integrations</a>
         </div>
       </div>
 

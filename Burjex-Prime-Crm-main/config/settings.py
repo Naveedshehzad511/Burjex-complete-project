@@ -134,6 +134,7 @@ INSTALLED_APPS = [
     'email_notifications.apps.EmailNotificationsConfig',
     'mt5_integration',
     'btrader_integration.apps.BtraderIntegrationConfig',
+    'cashback.apps.CashbackConfig',
     'api.apps.ApiConfig',
 ]
 if _DJANGO_CELERY_RESULTS:

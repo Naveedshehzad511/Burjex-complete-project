@@ -417,7 +417,8 @@ impl Engine {
         .bind(account_id)
         .fetch_all(&mut **tx)
         .await?;
-        Ok(self.map_views(tenant_id, account_ccy, &rows))
+        let vals = self.valuation_prices(tenant_id, account_id, &rows).await;
+        Ok(self.map_views(tenant_id, account_ccy, &rows, &vals))
     }
 
     pub(crate) async fn open_views(
@@ -439,21 +440,83 @@ impl Engine {
         .bind(account_id)
         .fetch_all(&self.pool)
         .await?;
-        Ok(self.map_views(tenant_id, account_ccy, &rows))
+        let vals = self.valuation_prices(tenant_id, account_id, &rows).await;
+        Ok(self.map_views(tenant_id, account_ccy, &rows, &vals))
     }
 
-    fn map_views(&self, tenant_id: &str, account_ccy: &str, rows: &[sqlx::postgres::PgRow]) -> Vec<OpenPositionView> {
+    /// The account's group, from the cache or the database (None = no group).
+    pub(crate) async fn account_group_id(&self, account_id: &str) -> Option<String> {
+        if let Some(hit) = self.acct_group_val.get(account_id) {
+            if hit.1.elapsed().as_secs() < 10 {
+                return hit.0.clone();
+            }
+        }
+        let row = sqlx::query(r#"SELECT "groupId" FROM accounts WHERE id=$1"#)
+            .bind(account_id)
+            .fetch_optional(&self.pool)
+            .await
+            .ok()
+            .flatten()?;
+        let g: Option<String> = row.try_get("groupId").ok();
+        self.acct_group_val.insert(account_id.to_string(), (g.clone(), std::time::Instant::now()));
+        g
+    }
+
+    /// The price each open BUY / SELL of these symbols is valued at for this account: the close price with the
+    /// group's spread (see `valuation_px`). A symbol missing here falls back to the raw quote.
+    pub(crate) async fn valuation_prices(
+        &self,
+        tenant_id: &str,
+        account_id: &str,
+        rows: &[sqlx::postgres::PgRow],
+    ) -> std::collections::HashMap<String, (f64, f64)> {
+        let mut out = std::collections::HashMap::new();
+        let gid = self.account_group_id(account_id).await;
+        for r in rows {
+            let symbol: String = r.try_get("symbol").unwrap_or_default();
+            if symbol.is_empty() || out.contains_key(&symbol) {
+                continue;
+            }
+            let Some(px) = self.valuation_pair(tenant_id, gid.as_deref(), &symbol).await else {
+                continue;
+            };
+            out.insert(symbol, px);
+        }
+        out
+    }
+
+    /// (value of an open BUY, value of an open SELL) for [symbol] in group [gid], from the live quote.
+    pub(crate) async fn valuation_pair(&self, tenant_id: &str, gid: Option<&str>, symbol: &str) -> Option<(f64, f64)> {
+        let sym = self.load_symbol(tenant_id, symbol).await.ok().flatten()?;
+        let t = self.prices.get(tenant_id, symbol)?;
+        if !(t.bid > 0.0) || !(t.ask > 0.0) {
+            return None;
+        }
+        let pricing = self.group_pricing(gid, &sym, tenant_id).await.ok()?;
+        Some((
+            crate::calc::valuation_px(&pricing, "BUY", t.bid, t.ask, sym.digits),
+            crate::calc::valuation_px(&pricing, "SELL", t.bid, t.ask, sym.digits),
+        ))
+    }
+
+    fn map_views(
+        &self,
+        tenant_id: &str,
+        account_ccy: &str,
+        rows: &[sqlx::postgres::PgRow],
+        vals: &std::collections::HashMap<String, (f64, f64)>,
+    ) -> Vec<OpenPositionView> {
         rows.iter()
             .map(|r| {
                 let symbol: String = r.try_get("symbol").unwrap_or_default();
                 let side: String = r.try_get("side").unwrap_or_default();
                 let open_price: f64 = r.try_get("openPrice").unwrap_or(0.0);
-                let current = if side.eq_ignore_ascii_case("BUY") {
-                    self.prices.sell_price(tenant_id, &symbol)
-                } else {
-                    self.prices.buy_price(tenant_id, &symbol)
-                }
-                .unwrap_or(open_price);
+                let buy = side.eq_ignore_ascii_case("BUY");
+                let current = vals
+                    .get(&symbol)
+                    .map(|v| if buy { v.0 } else { v.1 })
+                    .or_else(|| if buy { self.prices.sell_price(tenant_id, &symbol) } else { self.prices.buy_price(tenant_id, &symbol) })
+                    .unwrap_or(open_price);
                 let spec = crate::calc::SymbolCalcSpec {
                     digits: r.try_get("digits").unwrap_or(5),
                     pip_size: r.try_get("pipSize").unwrap_or(0.0001),

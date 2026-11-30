@@ -62,6 +62,15 @@ class AccountDetailScreen extends ConsumerWidget {
         final user = (a['user'] as Map?) ?? const {};
         final name = [user['firstName'], user['lastName']].where((x) => x != null && '$x'.trim().isNotEmpty).join(' ').trim();
         final fpl = _n(a['floatingPL']);
+        // The trading group the account really trades in (its pricing, spread and symbols), not the account type.
+        String groupLabel = 'No group';
+        final gid = a['groupId']?.toString();
+        if (gid != null) {
+          groupLabel = 'Group …';
+          for (final g in ref.watch(groupsProvider).valueOrNull ?? const []) {
+            if ('${g['id']}' == gid) groupLabel = '${g['name']}';
+          }
+        }
         return AdminPage(
           title: 'Account ${a['login']}',
           actions: [
@@ -80,7 +89,7 @@ class AccountDetailScreen extends ConsumerWidget {
                       Expanded(child: Text(name.isEmpty ? '${user['email'] ?? '—'}' : name, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700))),
                       StatusChip('${a['status']}', color: '${a['status']}' == 'ACTIVE' ? tc.profit : tc.loss),
                     ]),
-                    Text('${user['email'] ?? ''}  ·  #${a['login']}  ·  ${a['type']} ${a['currency']}  ·  1:${a['leverage']}',
+                    Text('${user['email'] ?? ''}  ·  #${a['login']}  ·  $groupLabel ${a['currency']}  ·  1:${a['leverage']}',
                         style: TextStyle(color: Theme.of(context).hintColor)),
                     const SizedBox(height: 14),
                     Wrap(spacing: 24, runSpacing: 8, children: [

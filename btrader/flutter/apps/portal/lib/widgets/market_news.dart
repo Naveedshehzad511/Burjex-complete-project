@@ -66,6 +66,8 @@ class _MarketNewsSectionState extends ConsumerState<MarketNewsSection> with Auto
   }
 
   bool _checkedCache = false;
+  bool _hasSnapshot = false; // a saved picture is on screen: a failed load keeps it and retries quietly
+  Timer? _retry;
 
   @override
   void didChangeDependencies() {
@@ -74,13 +76,20 @@ class _MarketNewsSectionState extends ConsumerState<MarketNewsSection> with Auto
     if (_checkedCache) return;
     _checkedCache = true;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    if (newsViewCached(newsWidgetHtml(_tab, dark: dark))) _loading = false;
+    final html = newsWidgetHtml(_tab, dark: dark);
+    if (newsViewCached(html)) _loading = false;
+    // A picture saved on an earlier launch shows at once while the live widget loads: no loader.
+    if (newsSnapshotAvailable(html)) {
+      _loading = false;
+      _hasSnapshot = true;
+    }
   }
 
   @override
   void dispose() {
     _refresh?.cancel();
     _timeout?.cancel();
+    _retry?.cancel();
     super.dispose();
   }
 
@@ -127,6 +136,12 @@ class _MarketNewsSectionState extends ConsumerState<MarketNewsSection> with Auto
   void _failedLoading() {
     if (!mounted) return;
     _timeout?.cancel();
+    if (_hasSnapshot && !_loading) {
+      // Offline or TradingView unreachable: keep the saved picture and try again in a minute.
+      _retry?.cancel();
+      _retry = Timer(const Duration(minutes: 1), () => _reload(quiet: true));
+      return;
+    }
     setState(() {
       _loading = false;
       _failed = true;

@@ -692,12 +692,15 @@ impl Engine {
             if p.exec_claim_kind.is_some() || self.claims.has(&p.id) {
                 continue;
             }
-            let current = if p.side.eq_ignore_ascii_case("BUY") {
-                self.prices.sell_price(tenant_id, symbol)
-            } else {
-                self.prices.buy_price(tenant_id, symbol)
-            }
-            .unwrap_or(p.open_price);
+            // Valued at the client's close price (the group's spread included), like the account figures.
+            let gid = self.account_group_id(&p.account_id).await;
+            let buy = p.side.eq_ignore_ascii_case("BUY");
+            let current = self
+                .valuation_pair(tenant_id, gid.as_deref(), symbol)
+                .await
+                .map(|v| if buy { v.0 } else { v.1 })
+                .or_else(|| if buy { self.prices.sell_price(tenant_id, symbol) } else { self.prices.buy_price(tenant_id, symbol) })
+                .unwrap_or(p.open_price);
             let spec = spec_of(&sym);
             let conv = self.quote_to_account(tenant_id, &p.account_currency, &spec.quote_currency);
             let profit = position_profit(&p.side, p.volume, p.open_price, current, &spec, conv)

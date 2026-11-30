@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../nav.dart';
 import '../state/chart_colors.dart';
 import '../state/chart_settings.dart';
 import '../state/trade_history.dart';
@@ -1472,7 +1473,114 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       ),
     );
 
-    final header = iosGlass ? iosHeader : SizedBox(
+    // Web Trading Terminal: MT5 Web Terminal's toolbar (chart types, every timeframe, New Order, zoom,
+    // crosshair, indicators, objects, Buy / Sell panel, settings). Same actions as the buttons above.
+    final inTerminal = TerminalNav.maybeOf(context) != null;
+    final lineType = ref.watch(chartSettingsProvider.select((s) => s.lineType));
+    Widget deskBtn(String key, String tip, Widget icon, VoidCallback onTap, {bool on = false}) => Tooltip(
+          message: tip,
+          child: InkWell(
+            key: ValueKey(key),
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(4),
+            child: Container(
+              height: 32,
+              constraints: const BoxConstraints(minWidth: 32),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on ? cs.primary.withValues(alpha: 0.12) : null,
+                borderRadius: BorderRadius.circular(4),
+              ),
+              child: IconTheme(data: IconThemeData(size: 20, color: on ? cs.primary : cs.onSurface.withValues(alpha: 0.8)), child: icon),
+            ),
+          ),
+        );
+    Widget deskSep() => Container(width: 1, height: 20, margin: const EdgeInsets.symmetric(horizontal: 6), color: cs.outlineVariant);
+    final desktopHeader = Container(
+      key: const ValueKey('terminal-toolbar'),
+      height: 40,
+      decoration: BoxDecoration(border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6)))),
+      // The tools spread evenly over the whole width; on a narrow window the bar scrolls instead.
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minWidth: box.maxWidth),
+            child: Row(mainAxisAlignment: MainAxisAlignment.spaceEvenly, children: [
+          deskBtn('tt-bars', 'Bar chart', const Icon(Icons.bar_chart), () => ref.read(chartSettingsProvider.notifier).setLineType(ChartLineType.bar),
+              on: lineType == ChartLineType.bar),
+          deskBtn('tt-candles', 'Candlesticks', const Icon(Icons.candlestick_chart), () => ref.read(chartSettingsProvider.notifier).setLineType(ChartLineType.candles),
+              on: lineType == ChartLineType.candles),
+          deskBtn('tt-line', 'Line chart', const Icon(Icons.show_chart), () => ref.read(chartSettingsProvider.notifier).setLineType(ChartLineType.line),
+              on: lineType == ChartLineType.line),
+          deskSep(),
+          for (final tf in Timeframe.values)
+            deskBtn(
+              'tt-tf-${tf.name}',
+              tf.mt5Label,
+              Text(tf.mt5Label,
+                  style: TextStyle(fontSize: 13, fontWeight: tf == selectedTf ? FontWeight.w800 : FontWeight.w500, color: tf == selectedTf ? cs.primary : cs.onSurface)),
+              () => pickTf(tf),
+            ),
+          deskSep(),
+          deskBtn(
+            'tt-new-order',
+            'New Order (F9)',
+            Row(mainAxisSize: MainAxisSize.min, children: [
+              Mt5OrderIcon(size: 18, sell: tc.sell, buy: tc.buy),
+              const SizedBox(width: 6),
+              Text('New Order', style: TextStyle(fontSize: 13, color: cs.onSurface)),
+            ]),
+            () => TraderNav.openTrade(context, _symbol),
+          ),
+          deskSep(),
+          deskBtn('tt-zoom-in', 'Zoom in', const Icon(Icons.add), () => requestChartZoom(0.8)),
+          deskBtn('tt-zoom-out', 'Zoom out', const Icon(Icons.remove), () => requestChartZoom(1.25)),
+          deskSep(),
+          deskBtn('tt-crosshair', 'Crosshair', const Icon(Icons.control_camera), () => setState(() => _crosshair = !_crosshair), on: _crosshair),
+          deskBtn(
+            'tt-indicators',
+            'Indicators',
+            Badge(isLabelVisible: activeIndicators > 0, label: Text('$activeIndicators'), child: const Icon(Icons.functions)),
+            () => showIndicatorsSheet(context),
+          ),
+          deskBtn(
+            'tt-objects',
+            'Objects (drawings)',
+            const Icon(Icons.edit_outlined),
+            () => showDrawingsSheet(
+              context,
+              symbol: _symbol,
+              digits: digits,
+              onSelectTool: (t) => setState(() {
+                _activeTool = t;
+                _pendingAnchors = [];
+              }),
+            ),
+          ),
+          deskBtn(
+            'tt-trade-panel',
+            trade.panelVisible ? 'Hide One-Click Trading' : 'One-Click Trading',
+            Mt5TradePanelIcon(size: 20, sell: tc.sell, buy: tc.buy, on: trade.panelVisible),
+            () => ref.read(chartTradeProvider.notifier).togglePanel(),
+            on: trade.panelVisible,
+          ),
+          deskBtn('tt-settings', 'Chart settings', const Icon(Icons.tune), () => _showChartSettings(context)),
+          deskBtn(
+            'tt-fullscreen',
+            ref.watch(terminalMaximizedProvider) ? 'Exit full screen (Esc)' : 'Full screen chart',
+            Icon(ref.watch(terminalMaximizedProvider) ? Icons.fullscreen_exit : Icons.fullscreen),
+            () => ref.read(terminalMaximizedProvider.notifier).state = !ref.read(terminalMaximizedProvider),
+            on: ref.watch(terminalMaximizedProvider),
+          ),
+            ]),
+          ),
+        ),
+      ),
+    );
+
+    final header = inTerminal ? desktopHeader : iosGlass ? iosHeader : SizedBox(
       height: 40 * uiK,
       child: _tfStripOpen
           ? tfStrip

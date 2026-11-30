@@ -1,0 +1,65 @@
+{% extends "admin_panel/base.html" %}
+{% block title %}Cashback Settings{% endblock %}
+{% block admin_content %}
+<style>
+  .cb-switch{display:inline-flex;align-items:center;gap:10px;cursor:pointer}
+  .cb-switch input{position:absolute;opacity:0;width:0;height:0}
+  .cb-track{width:46px;height:26px;border-radius:13px;background:#cbd5e1;position:relative;transition:background .15s}
+  .cb-knob{position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s;box-shadow:0 1px 2px #0003}
+  .cb-switch input:checked + .cb-track{background:#16a34a}
+  .cb-switch input:checked + .cb-track .cb-knob{left:23px}
+  .cb-switch input:focus-visible + .cb-track{outline:2px solid #4f46e5;outline-offset:2px}
+</style>
+<div class="max-w-4xl mx-auto space-y-5">
+  <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+    <h1 class="text-xl font-semibold">Cashback Settings</h1>
+    <p class="text-sm text-slate-600 mt-1">
+      Clients earn back a percentage of what each closed trade paid in spread and / or commission, as set in
+      <a class="text-indigo-600 underline" href="{% url 'admin-cashback-rules' %}">Cashback Rules</a>
+      ({{ rules }} active). It is credited automatically when the trade closes.
+    </p>
+  </div>
+
+  <form method="post" class="space-y-5 text-sm">
+    {% csrf_token %}
+    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+      <div class="flex items-center justify-between gap-4">
+        <div>
+          <h2 class="font-semibold">When off</h2>
+          <p class="text-slate-500 mt-1">
+            When off, no new cashback is earned on any account. Balances, history, transfers and withdrawals keep
+            working, and trades closed while off never earn later.
+          </p>
+        </div>
+        <label class="cb-switch shrink-0" title="Cashback on / off">
+          <span class="font-medium text-slate-700">Cashback enabled</span>
+          <input type="checkbox" name="enabled" {% if obj.enabled %}checked{% endif %}>
+          <span class="cb-track"><span class="cb-knob"></span></span>
+        </label>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+        <label class="block mb-1 font-medium">Minimum transfer / withdrawal (USD)</label>
+        <input type="number" step="0.01" min="0" name="min_transfer" value="{{ obj.min_transfer }}" class="w-full border rounded-lg px-3 py-2">
+        <p class="text-xs text-slate-500 mt-1">Shown to clients as "Minimum transfer". No fees and no daily limit.</p>
+      </div>
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+        <label class="block mb-1 font-medium">Minimum hold time (minutes)</label>
+        <input type="number" step="0.5" min="0" name="min_hold_minutes" value="{{ hold_minutes|floatformat:'-1' }}" class="w-full border rounded-lg px-3 py-2">
+        <p class="text-xs text-slate-500 mt-1">A trade closed sooner (counted from its open) earns nothing.</p>
+      </div>
+    </div>
+
+    <div class="bg-slate-50 border border-slate-200 rounded-xl p-5 text-slate-600">
+      <h2 class="font-semibold text-slate-800 mb-1">Rules applied</h2>
+      Real accounts only (demo never earns) · closed trades only · each partial close earns for its own lots ·
+      the spread is the one the trade opened with · the rule in force at close time · a symbol rule beats
+      "All symbols" · the IB commission is paid as before, independently · cashback does not expire.
+    </div>
+
+    <button class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg px-5 py-2">Save</button>
+  </form>
+</div>
+{% endblock %}

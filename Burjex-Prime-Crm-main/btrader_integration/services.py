@@ -363,8 +363,18 @@ def persist_account_snapshot(login: str, data: dict) -> bool:
     held = data.get("reservedWithdraw")
     if held is not None:
         fields["reserved_withdraw"] = max(Decimal("0"), _dec(held))
+    # Leverage: B-Trader (the trading engine) is the source of truth, so a change made in the Trading Admin
+    # reaches the CRM and the client app with the next sync. Only when the snapshot carries it.
+    trading_fields = dict(balance=balance, updated_at=now)
+    try:
+        lev = int(data.get("leverage") or 0)
+    except (TypeError, ValueError):
+        lev = 0
+    if lev > 0:
+        fields["leverage"] = lev
+        trading_fields["leverage"] = lev
     updated = MT5Account.objects.filter(login_id=login_s).update(**fields)
-    TradingAccount.objects.filter(account_number=login_s).update(balance=balance, updated_at=now)
+    TradingAccount.objects.filter(account_number=login_s).update(**trading_fields)
     if not updated:
         # Fallback: trading row may point at MT5Account with matching login via OneToOne.
         ta = (
@@ -559,3 +569,41 @@ def validate_trading_debit_amount(trading_account, amount: Decimal) -> Optional[
             f"Close or reduce open positions, or request a smaller amount."
         )
     return None
+
+
+def is_btrader_login(login: str) -> bool:
+    """True when this CRM login is a B-Trader account (same rule as btrader_logins_queryset)."""
+    from accounts.models import MT5Account
+
+    return (
+        MT5Account.objects.filter(login_id=str(login))
+        .filter(
+            Q(group__platform="BTRADER")
+            | Q(server__icontains="btrader")
+            | Q(account_label__icontains="btrader")
+        )
+        .exists()
+    )
+
+
+def apply_leverage_change(mt5, leverage: int) -> None:
+    """Change an account's leverage everywhere it is kept, B-Trader first.
+
+    B-Trader holds the leverage the trading engine uses for margin, so it is updated first through its existing
+    CRM endpoint (PATCH /crm/accounts/{login}); only when that succeeds are the CRM rows (MT5Account and its
+    TradingAccount) saved, so the two never disagree. Raises BTraderAPIError when B-Trader refuses or cannot be
+    reached - the caller shows the error and nothing is changed. A non-B-Trader account is saved in the CRM only.
+    """
+    from admin_panel.models import TradingAccount
+
+    leverage = int(leverage)
+    if leverage < 1:
+        raise ValueError("leverage must be at least 1")
+    login = str(mt5.login_id)
+    if is_btrader_configured() and is_btrader_login(login):
+        _client_from_settings().update_account(login, {"leverage": leverage})
+    mt5.leverage = leverage
+    mt5.save(update_fields=["leverage", "updated_at"])
+    TradingAccount.objects.filter(Q(mt5_account=mt5) | Q(account_number=login)).update(
+        leverage=leverage, updated_at=timezone.now()
+    )

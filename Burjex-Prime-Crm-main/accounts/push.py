@@ -1,4 +1,4 @@
-"""Push delivery for deposit / withdrawal notifications (FCM HTTP v1; iOS via FCM's APNs bridge).
+"""Push delivery for deposit / withdrawal / support notifications (FCM HTTP v1; iOS via FCM's APNs bridge).
 
 Configure with env:
   FCM_PROJECT_ID              Firebase project id
@@ -21,7 +21,11 @@ from accounts.models import ClientNotification, PushDelivery, PushDevice
 
 logger = logging.getLogger(__name__)
 
-PUSH_TYPES = {ClientNotification.NotificationType.DEPOSIT, ClientNotification.NotificationType.WITHDRAWAL}
+PUSH_TYPES = {
+    ClientNotification.NotificationType.DEPOSIT,
+    ClientNotification.NotificationType.WITHDRAWAL,
+    ClientNotification.NotificationType.SUPPORT,
+}
 _SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 _session = None
 

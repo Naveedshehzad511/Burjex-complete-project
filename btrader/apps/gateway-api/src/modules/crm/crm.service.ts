@@ -36,6 +36,71 @@ export class CrmService {
     }));
   }
 
+  /**
+   * One trading group's symbols as its clients see them, with what a trade pays: the spread band (points), the
+   * commission and the instrument's digits / contract size. The CRM uses it to list symbols for a cashback rule and
+   * to show an estimate; the real cashback always uses the cost each trade recorded at open.
+   * The group's own mappings come first; without any, the Symbols Group pack assigned to the group.
+   */
+  async listGroupSymbols(
+    tenantId: string,
+    groupName: string,
+  ): Promise<{
+    group: string;
+    commissionType: string;
+    commissionValue: number;
+    symbols: Array<{
+      symbol: string;
+      lpSymbol: string;
+      pricingMethod: string;
+      minSpreadPoints: number;
+      maxSpreadPoints: number;
+      commissionType: string;
+      commissionValue: number;
+      digits: number;
+      contractSize: number;
+      quoteCurrency: string;
+    }>;
+  }> {
+    const group = await prisma.tradingGroup.findFirst({
+      where: { tenantId, name: { equals: groupName, mode: 'insensitive' } },
+      select: { id: true, name: true, commissionType: true, commissionValue: true, clientSymbolGroupId: true },
+    });
+    if (!group) throw new BtError(BtErrorCode.VALIDATION, 'trading group not found');
+    const symbolSel = { select: { digits: true, contractSize: true, quoteCurrency: true } };
+    const mappings = await prisma.tradingGroupSymbolMapping.findMany({
+      where: { tradingGroupId: group.id, enabled: true },
+      include: { symbol: symbolSel },
+      orderBy: [{ sortOrder: 'asc' }, { clientSymbol: 'asc' }],
+    });
+    const rows = mappings.length
+      ? mappings
+      : group.clientSymbolGroupId
+        ? await prisma.clientSymbolGroupItem.findMany({
+            where: { groupId: group.clientSymbolGroupId, enabled: true },
+            include: { symbol: symbolSel },
+            orderBy: [{ sortOrder: 'asc' }, { clientSymbol: 'asc' }],
+          })
+        : [];
+    return {
+      group: group.name,
+      commissionType: String(group.commissionType),
+      commissionValue: Number(group.commissionValue),
+      symbols: rows.map((r) => ({
+        symbol: r.clientSymbol,
+        lpSymbol: r.lpSymbol,
+        pricingMethod: String(r.pricingMethod),
+        minSpreadPoints: r.minSpreadPoints,
+        maxSpreadPoints: r.maxSpreadPoints,
+        commissionType: String(r.commissionType),
+        commissionValue: Number(r.commissionValue),
+        digits: r.symbol?.digits ?? 5,
+        contractSize: Number(r.symbol?.contractSize ?? 100000),
+        quoteCurrency: r.symbol?.quoteCurrency ?? 'USD',
+      })),
+    };
+  }
+
   /** Broker alias symbols from Symbols Groups (XAUUSD.s), never raw LP feed names. */
   async listSymbols(tenantId: string): Promise<Array<{ symbol: string; description: string | null; class: string; enabled: boolean }>> {
     const items = await prisma.clientSymbolGroupItem.findMany({

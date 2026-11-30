@@ -124,6 +124,10 @@ class BTraderClient:
     def set_user_credentials(self, payload: dict) -> dict:
         return self.request("POST", "/crm/users/credentials", payload)
 
+    def update_account(self, login: str, payload: dict) -> dict:
+        """PATCH /crm/accounts/{login} - leverage / trading on-off / status (B-Trader's existing CRM endpoint)."""
+        return self.request("PATCH", f"/crm/accounts/{login}", payload)
+
     def get_account(self, login: str) -> dict:
         return self.request("GET", f"/crm/accounts/{login}")
 
@@ -149,6 +153,13 @@ class BTraderClient:
 
     def release_withdrawal(self, login: str, external_ref: str) -> dict:
         return self.request("POST", f"/crm/accounts/{login}/withdraw-reservations/release", {"externalRef": external_ref})
+
+    def list_group_symbols(self, group_name: str) -> dict:
+        """GET /crm/groups/{name}/symbols: one group's symbols with spread band and commission (cashback rules)."""
+        from urllib.parse import quote
+
+        data = self.request("GET", f"/crm/groups/{quote(str(group_name), safe='')}/symbols")
+        return data if isinstance(data, dict) else {}
 
     def list_symbols(self) -> list[dict]:
         data = self.request("GET", "/crm/symbols")

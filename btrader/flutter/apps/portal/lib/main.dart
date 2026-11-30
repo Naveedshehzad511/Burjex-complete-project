@@ -6,9 +6,11 @@ import 'router.dart';
 import 'crm/crm.dart';
 import 'screens/security_screens.dart';
 import 'security/geo_gate.dart';
+import 'security/update_gate.dart';
 import 'services/sound_service.dart';
 import 'session/app_reset.dart';
 import 'widgets/ios_glass.dart';
+import 'widgets/news_feed_view.dart' show initNewsSnapshots;
 import 'widgets/trade_toast.dart';
 
 void main() {
@@ -17,6 +19,7 @@ void main() {
   // production instead of a LAN address. API_BASE / WS_URL, when given, win.
   BtConfig.releaseFallbackHost = 'portal.burjexprime.net';
   SoundService.instance.warmUp(); // load the trade sounds now, not on the first trade
+  initNewsSnapshots(); // Home's news / events pictures from the last launch, ready for the first frame
   GeoGate.instance.install(); // iPhone / iPad: sign-in and registration only where the service is offered
   runApp(const _AppRoot());
 }
@@ -58,8 +61,9 @@ class PortalApp extends ConsumerWidget {
       darkTheme: withIosGlass(AppTheme.dark(brand)),
       themeMode: mode,
       routerConfig: router,
-      builder: (context, child) =>
-          GeoPromptHost(child: LockGate(child: ToastHost(child: child ?? const SizedBox.shrink()))),
+      // Outermost: an app older than the minimum build set in the CRM shows only the update page (Android / iPhone).
+      builder: (context, child) => UpdateGate(
+          child: GeoPromptHost(child: LockGate(child: ToastHost(child: child ?? const SizedBox.shrink())))),
     );
   }
 }

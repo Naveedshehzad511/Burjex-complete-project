@@ -6,10 +6,13 @@ import 'package:go_router/go_router.dart';
 import '../crm/crm.dart';
 import '../state/crypto_policy.dart';
 import '../main.dart' show kNavy;
+import '../security/app_lock.dart' show appLockProvider;
 import '../widgets/portal_ui.dart';
 import '../widgets/state_views.dart';
+import 'cashback_screen.dart' show CashbackSummary, cashbackSummaryProvider;
 import 'deposit_screen.dart' show portalMoney;
 import 'kyc_screen.dart' show kycStatusProvider;
+import 'security_screens.dart' show confirmIdentity;
 
 // ── Validation (pure, so it is the same everywhere and testable) ─────────────────────────────────
 
@@ -99,6 +102,7 @@ class _Withdrawal {
     required this.wallet,
     this.directEnabled = false,
     this.accounts = const [],
+    this.cashback,
   });
   final bool allowed;
   final bool directEnabled;
@@ -107,6 +111,9 @@ class _Withdrawal {
   final List<_Method> methods;
   final String uid;
   final double wallet;
+
+  /// The client's cashback, offered as a source when the CRM has cashback (null when it has none, or on iPhone).
+  final CashbackSummary? cashback;
 }
 
 final _withdrawProvider = FutureProvider.autoDispose<_Withdrawal>((ref) async {
@@ -114,6 +121,13 @@ final _withdrawProvider = FutureProvider.autoDispose<_Withdrawal>((ref) async {
   final res = await dio.get('/withdrawals/methods/');
   final d = ((res.data as Map)['data'] as Map).cast<String, dynamic>();
   final wallet = ((await dio.get('/wallet/')).data as Map)['data'] as Map;
+  // Cashback is an extra source; a CRM without it (or a failed read) simply leaves it out.
+  CashbackSummary? cashback;
+  if (!hideFunding) {
+    try {
+      cashback = await ref.watch(cashbackSummaryProvider.future);
+    } catch (_) {}
+  }
   final methods = <_Method>[];
   // Each method's gateway carries the admin's exchange rate (the same serializer as the deposit methods).
   final rates = <int, double>{
@@ -158,6 +172,7 @@ final _withdrawProvider = FutureProvider.autoDispose<_Withdrawal>((ref) async {
     wallet: crmNum(wallet['available_balance'] ?? wallet['wallet_balance']),
     directEnabled: d['direct_withdraw_enabled'] == true,
     accounts: accounts,
+    cashback: cashback,
   );
 });
 
@@ -165,7 +180,10 @@ final _withdrawProvider = FutureProvider.autoDispose<_Withdrawal>((ref) async {
 /// limits come from the CRM; the form shows only the fields of the selected method and starts clean when the
 /// method changes; the request is checked here the way the CRM will check it, and sent once.
 class WithdrawScreen extends ConsumerStatefulWidget {
-  const WithdrawScreen({super.key});
+  const WithdrawScreen({super.key, this.source});
+
+  /// 'cashback' opens the form with the cashback balance as the source (Cashback page > Withdraw).
+  final String? source;
   @override
   ConsumerState<WithdrawScreen> createState() => _WithdrawScreenState();
 }
@@ -179,13 +197,30 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
   final _swift = TextEditingController();
   final _address = TextEditingController();
 
-  String _source = 'wallet'; // 'wallet' or a trading account's 'TRADING:<id>'
+  late String _source = widget.source == 'cashback' ? 'cashback' : 'wallet'; // 'wallet', 'cashback' or 'TRADING:<id>'
   String? _method; // key of the selected method
   int? _savedId; // a verified account chosen from the list
   String? _network;
   bool _busy = false;
+  bool _verifying = false;
   String? _error;
   String? _done;
+
+  /// What the form held when the client passed the PIN / Face ID check. Any change makes it stale (see [_details]).
+  String? _verifiedFor;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [_amount, _bankName, _accName, _accNum, _iban, _swift, _address]) {
+      c.addListener(_onEdited);
+    }
+  }
+
+  /// Typing after the check shows "Verify & Proceed" again.
+  void _onEdited() {
+    if (_verifiedFor != null && mounted) setState(() {});
+  }
 
   @override
   void dispose() {
@@ -205,8 +240,13 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
   }
 
   /// The selected trading account, or null for the wallet (also when the account is no longer offered).
-  _TradingSource? _account(_Withdrawal w) =>
-      w.directEnabled ? w.accounts.where((a) => a.key == _source).firstOrNull : null;
+  _TradingSource? _account(_Withdrawal w) => w.directEnabled ? w.accounts.where((a) => a.key == _source).firstOrNull : null;
+
+  /// True when the amount comes from the cashback balance.
+  bool _fromCashback(_Withdrawal w) => _source == 'cashback' && w.cashback != null;
+
+  /// What goes back to the CRM as `withdraw_from`.
+  String _sourceKey(_Withdrawal w) => _account(w)?.key ?? (_fromCashback(w) ? 'cashback' : 'wallet');
 
   _Method? _selected(_Withdrawal w) {
     final enabled = w.methods.where((m) => m.enabled).toList();
@@ -224,6 +264,10 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
       if (amt > acct.withdrawable!) {
         return 'The amount is more than the funds available to withdraw from account ${acct.label} (${acct.withdrawable!.toStringAsFixed(2)} ${acct.currency}).';
       }
+    } else if (_fromCashback(w)) {
+      final cb = w.cashback!;
+      if (amt > cb.available) return 'The amount is more than your cashback available (${cb.available.toStringAsFixed(2)} ${cb.currency}).';
+      if (amt < cb.minTransfer) return 'The minimum cashback withdrawal is ${cb.minTransfer.toStringAsFixed(2)} ${cb.currency}.';
     } else if (amt > w.wallet) {
       return 'The amount is more than your available wallet balance (${w.wallet.toStringAsFixed(2)} ${m.currency}).';
     }
@@ -242,8 +286,56 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
     return withdrawAddressError(_network, _address.text);
   }
 
+  /// Everything the client can change in the form: source, method, amount, destination.
+  String _details(_Withdrawal w, _Method m) => [
+        _sourceKey(w),
+        m.key,
+        _amount.text.trim(),
+        _savedId,
+        _network,
+        _bankName.text.trim(),
+        _accName.text.trim(),
+        _accNum.text.trim(),
+        _iban.text.trim(),
+        _swift.text.trim(),
+        _address.text.trim(),
+      ].join('|');
+
+  /// "Verify & Proceed": check the form, then the client's own PIN (or, with only Face Lock on, the device's face /
+  /// fingerprint) - the same check that guards the security settings. Nothing is sent yet.
+  Future<void> _verify(_Withdrawal w, _Method m, List<Map<String, dynamic>> networks) async {
+    if (_busy || _verifying) return;
+    final problem = _validate(w, m, networks);
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
+    setState(() {
+      _verifying = true;
+      _error = null;
+    });
+    final ok = await confirmIdentity(context, ref, reason: 'Confirm it is you to withdraw');
+    if (!mounted) return;
+    setState(() {
+      _verifying = false;
+      if (ok) {
+        _verifiedFor = _details(w, m);
+      } else {
+        _verifiedFor = null;
+        _error = 'Verification failed or was cancelled. The withdrawal was not submitted.';
+      }
+    });
+  }
+
   Future<void> _submit(_Withdrawal w, _Method m, List<Map<String, dynamic>> networks) async {
     if (_busy) return; // never a second request for the same tap
+    if (ref.read(appLockProvider).enabled && _verifiedFor != _details(w, m)) {
+      setState(() {
+        _verifiedFor = null;
+        _error = 'Verify again before submitting.';
+      });
+      return;
+    }
     final problem = _validate(w, m, networks);
     if (problem != null) {
       setState(() => _error = problem);
@@ -260,7 +352,7 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
         'method': m.key.toUpperCase(),
         'amount': amt.toStringAsFixed(2),
         'currency': m.currency,
-        'withdraw_from': _account(w)?.key ?? 'wallet',
+        'withdraw_from': _sourceKey(w),
         if (w.uid.isNotEmpty) 'request_uid': w.uid, // the CRM ignores a repeat of the same request
         if (m.accounts.isNotEmpty)
           (m.key == 'bank' ? 'bank_account' : 'crypto_address'): _savedId
@@ -277,6 +369,7 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
       };
       final res = await ref.read(crmDioProvider).post('/withdrawals/', data: FormData.fromMap(fields));
       ref.invalidate(crmDashboardProvider);
+      ref.invalidate(cashbackSummaryProvider);
       _done = crmMessage(res.data, 'Withdrawal request submitted. It is pending approval.');
     } on DioException catch (e) {
       _error = crmMessage(e, 'The withdrawal request failed. Please try again.');
@@ -316,18 +409,27 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
           }
           final m = _selected(w);
           return ListView(padding: const EdgeInsets.all(16), children: [
-            if (!w.allowed) ...[ErrorBox(w.reason.isEmpty ? 'Withdrawals are not available right now.' : w.reason), const SizedBox(height: 12)],
-            if (w.directEnabled && w.accounts.isNotEmpty) ...[
+            if (!w.allowed) ...[
+              ErrorBox(w.reason.isEmpty ? 'Withdrawals are not available right now.' : w.reason),
+              const SizedBox(height: 12)
+            ],
+            if ((w.directEnabled && w.accounts.isNotEmpty) || w.cashback != null) ...[
               DropdownButtonFormField<String>(
                 key: const ValueKey('source'),
-                initialValue: _account(w)?.key ?? 'wallet',
+                initialValue: _sourceKey(w),
                 isExpanded: true,
                 decoration: portalField(context, 'Withdraw from'),
                 items: [
                   DropdownMenuItem(value: 'wallet', child: Text('My Wallet — ${w.wallet.toStringAsFixed(2)} USD')),
-                  for (final a in w.accounts)
+                  if (w.cashback != null)
                     DropdownMenuItem(
-                        value: a.key, child: Text('${a.label} — Balance ${a.balance.toStringAsFixed(2)}', overflow: TextOverflow.ellipsis)),
+                        value: 'cashback',
+                        child: Text('Cashback — ${w.cashback!.available.toStringAsFixed(2)} ${w.cashback!.currency}')),
+                  if (w.directEnabled)
+                    for (final a in w.accounts)
+                      DropdownMenuItem(
+                          value: a.key,
+                          child: Text('${a.label} — Balance ${a.balance.toStringAsFixed(2)}', overflow: TextOverflow.ellipsis)),
                 ],
                 onChanged: _busy
                     ? null
@@ -341,13 +443,21 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
             InfoCard(
               child: Builder(builder: (context) {
                 final acct = _account(w);
-                final figure = acct == null
-                    ? '${w.wallet.toStringAsFixed(2)} USD'
-                    : acct.withdrawable == null
-                        ? 'Unavailable'
-                        : '${acct.withdrawable!.toStringAsFixed(2)} ${acct.currency}';
+                final cb = _fromCashback(w) ? w.cashback : null;
+                final figure = cb != null
+                    ? '${cb.available.toStringAsFixed(2)} ${cb.currency}'
+                    : acct == null
+                        ? '${w.wallet.toStringAsFixed(2)} USD'
+                        : acct.withdrawable == null
+                            ? 'Unavailable'
+                            : '${acct.withdrawable!.toStringAsFixed(2)} ${acct.currency}';
                 return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(acct == null ? 'WALLET AVAILABLE' : 'AVAILABLE TO WITHDRAW · ${acct.label}',
+                  Text(
+                      cb != null
+                          ? 'CASHBACK AVAILABLE'
+                          : acct == null
+                              ? 'WALLET AVAILABLE'
+                              : 'AVAILABLE TO WITHDRAW · ${acct.label}',
                       style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
                   Text(figure, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: kNavy)),
@@ -362,9 +472,11 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
             ),
             const SizedBox(height: 8),
             Text(
-                _account(w) == null
-                    ? 'Withdrawals are paid from your wallet. Admin approval completes the payout.'
-                    : 'The amount is taken from this trading account when the withdrawal is approved.',
+                _fromCashback(w)
+                    ? 'Withdrawals are paid from your cashback balance. Admin approval completes the payout; a rejected request returns the amount. Minimum: ${w.cashback!.minTransfer.toStringAsFixed(2)} ${w.cashback!.currency}.'
+                    : _account(w) == null
+                        ? 'Withdrawals are paid from your wallet. Admin approval completes the payout.'
+                        : 'The amount is taken from this trading account when the withdrawal is approved.',
                 style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor)),
             const SizedBox(height: 14),
             if (m == null)
@@ -451,19 +563,24 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
                     onChanged: (v) => setState(() => _network = v),
                   )
                 else
-                  TextField(key: const ValueKey('network-text'), onChanged: (v) => _network = v.trim(), decoration: portalField(context, 'Network * (e.g. TRC20)')),
+                  TextField(key: const ValueKey('network-text'), onChanged: (v) { _network = v.trim(); _onEdited(); }, decoration: portalField(context, 'Network * (e.g. TRC20)')),
                 const SizedBox(height: 12),
                 TextField(key: const ValueKey('address'), controller: _address, decoration: portalField(context, 'Wallet address *')),
               ],
             ],
             if (_error != null) ...[const SizedBox(height: 12), ErrorBox(_error!)],
             const SizedBox(height: 18),
-            FilledButton(
-              key: const ValueKey('submit'),
-              onPressed: (_busy || !w.allowed || m == null) ? null : () => _submit(w, m, networks),
-              style: navyButton(),
-              child: Text(_busy ? 'Submitting…' : 'Submit Withdrawal'),
-            ),
+            Builder(builder: (context) {
+              // With a PIN or Face Lock on, the form must first pass "Verify & Proceed"; with neither, it submits directly.
+              final needsCheck = ref.watch(appLockProvider.select((s) => s.enabled));
+              final verified = !needsCheck || (m != null && _verifiedFor == _details(w, m));
+              return FilledButton(
+                key: ValueKey(verified ? 'submit' : 'verify'),
+                onPressed: (_busy || _verifying || !w.allowed || m == null) ? null : () => verified ? _submit(w, m, networks) : _verify(w, m, networks),
+                style: navyButton(),
+                child: Text(_busy ? 'Submitting…' : verified ? 'Submit Withdrawal' : (_verifying ? 'Verifying…' : 'Verify & Proceed')),
+              );
+            }),
           ]);
         },
       ),

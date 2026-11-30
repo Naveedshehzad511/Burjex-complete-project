@@ -411,8 +411,11 @@ def create_withdraw(request, user, data: dict) -> tuple[bool, dict]:
         return False, {"message": "This withdrawal method is temporarily under maintenance."}
 
     withdraw_from = (data.get("withdraw_from") or "wallet").strip()
+    # Cashback: the amount moves from the cashback balance to the wallet in the request's own transaction, then
+    # follows the normal wallet withdrawal (approval, emails, reports). See cashback.services.hold_for_withdrawal.
+    from_cashback = withdraw_from.lower() == "cashback"
     source_account = None
-    if trading_withdraw_service.is_trading_source(withdraw_from):
+    if not from_cashback and trading_withdraw_service.is_trading_source(withdraw_from):
         # Wallet-only unless an administrator has switched direct trading-account withdrawals on.
         if not ws.allow_direct_trading_withdraw:
             return False, {
@@ -544,6 +547,16 @@ def create_withdraw(request, user, data: dict) -> tuple[bool, dict]:
         if pend_n >= ws.wallet_max_pending_withdrawals:
             return False, {"message": "Maximum pending withdrawals reached. Please wait for processing."}
 
+    if from_cashback:
+        from cashback import services as cashback_services
+        from cashback.models import CashbackSettings
+
+        cb_min = CashbackSettings.get_solo().min_transfer
+        if amount < cb_min:
+            return False, {"message": f"The minimum cashback withdrawal is {cb_min} USD."}
+        if amount > cashback_services.available(user):
+            return False, {"message": "The amount is more than your cashback available."}
+
     live_allowed = None
     if source_account is not None:
         # Check the live funds before an OTP is sent for a request that cannot be honoured. Open
@@ -627,10 +640,19 @@ def create_withdraw(request, user, data: dict) -> tuple[bool, dict]:
             ).exists():
                 return False, {"message": "Duplicate withdrawal blocked. Please wait a moment."}
 
-            wallet_bal = Decimal(str(locked_user.wallet_balance or 0))
-            pending_before = Decimal(str(locked_user.pending_withdraw or 0))
             if amount <= 0:
                 return False, {"message": "Withdrawal amount must be greater than zero."}
+            cashback_entry = None
+            if from_cashback:
+                from cashback.services import CashbackError, hold_for_withdrawal
+
+                try:
+                    cashback_entry = hold_for_withdrawal(locked_user, amount, request_uid)
+                except CashbackError as exc:
+                    transaction.set_rollback(True)
+                    return False, {"message": str(exc)}
+            wallet_bal = Decimal(str(locked_user.wallet_balance or 0))
+            pending_before = Decimal(str(locked_user.pending_withdraw or 0))
             # Pending wallet→* internal transfers also reduce spendable balance.
             from transactions.models import InternalTransfer as _IT
 
@@ -663,11 +685,16 @@ def create_withdraw(request, user, data: dict) -> tuple[bool, dict]:
                 reference=form.cleaned_data.get("reference", "") or "",
                 account_details=account_details,
                 payment_gateway=gateway,
-                notes=form.cleaned_data.get("notes", "") or "Withdraw request from client portal.",
+                notes=form.cleaned_data.get("notes", "")
+                or ("Withdraw request from cashback." if from_cashback else "Withdraw request from client portal."),
                 request_uid=request_uid,
                 balance_snapshot_wallet=refreshed.wallet_balance,
                 balance_snapshot_pending=refreshed.pending_withdraw,
             )
+            if cashback_entry is not None:
+                cashback_entry.transaction = tx
+                cashback_entry.note = gateway.get_payment_method_display()[:255]
+                cashback_entry.save(update_fields=["transaction", "note", "updated_at"])
             if refreshed.wallet_balance != wallet_bal:
                 raise ValueError("Wallet balance changed unexpectedly during withdrawal submit")
             if refreshed.pending_withdraw != pending_before + amount:

@@ -933,6 +933,12 @@ model Position {
   // position was executed. Never realized again at close. Display total = commission + commissionCharged.
   commissionCharged Decimal    @default(0) @db.Decimal(28, 8)
   profit        Decimal        @default(0) @db.Decimal(28, 8)  // realized at close; floating while open (cache)
+  // Trading cost recorded at open, for cashback (sent to the CRM with each close). Null on positions opened
+  // before cashback existed. openSpreadPoints = the client's spread (Ask - Bid of the group's quote) at the fill;
+  // spreadCostPerLot / commissionPerLot = what one lot of this position paid, in the account currency (>= 0).
+  openSpreadPoints  Float?
+  spreadCostPerLot  Decimal?   @db.Decimal(28, 8)
+  commissionPerLot  Decimal?   @db.Decimal(28, 8)
 
   comment       String?
   openedAt      DateTime       @default(now())

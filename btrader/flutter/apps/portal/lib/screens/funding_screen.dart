@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../crm/crm.dart';
+import '../security/app_lock.dart' show systemInteraction;
 import '../main.dart' show kNavy;
 import '../widgets/portal_ui.dart';
 
@@ -83,7 +84,7 @@ class _FundingScreenState extends ConsumerState<FundingScreen> {
   }
 
   Future<void> _pickProof() async {
-    final r = await FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'], withData: true);
+    final r = await systemInteraction(() => FilePicker.platform.pickFiles(type: FileType.custom, allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'], withData: true));
     if (r != null && r.files.isNotEmpty && mounted) setState(() => _proof = r.files.first);
   }
 

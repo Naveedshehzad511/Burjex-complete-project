@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:btrader_core/btrader_core.dart' show crmErrorMessage;
 import 'package:crypto/crypto.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -16,15 +18,37 @@ import '../crm/crm.dart';
 ///
 /// The settings (PIN hash, Face Lock on/off, "security prompt shown") live in the platform secure store, one set
 /// PER ACCOUNT (keyed by the CRM user id). Signing out keeps them: the same client signing back in on this phone
-/// meets their own PIN / Face Lock again, and another client signing in has their own. Only "Forgot PIN?" and too
-/// many wrong PINs remove an account's lock (the password then gets the client back in, to set a new one).
+/// meets their own PIN / Face Lock again, and another client signing in has their own. Too many wrong PINs remove
+/// an account's lock and sign out (the password then gets the client back in, to set a new one). "Forgot PIN?"
+/// does not sign out: an emailed code, checked by the CRM, lets the client choose a new PIN (see [resetPin]).
 const kPinLength = 6;
 
 /// Wrong PINs in a row before the client is signed out (their password is then needed to get back in).
 const kMaxPinAttempts = 5;
 
-/// How long the app may sit in the background before it asks again.
-const kLockAfterBackground = Duration(minutes: 1);
+/// The choices for "Auto-lock" in Profile: how long the app may sit in the background before it asks again.
+const kLockAfterOptions = [Duration.zero, Duration(seconds: 30), Duration(minutes: 1), Duration(minutes: 5), Duration(minutes: 10)];
+
+/// What every account has until it chooses (the value before the setting existed).
+const kDefaultLockAfter = Duration(minutes: 1);
+
+/// Kept under its old name: the default time away before the app asks again.
+const kLockAfterBackground = kDefaultLockAfter;
+
+/// After the app itself sent the client to a system screen (share sheet, document picker, camera, permission
+/// dialog), the app coming back within this time is not "leaving the app", whatever the Auto-lock choice.
+const kSystemInteractionGrace = Duration(seconds: 5);
+
+/// The longest an app-started system screen is excused for. Past it the client was away, not picking a file: the
+/// normal Auto-lock time applies, so a screen left open cannot be used to dodge the lock.
+const kSystemInteractionMax = Duration(minutes: 3);
+
+/// Run [action] (open a share sheet / document picker / camera / permission dialog) so that the app being sent to
+/// the background by it does not count as the client leaving the app. Plain pass-through where there is no lock.
+Future<T> systemInteraction<T>(Future<T> Function() action) {
+  final c = AppLockController._current;
+  return c == null ? action() : c._systemInteraction(action);
+}
 
 /// SharedPreferences key holding the signed-in CRM user's id (written at login, removed at logout).
 const kCrmUserKey = 'crm_user_id';
@@ -114,6 +138,7 @@ class AppLockState {
     this.promptDone = false,
     this.locked = false,
     this.biometrics = const [],
+    this.lockAfter = kDefaultLockAfter,
   });
 
   /// The saved settings have been read (until then nothing can be said about the lock).
@@ -130,10 +155,14 @@ class AppLockState {
   /// The biometrics enrolled on this device (empty: none, or not supported).
   final List<BiometricType> biometrics;
 
+  /// Auto-lock: how long the app may be in the background before it locks (this account's choice).
+  final Duration lockAfter;
+
   bool get enabled => pinEnabled || faceEnabled;
   bool get biometricsAvailable => biometrics.isNotEmpty;
 
-  AppLockState copyWith({bool? loaded, bool? pinEnabled, bool? faceEnabled, bool? promptDone, bool? locked, List<BiometricType>? biometrics}) =>
+  AppLockState copyWith(
+          {bool? loaded, bool? pinEnabled, bool? faceEnabled, bool? promptDone, bool? locked, List<BiometricType>? biometrics, Duration? lockAfter}) =>
       AppLockState(
         loaded: loaded ?? this.loaded,
         pinEnabled: pinEnabled ?? this.pinEnabled,
@@ -141,6 +170,7 @@ class AppLockState {
         promptDone: promptDone ?? this.promptDone,
         locked: locked ?? this.locked,
         biometrics: biometrics ?? this.biometrics,
+        lockAfter: lockAfter ?? this.lockAfter,
       );
 }
 
@@ -172,12 +202,22 @@ class AppLockController extends StateNotifier<AppLockState> {
         _bio = bio ?? BiometricAuth(),
         _now = now ?? DateTime.now,
         super(const AppLockState()) {
+    _current = this;
     if (kIsWeb) {
       // No Keychain / Keystore / biometrics in a browser: the lock is an app feature.
       state = const AppLockState(loaded: true, promptDone: true);
     } else {
       _ref.listen<CrmAuthState>(crmSessionProvider, (_, next) => _onSession(next), fireImmediately: true);
     }
+  }
+
+  /// The controller the app runs, for [systemInteraction] (called from code that has no Ref).
+  static AppLockController? _current;
+
+  @override
+  void dispose() {
+    if (identical(_current, this)) _current = null;
+    super.dispose();
   }
 
   final Ref _ref;
@@ -217,9 +257,11 @@ class AppLockController extends StateNotifier<AppLockState> {
     final pinOn = (await _store.read(_k('pin_hash'))) != null;
     final faceOn = (await _store.read(_k('face'))) == '1';
     final done = (await _store.read(_k('prompt_done'))) == '1' || pinOn || faceOn;
+    final lockAfter = _parseLockAfter(await _store.read(_k('lock_after')));
     final types = await _bio.enrolledTypes();
     if (!mounted || seq != _seq) return;
-    state = AppLockState(loaded: true, pinEnabled: pinOn, faceEnabled: faceOn, promptDone: done, locked: pinOn || faceOn, biometrics: types);
+    state = AppLockState(
+        loaded: true, pinEnabled: pinOn, faceEnabled: faceOn, promptDone: done, locked: pinOn || faceOn, biometrics: types, lockAfter: lockAfter);
   }
 
   /// iOS keeps Keychain items across an uninstall; a fresh install must not inherit the old installs' PINs.
@@ -290,6 +332,60 @@ class AppLockController extends StateNotifier<AppLockState> {
     return PinCheck.wrong(kMaxPinAttempts - used);
   }
 
+  // ── Forgot PIN: email code -> one-time proof -> new PIN (no sign-out) ─────────────────────────────
+
+  /// What the CRM handed back for a right code. Held in memory only; it is spent when the new PIN is saved.
+  String? _pinProof;
+
+  String _apiError(Object e, String fallback) =>
+      e is DioException ? crmErrorMessage(e.response?.data, fallback) : fallback;
+
+  /// Email a code to the signed-in client's own address. Null on success, otherwise the text to show.
+  Future<String?> requestPinCode() async {
+    _pinProof = null;
+    try {
+      await _ref.read(crmDioProvider).post('/me/pin/request-otp/');
+      return null;
+    } catch (e) {
+      return _apiError(e, 'Could not send the code. Check your connection and try again.');
+    }
+  }
+
+  /// Check the emailed code with the CRM. Null on success (the new-PIN step may then begin).
+  Future<String?> verifyPinCode(String code) async {
+    _pinProof = null;
+    try {
+      final res = await _ref.read(crmDioProvider).post('/me/pin/verify-otp/', data: {'otp': code.trim()});
+      final proof = ((res.data as Map)['data'] as Map)['proof'];
+      if (proof is! String || proof.isEmpty) return 'Could not verify the code. Try again.';
+      _pinProof = proof;
+      return null;
+    } catch (e) {
+      return _apiError(e, 'Could not verify the code. Check your connection and try again.');
+    }
+  }
+
+  /// A right code has been entered and not yet spent: the new-PIN steps may be shown.
+  bool get canResetPin => _pinProof != null;
+
+  /// Save the new PIN: only with a proof the CRM accepts right now (it works once). Null on success. The attempt
+  /// counter and Face Lock are left as they are; [setPin] clears the counter.
+  Future<String?> resetPin(String pin) async {
+    final proof = _pinProof;
+    if (proof == null) return 'Verify the code from your email first.';
+    try {
+      await _ref.read(crmDioProvider).post('/me/pin/confirm/', data: {'proof': proof});
+    } catch (e) {
+      if (e is DioException && e.response != null) _pinProof = null; // refused: start again
+      return _apiError(e, 'Could not save the PIN. Check your connection and try again.');
+    }
+    _pinProof = null;
+    await setPin(pin);
+    return null;
+  }
+
+  void cancelPinReset() => _pinProof = null;
+
   Future<void> disablePin() async {
     await _store.delete(_k('pin_hash'));
     await _store.delete(_k('pin_salt'));
@@ -350,20 +446,59 @@ class AppLockController extends StateNotifier<AppLockState> {
 
   // ── Lock timing ──────────────────────────────────────────────────────────
 
+  /// The saved choice (seconds); anything unknown or missing is the default.
+  static Duration _parseLockAfter(String? saved) {
+    final secs = int.tryParse(saved ?? '');
+    for (final o in kLockAfterOptions) {
+      if (o.inSeconds == secs) return o;
+    }
+    return kDefaultLockAfter;
+  }
+
+  /// Choose the Auto-lock time. Saved for this account on this phone. Lengthening it is the caller's to protect
+  /// (the Profile screen asks for the PIN / Face first); shortening is always fine.
+  Future<void> setLockAfter(Duration d) async {
+    if (!kLockAfterOptions.contains(d)) return;
+    await _store.write(_k('lock_after'), '${d.inSeconds}');
+    if (mounted) state = state.copyWith(lockAfter: d);
+  }
+
+  int _interactions = 0; // app-started system screens open right now
+  DateTime? _interactionEndedAt;
+  bool _awayDuringInteraction = false;
+
+  Future<T> _systemInteraction<T>(Future<T> Function() action) async {
+    _interactions++;
+    try {
+      return await action();
+    } finally {
+      _interactions--;
+      _interactionEndedAt = _now();
+    }
+  }
+
+  /// A system screen the app opened is open now, or closed a moment ago.
+  bool get _inInteraction =>
+      _interactions > 0 || (_interactionEndedAt != null && _now().difference(_interactionEndedAt!) <= kSystemInteractionGrace);
+
   void onBackground() {
     if (_systemPromptOpen) return;
     _backgroundAt = _now();
+    _awayDuringInteraction = _inInteraction;
   }
 
   void onForeground() {
     final at = _backgroundAt;
     _backgroundAt = null;
     if (at == null || !state.enabled || _systemPromptOpen) return;
-    if (_now().difference(at) >= kLockAfterBackground) _setLocked(true);
+    final away = _now().difference(at);
+    // Sent away by the app's own share sheet / picker / permission dialog: not the client leaving (up to a limit).
+    if ((_awayDuringInteraction || _inInteraction) && away <= kSystemInteractionMax) return;
+    if (away >= state.lockAfter) _setLocked(true);
   }
 
-  /// "Forgot PIN?" and the last wrong attempt: remove this account's PIN / Face Lock and sign out; the password
-  /// gets the client back in, and the security screen then offers a new PIN.
+  /// The last wrong attempt (and "Sign out" on a Face-Lock-only lock): remove this account's PIN / Face Lock and
+  /// sign out; the password gets the client back in, and the security screen then offers a new PIN.
   Future<void> signOut() async {
     for (final n in const ['pin_hash', 'pin_salt', 'attempts', 'face', 'prompt_done']) {
       await _store.delete(_k(n));

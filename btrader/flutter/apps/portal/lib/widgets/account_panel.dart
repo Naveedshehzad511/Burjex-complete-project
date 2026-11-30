@@ -27,6 +27,18 @@ final clientSuffixProvider = Provider<String>((ref) {
 /// Append the active group's suffix to a canonical symbol name for display.
 String symbolDisplay(String canonical, String suffix) => suffix.isEmpty ? canonical : '$canonical$suffix';
 
+/// The name a canonical symbol has for the active account, the same one Quotes and Chart show: the group's mapped
+/// client symbol ("BTCUSD.p") when it has one, else the group suffix, else the canonical name. Display-only: orders,
+/// positions and the API keep the canonical symbol.
+final symbolNameProvider = Provider<String Function(String)>((ref) {
+  final suffix = ref.watch(clientSuffixProvider);
+  final names = <String, String>{
+    for (final s in ref.watch(symbolsProvider).valueOrNull ?? const <TradeSymbol>[])
+      if (s.displaySymbol.isNotEmpty && s.displaySymbol != s.symbol) s.symbol: s.displaySymbol,
+  };
+  return (canonical) => names[canonical] ?? symbolDisplay(canonical, suffix);
+});
+
 /// MT5-style account summary: Balance, Equity, Margin, Free Margin, Margin Level, P/L.
 class AccountPanel extends ConsumerWidget {
   const AccountPanel({super.key});

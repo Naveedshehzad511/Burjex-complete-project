@@ -160,6 +160,60 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     });
   }
 
+  /// Website: no image slider, only the sign-in / register choices in a centred column.
+  Widget _webLanding(bool showApple) => Scaffold(
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: Stack(children: [
+            Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    const Text('Welcome to Burjex Prime',
+                        key: ValueKey('web-landing-title'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: _kPrimary)),
+                    const SizedBox(height: 6),
+                    Text('Sign in or create your account', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: Colors.grey.shade700)),
+                    const SizedBox(height: 28),
+                    _btn('Google', () => _social('google'), leading: const GoogleMark()),
+                    if (showApple) ...[
+                      const SizedBox(height: 10),
+                      _btn('Apple', () => _social('apple'), leading: const AppleMark()),
+                    ],
+                    const SizedBox(height: 10),
+                    _btn('Register', _register, bg: _kPrimary, fg: Colors.white),
+                    const SizedBox(height: 12),
+                    Row(children: [
+                      Expanded(child: Divider(color: Colors.grey.shade300)),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        child: Text('or', style: TextStyle(color: Colors.grey.shade700, fontSize: 14, fontWeight: FontWeight.w600)),
+                      ),
+                      Expanded(child: Divider(color: Colors.grey.shade300)),
+                    ]),
+                    const SizedBox(height: 12),
+                    _btn('Sign In', () => context.push('/login')),
+                  ]),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 12,
+              child: IconButton(
+                key: const ValueKey('landing-help'),
+                tooltip: 'Help',
+                onPressed: _showHelp,
+                icon: const Icon(Icons.help_outline, color: _kInk, size: 24),
+              ),
+            ),
+          ]),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final remote = ref.watch(onboardingSlidesProvider).valueOrNull;
@@ -169,6 +223,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     _syncSlides(count, useRemote ? remote!.interval : const Duration(seconds: 3));
     // Apple's button shows where Apple sign-in is available: iOS, and the web build.
     final showApple = kIsWeb || defaultTargetPlatform == TargetPlatform.iOS;
+    if (kIsWeb) return _webLanding(showApple);
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(

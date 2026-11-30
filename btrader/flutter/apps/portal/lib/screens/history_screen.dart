@@ -183,7 +183,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           // Shared with the admin Trade Journal (btrader_core), so both show the same totals.
           final (:deposit, :withdrawal, :profit, :swap, :commission, :balance) = historyTotals(all);
 
-          final suffix = ref.watch(clientSuffixProvider);
+          final symbolName = ref.watch(symbolNameProvider);
           return ListView(children: [
             Container(
               color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
@@ -196,7 +196,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 d: d,
                 commission: d.isTrade ? tradeRowCommission(d) : 0,
                 tc: tc,
-                suffix: suffix,
+                symbolName: symbolName,
                 expanded: d.isTrade && _expandedId == d.id,
                 onTap: d.isTrade ? () => setState(() => _expandedId = _expandedId == d.id ? null : d.id) : null,
               ),
@@ -237,12 +237,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 }
 
 class _HistoryRow extends StatelessWidget {
-  const _HistoryRow({required this.d, required this.tc, required this.suffix, this.commission = 0, this.expanded = false, this.onTap});
+  const _HistoryRow({required this.d, required this.tc, required this.symbolName, this.commission = 0, this.expanded = false, this.onTap});
   final Deal d;
 
   /// Commission for a closed-trade row: the close deal's own plus the one debited at execution.
   final double commission;
-  final String suffix;
+  final String Function(String) symbolName;
   final TradeColors tc;
 
   /// Whether this trade's MT5-style detail box is currently open.
@@ -272,7 +272,7 @@ class _HistoryRow extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: d.symbol == null ? '—' : symbolDisplay(d.symbol!, suffix), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      TextSpan(text: d.symbol == null ? '—' : symbolName(d.symbol!), style: const TextStyle(fontWeight: FontWeight.w800)),
                       const TextSpan(text: ' '),
                       TextSpan(text: '$side ${d.volume?.toStringAsFixed(2) ?? ''}', style: TextStyle(color: side == 'buy' ? tc.up : tc.down, fontWeight: FontWeight.w600)),
                     ]),

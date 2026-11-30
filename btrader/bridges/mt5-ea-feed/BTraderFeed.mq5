@@ -428,9 +428,28 @@ bool Post(const string url, const string body)
       else if(code == -1)
          PrintFormat("BTraderFeed: WebRequest failed err=%d (%s)", err, url);
       else
-         PrintFormat("BTraderFeed: HTTP %d from %s: %s", code, url, CharArrayToString(result));
+         PrintFormat("BTraderFeed: HTTP %d from %s: %s", code, url, ShortReply(CharArrayToString(result)));
    }
    return false;
+}
+
+//+------------------------------------------------------------------+
+//|  One log line for an error reply: an HTML page (Cloudflare 502)  |
+//|  becomes its <title>, anything else is cut to 200 characters.    |
+//+------------------------------------------------------------------+
+string ShortReply(string text)
+{
+   int t = StringFind(text, "<title>");
+   if(t >= 0)
+   {
+      int e = StringFind(text, "</title>", t);
+      if(e > t) text = StringSubstr(text, t + 7, e - t - 7);
+   }
+   StringReplace(text, "\r", " ");
+   StringReplace(text, "\n", " ");
+   StringTrimLeft(text);
+   StringTrimRight(text);
+   return StringLen(text) > 200 ? StringSubstr(text, 0, 200) + "..." : text;
 }
 
 //+------------------------------------------------------------------+

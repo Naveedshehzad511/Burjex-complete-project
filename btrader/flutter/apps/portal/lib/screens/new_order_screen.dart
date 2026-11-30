@@ -178,7 +178,7 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
     final blockMarket = _type == OrderType.market && stale;
 
     return Scaffold(
-      appBar: AppBar(title: Text(symbolDisplay(_symbol, ref.watch(clientSuffixProvider)))),
+      appBar: AppBar(title: Text(ref.watch(symbolNameProvider)(_symbol))),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         const AccountPanel(),
         const SizedBox(height: 12),

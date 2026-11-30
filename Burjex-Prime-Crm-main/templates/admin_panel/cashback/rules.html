@@ -1,0 +1,183 @@
+{% extends "admin_panel/base.html" %}
+{% block title %}Cashback Rules{% endblock %}
+{% block admin_content %}
+<div class="max-w-6xl mx-auto space-y-5 text-sm">
+  <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex flex-wrap items-start justify-between gap-3">
+    <div>
+      <h1 class="text-xl font-semibold">Cashback Rules</h1>
+      <p class="text-slate-600 mt-1">
+        A percentage of what a closed trade paid: spread, commission or both, whatever its group charges.
+        A rule for a symbol beats the group's "All symbols" rule. Changes apply to trades closed after saving.
+      </p>
+    </div>
+    <span class="px-3 py-1 rounded-full text-xs font-semibold {% if enabled %}bg-green-100 text-green-800{% else %}bg-slate-100 text-slate-600{% endif %}">
+      Cashback {% if enabled %}ON{% else %}OFF{% endif %} · <a class="underline" href="{% url 'admin-cashback-settings' %}">Settings</a>
+    </span>
+  </div>
+
+
+  <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
+    <div class="flex items-center justify-between px-5 pt-5 pb-3">
+      <h2 class="font-semibold text-base">Cashback Rules</h2>
+      <a href="?new=1#rule-form" class="text-white font-semibold rounded-lg px-4 py-2" style="background:#4f46e5">+ New rule</a>
+    </div>
+    <table class="min-w-full">
+      <thead class="bg-slate-50 text-slate-500 text-left">
+        <tr><th class="px-4 py-2">Group</th><th class="px-4 py-2">Symbols</th><th class="px-4 py-2">Cost used</th><th class="px-4 py-2">%</th><th class="px-4 py-2">Status</th><th class="px-4 py-2">Updated</th><th class="px-4 py-2"></th></tr>
+      </thead>
+      <tbody>
+        {% for r in rules %}
+        <tr class="border-t border-slate-100">
+          <td class="px-4 py-2 font-medium">{{ r.group_name }}</td>
+          <td class="px-4 py-2">{{ r.symbols_label }}</td>
+          <td class="px-4 py-2">{{ r.cost_used|default:"-" }}</td>
+          <td class="px-4 py-2">{{ r.percent|floatformat:"-4" }}%</td>
+          <td class="px-4 py-2">{% if r.is_active %}<span class="font-semibold" style="color:#15803d">Active</span>{% else %}<span class="font-semibold" style="color:#b45309">Paused</span>{% endif %}</td>
+          <td class="px-4 py-2 text-slate-500">{{ r.updated_at|date:"d M Y H:i" }}{% if r.updated_by %} · {{ r.updated_by.email }}{% endif %}</td>
+          <td class="px-4 py-2 whitespace-nowrap">
+            <a href="?edit={{ r.id }}#rule-form" class="underline" style="color:#4f46e5">Edit</a>
+            <form method="post" class="inline">{% csrf_token %}<input type="hidden" name="rule_id" value="{{ r.id }}">
+              <button name="action" value="{% if r.is_active %}pause{% else %}resume{% endif %}" class="underline ml-2" style="color:#4f46e5">{% if r.is_active %}Pause{% else %}Resume{% endif %}</button>
+              <button name="action" value="delete" class="underline ml-2" style="color:#dc2626" onclick="return confirm('Delete this rule?')">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="7" class="px-4 py-6 text-center text-slate-500">No rules yet. Clients earn nothing until a rule is published. Use "+ New rule".</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="px-5 py-3 text-xs text-slate-500">A rule for a symbol beats its group's "All symbols" rule. Changing a rule affects trades closed after the change only.</p>
+  </div>
+
+  {% if show_form %}
+  <form method="post" id="rule-form" class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4">
+    {% csrf_token %}
+    <input type="hidden" name="rule_id" value="{{ edit.id|default:'' }}">
+    <h2 class="font-semibold text-base">{% if edit %}Edit Cashback Rule{% else %}New Cashback Rule{% endif %}</h2>
+
+    <div>
+      <div class="font-medium mb-2">Account group <span class="text-slate-400 font-normal">(from B-Trader)</span></div>
+      {% if not connected %}
+        <p class="text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3">B-Trader could not be reached, so the group list is empty. Try again in a moment.</p>
+      {% endif %}
+      <div class="flex flex-wrap gap-2" id="groups">
+        {% for g in groups %}
+          <label class="cursor-pointer">
+            <input type="radio" name="group_name" value="{{ g }}" class="peer sr-only" {% if edit and edit.group_name|lower == g|lower %}checked{% endif %}>
+            <span class="chip inline-block border border-slate-300 rounded-full px-4 py-1.5">{{ g }}</span>
+          </label>
+        {% endfor %}
+      </div>
+      <p class="text-slate-500 mt-2" id="charges-note"></p>
+    </div>
+
+    <div>
+      <div class="font-medium mb-2">Symbols</div>
+      <div class="flex gap-2 mb-3">
+        <label class="cursor-pointer"><input type="radio" name="symbols_mode" value="all" class="peer sr-only" {% if not edit or edit.all_symbols %}checked{% endif %}>
+          <span class="chip inline-block border border-slate-300 rounded-full px-4 py-1.5">All symbols</span></label>
+        <label class="cursor-pointer"><input type="radio" name="symbols_mode" value="choose" class="peer sr-only" {% if edit and not edit.all_symbols %}checked{% endif %}>
+          <span class="chip inline-block border border-slate-300 rounded-full px-4 py-1.5">Choose symbols</span></label>
+      </div>
+      <div id="symbols" class="grid grid-cols-2 md:grid-cols-4 gap-2 text-slate-700"></div>
+      <p id="symbols-msg" class="text-slate-500">Choose a group to see its symbols.</p>
+    </div>
+
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="block mb-1 font-medium">Cashback %</label>
+        <input type="number" name="percent" id="percent" step="0.0001" min="0" max="100" value="{{ edit.percent|default_if_none:'' }}" class="w-full border rounded-lg px-3 py-2" placeholder="e.g. 3" required>
+      </div>
+      <div>
+        <label class="block mb-1 font-medium">Status</label>
+        <label class="inline-flex items-center gap-2 mt-2"><input type="checkbox" name="is_active" {% if not edit or edit.is_active %}checked{% endif %}> Active</label>
+      </div>
+    </div>
+
+    <div id="preview" class="hidden bg-green-50 border border-green-200 rounded-lg p-4 leading-7">
+      <div class="font-semibold text-green-800">Preview (1 lot, current settings)</div>
+      <div id="preview-rows"></div>
+      <div class="text-slate-500 text-xs mt-1">An estimate at the Min spread. The real amount uses the spread each trade opened with and the commission it paid; 0.10 lot earns one tenth.</div>
+    </div>
+
+    <div class="flex gap-2">
+      <button class="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg px-5 py-2">Publish rule</button>
+      <a href="{% url 'admin-cashback-rules' %}" class="border border-slate-300 rounded-lg px-5 py-2">Cancel</a>
+    </div>
+  </form>
+  {% endif %}
+
+</div>
+
+{{ edit.symbols|json_script:"edit-symbols" }}
+<script>
+(function () {
+  if (!document.getElementById("rule-form")) return;
+  const url = "{% url 'admin-cashback-group-symbols' %}";
+  const chosen = new Set((JSON.parse(document.getElementById("edit-symbols").textContent || "null") || []).map(s => s.toUpperCase()));
+  const box = document.getElementById("symbols"), msg = document.getElementById("symbols-msg");
+  const note = document.getElementById("charges-note"), pct = document.getElementById("percent");
+  const prev = document.getElementById("preview"), rows = document.getElementById("preview-rows");
+  let symbols = [];
+  const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  const mode = () => (document.querySelector("input[name=symbols_mode]:checked") || {}).value;
+  const money = v => v == null ? "?" : "$" + Number(v).toFixed(2);
+
+  function render() {
+    const choose = mode() === "choose";
+    box.querySelectorAll("input").forEach(i => { i.disabled = !choose; });
+    box.classList.toggle("opacity-50", !choose);
+    const p = parseFloat(pct.value);
+    const list = choose ? symbols.filter(s => box.querySelector(`input[value="${CSS.escape(s.symbol)}"]`)?.checked) : symbols;
+    if (!symbols.length || !(p > 0)) { prev.classList.add("hidden"); return; }
+    rows.innerHTML = list.slice(0, 12).map(s => {
+      const spread = s.spread_min, comm = s.commission;
+      if ((spread == null && s.charges !== "Commission") || comm == null) {
+        return `<div>${esc(s.symbol)}: ${esc(s.charges)} - estimate not available (price in ${esc(s.quote)})</div>`;
+      }
+      const cost = (spread || 0) + (comm || 0);
+      const parts = [];
+      if (s.charges !== "Commission") parts.push(`spread ${s.min_points} pts = ${money(spread)}`);
+      if (comm) parts.push(`commission ${money(comm)}`);
+      return `<div>${esc(s.symbol)}: ${parts.join(" + ") || "no charge"} = <b>${money(cost)} × ${p}% = ${money(cost * p / 100)}</b></div>`;
+    }).join("") + (list.length > 12 ? `<div class="text-slate-500">… and ${list.length - 12} more</div>` : "");
+    prev.classList.toggle("hidden", !list.length);
+  }
+
+  async function load(group) {
+    box.innerHTML = ""; symbols = []; msg.textContent = "Loading symbols…"; note.textContent = "";
+    try {
+      const r = await fetch(`${url}?group=${encodeURIComponent(group)}`, {credentials: "same-origin"});
+      const d = await r.json();
+      if (!d.ok) throw new Error(d.error || "Failed");
+      symbols = d.symbols || [];
+      msg.textContent = symbols.length ? "" : "This group has no symbols.";
+      const kinds = [...new Set(symbols.map(s => s.charges))];
+      note.textContent = kinds.length ? `${group} charges: ${kinds.join(" / ")} → cashback is a % of that.` : "";
+      box.innerHTML = symbols.map(s => `<label class="inline-flex items-center gap-2"><input type="checkbox" name="symbols" value="${esc(s.symbol)}" ${chosen.has(String(s.symbol).toUpperCase()) ? "checked" : ""}> ${esc(s.symbol)}</label>`).join("");
+      box.querySelectorAll("input").forEach(i => i.addEventListener("change", render));
+    } catch (e) {
+      msg.textContent = "Symbols could not be loaded: " + e.message;
+    }
+    render();
+  }
+
+  // Highlight the chosen group / symbols mode (the compiled CSS has no peer-checked variants).
+  function paintChips() {
+    document.querySelectorAll("input[name=group_name], input[name=symbols_mode]").forEach(i => {
+      const chip = i.parentElement.querySelector(".chip");
+      if (!chip) return;
+      ["bg-indigo-600", "text-white", "border-indigo-600"].forEach(c => chip.classList.toggle(c, i.checked));
+    });
+  }
+  document.querySelectorAll("input[name=group_name], input[name=symbols_mode]").forEach(i => i.addEventListener("change", paintChips));
+  paintChips();
+  document.querySelectorAll("input[name=group_name]").forEach(i => i.addEventListener("change", () => load(i.value)));
+  document.querySelectorAll("input[name=symbols_mode]").forEach(i => i.addEventListener("change", render));
+  pct.addEventListener("input", render);
+  const g = document.querySelector("input[name=group_name]:checked");
+  if (g) load(g.value);
+})();
+</script>
+{% endblock %}

@@ -22,6 +22,13 @@ export class CrmController {
     return this.crm.listGroups(t.id);
   }
 
+  @Get('groups/:name/symbols')
+  @CrmAuth('crm.read')
+  @ApiOperation({ summary: 'Symbols of one trading group with its spread band and commission (CRM cashback rules)' })
+  groupSymbols(@CurrentTenant() t: any, @Param('name') name: string) {
+    return this.crm.listGroupSymbols(t.id, name);
+  }
+
   @Get('symbols')
   @CrmAuth('crm.read')
   @ApiOperation({ summary: 'Enabled B-Trader engine symbols (broker-created names)' })

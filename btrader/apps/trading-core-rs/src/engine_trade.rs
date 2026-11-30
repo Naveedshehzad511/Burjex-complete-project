@@ -469,6 +469,10 @@ impl Engine {
                       p."openPrice"::float8 AS "openPrice", p."coveredVolume"::float8 AS "coveredVolume",
                       p.swap::float8 AS swap, p.commission::float8 AS commission,
                       p."slPrice"::float8 AS "slPrice", p."tpPrice"::float8 AS "tpPrice", p."openedAt",
+                      to_char(p."openedAt", 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "openedIso",
+                      p."openSpreadPoints", p."spreadCostPerLot"::float8 AS "spreadCostPerLot",
+                      p."commissionPerLot"::float8 AS "commissionPerLot",
+                      (SELECT g.name FROM trading_groups g WHERE g.id = a."groupId") AS "groupName",
                       a.currency, a.leverage, a."groupId", a.balance::float8 AS balance, a.credit::float8 AS credit, a.login,
                       s.symbol, s.digits, s."pipSize"::float8 AS "pipSize", s."contractSize"::float8 AS "contractSize",
                       s."marginRate"::float8 AS "marginRate", s."marginPercent"::float8 AS "marginPercent",
@@ -682,6 +686,14 @@ impl Engine {
         let swap: f64 = fresh.try_get("swap").unwrap_or(0.0);
         let commission: f64 = fresh.try_get("commission").unwrap_or(0.0);
         let charges = split_position_charges(swap, commission, vol, open_vol);
+        // Cashback: what the lots closed here paid. Null cost data (a position opened before it was recorded) is
+        // sent as null, so the CRM can tell "not known" from "paid nothing".
+        let cost_spread = row.try_get::<Option<f64>, _>("spreadCostPerLot").ok().flatten().map(|c| c * vol);
+        let cost_commission = row
+            .try_get::<Option<f64>, _>("commissionPerLot")
+            .ok()
+            .flatten()
+            .map(|c| c * vol + (-charges.1).max(0.0));
         let realized = crate::calc::position_profit(&side, vol, open_price, close_price, &spec, conv)
             + charges.0
             + charges.1;
@@ -799,6 +811,7 @@ impl Engine {
         } else {
             self.book.remove(&position_id);
         }
+        let acct_currency = acct.currency.clone();
         let snap = Snapshot {
             account_id: account_id.clone(),
             login,
@@ -836,7 +849,18 @@ impl Engine {
             &snap,
             Some(realized),
             position_extra,
-            Some(json!({"dealId": deal_id, "symbol": symbol, "clientSymbol": client_symbol, "volume": vol, "partial": partial})),
+            Some(json!({
+                "dealId": deal_id, "symbol": symbol, "clientSymbol": client_symbol, "volume": vol, "partial": partial,
+                "side": side,
+                "openedAt": row.try_get::<Option<String>, _>("openedIso").ok().flatten(),
+                "closedAt": chrono::Utc::now().format("%Y-%m-%dT%H:%M:%S%.3fZ").to_string(),
+                "groupId": group_id,
+                "groupName": row.try_get::<Option<String>, _>("groupName").ok().flatten(),
+                "spreadPoints": row.try_get::<Option<f64>, _>("openSpreadPoints").ok().flatten(),
+                "spreadCost": cost_spread,
+                "commission": cost_commission,
+                "currency": acct_currency,
+            })),
         )
         .await;
         Ok(ExecResult {

@@ -1768,8 +1768,13 @@ def um_update_mt5_leverage(request):
         if not acc or leverage not in LEVERAGE_CHOICES:
             messages.error(request, "Select MT5 account and valid leverage.")
         else:
-            acc.leverage = leverage
-            acc.save(update_fields=["leverage", "updated_at"])
+            from btrader_integration.services import apply_leverage_change
+
+            try:
+                apply_leverage_change(acc, leverage)  # B-Trader (trading engine) first, then the CRM
+            except Exception as exc:
+                messages.error(request, f"Leverage not changed: the trading server did not accept it ({exc}).")
+                return redirect("admin-mt5-update-leverage")
             messages.success(request, "Leverage updated.")
             return redirect("admin-mt5-update-leverage")
     return render(

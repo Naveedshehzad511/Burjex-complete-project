@@ -1,5 +1,6 @@
 from django.urls import path
 
+from cashback.api_views import CashbackHistoryAPIView, CashbackSummaryAPIView, CashbackTransferAPIView
 from api.views.admin_api import (
     AdminDashboardStatsAPIView,
     AdminPendingDepositsAPIView,
@@ -17,6 +18,10 @@ from api.views.auth import (
     ForgotPasswordAPIView,
     ResetPasswordAPIView,
     ResetPasswordOtpAPIView,
+    PartnerCodeCheckAPIView,
+    PinOtpRequestAPIView,
+    PinOtpVerifyAPIView,
+    PinConfirmAPIView,
     LogoutAPIView,
     ResendVerificationAPIView,
     StaffLoginAPIView,
@@ -48,6 +53,7 @@ from api.views.account_deletion import AccountDeletionAPIView
 from api.views.me import MeAPIView, MeRestrictionsAPIView, SecurityTotpSetupAPIView
 from api.views.notifications import ClientNotificationMarkReadAPIView, ClientNotificationsAPIView, PushDeviceRegisterAPIView
 from api.views.app_version import AppVersionAPIView
+from api.views.app_update import AppVersionAPIView
 from api.views.branding import BrandingAPIView, OnboardingSlidesAPIView
 from api.views.content import LegalAgreementsAPIView, TradingPlatformsAPIView
 from api.views.portal_extra import (
@@ -65,7 +71,15 @@ from api.views.portal_extra import (
     SummaryReportAPIView,
     TeamReportAPIView,
 )
-from api.views.support import SupportTicketDetailAPIView, SupportTicketsAPIView
+from api.views.support import SupportTicketCloseAPIView, SupportTicketDetailAPIView, SupportTicketsAPIView
+from api.views.support_chat import (
+    SupportChatAPIView,
+    SupportChatCloseAPIView,
+    SupportChatMessagesAPIView,
+    SupportChatSendAPIView,
+    SupportChatStartAPIView,
+    SupportChatUnreadAPIView,
+)
 from api.views.trading_accounts import (
     AccountPositionsAPIView,
     OpenAccountAPIView,
@@ -100,6 +114,7 @@ urlpatterns = [
     path("auth/totp/verify/", ClientTotpVerifyAPIView.as_view(), name="client-totp-verify"),
     path("auth/admin/totp/verify/", StaffTotpVerifyAPIView.as_view(), name="staff-totp-verify"),
     path("auth/signup/", ClientSignupAPIView.as_view(), name="client-signup"),
+    path("auth/partner-code/check/", PartnerCodeCheckAPIView.as_view(), name="partner-code-check"),
     path("auth/forgot-password/", ForgotPasswordAPIView.as_view(), name="forgot-password"),
     path("auth/reset-password/", ResetPasswordAPIView.as_view(), name="reset-password"),
     path("auth/reset-password-otp/", ResetPasswordOtpAPIView.as_view(), name="reset-password-otp"),
@@ -110,6 +125,9 @@ urlpatterns = [
     path("auth/logout/", LogoutAPIView.as_view(), name="logout"),
     path("auth/change-password/", ChangePasswordAPIView.as_view(), name="change-password"),
     # Profile / me
+    path("me/pin/request-otp/", PinOtpRequestAPIView.as_view(), name="me-pin-request-otp"),
+    path("me/pin/verify-otp/", PinOtpVerifyAPIView.as_view(), name="me-pin-verify-otp"),
+    path("me/pin/confirm/", PinConfirmAPIView.as_view(), name="me-pin-confirm"),
     path("me/", MeAPIView.as_view(), name="me"),
     path("me/restrictions/", MeRestrictionsAPIView.as_view(), name="me-restrictions"),
     path("me/security/totp/", SecurityTotpSetupAPIView.as_view(), name="me-totp"),
@@ -118,6 +136,9 @@ urlpatterns = [
     path("dashboard/", ClientDashboardAPIView.as_view(), name="dashboard"),
     # Wallet / treasury
     path("wallet/", WalletAPIView.as_view(), name="wallet"),
+    path("cashback/summary/", CashbackSummaryAPIView.as_view(), name="cashback-summary"),
+    path("cashback/history/", CashbackHistoryAPIView.as_view(), name="cashback-history"),
+    path("cashback/transfer/", CashbackTransferAPIView.as_view(), name="cashback-transfer"),
     path("deposits/methods/", DepositMethodsAPIView.as_view(), name="deposit-methods"),
     path("deposits/", DepositCreateAPIView.as_view(), name="deposit-create"),
     path("deposits/crypto/", DepositCryptoAPIView.as_view(), name="deposit-crypto"),
@@ -169,9 +190,17 @@ urlpatterns = [
     # Support
     path("support/tickets/", SupportTicketsAPIView.as_view(), name="support-tickets"),
     path("support/tickets/<str:ticket_number>/", SupportTicketDetailAPIView.as_view(), name="support-ticket-detail"),
+    path("support/tickets/<str:ticket_number>/close/", SupportTicketCloseAPIView.as_view(), name="support-ticket-close"),
+    path("support/chat/", SupportChatAPIView.as_view(), name="support-chat"),
+    path("support/chat/unread/", SupportChatUnreadAPIView.as_view(), name="support-chat-unread"),
+    path("support/chat/start/", SupportChatStartAPIView.as_view(), name="support-chat-start"),
+    path("support/chat/<int:conversation_id>/messages/", SupportChatMessagesAPIView.as_view(), name="support-chat-messages"),
+    path("support/chat/<int:conversation_id>/send/", SupportChatSendAPIView.as_view(), name="support-chat-send"),
+    path("support/chat/<int:conversation_id>/close/", SupportChatCloseAPIView.as_view(), name="support-chat-close"),
     # Content (admin-managed, client-visible)
     path("branding/", BrandingAPIView.as_view(), name="branding"),
     path("branding/slides/", OnboardingSlidesAPIView.as_view(), name="branding-slides"),
+    path("app/version/", AppVersionAPIView.as_view(), name="app-version"),
     path("legal/", LegalAgreementsAPIView.as_view(), name="legal-agreements"),
     path("trading-platforms/", TradingPlatformsAPIView.as_view(), name="trading-platforms"),
     # Sideloaded-APK update signal (no store to announce releases for us).

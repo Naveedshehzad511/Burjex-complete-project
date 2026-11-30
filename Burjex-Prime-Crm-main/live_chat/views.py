@@ -213,11 +213,33 @@ def admin_tickets_dashboard(request: HttpRequest) -> HttpResponse:
     valid_tabs = {x for x, _ in SupportTicket.Status.choices}
     if active_tab not in valid_tabs:
         active_tab = SupportTicket.Status.PENDING
-    tickets = (
-        SupportTicket.objects.select_related("user")
-        .filter(status=active_tab)
-        .order_by("-updated_at", "-id")[:200]
-    )
+    priority = (request.GET.get("priority") or "").upper()
+    if priority not in {x for x, _ in SupportTicket.Priority.choices}:
+        priority = ""
+    q = (request.GET.get("q") or "").strip()
+    sort = (request.GET.get("sort") or "updated").lower()
+    qs = SupportTicket.objects.select_related("user").filter(status=active_tab)
+    if priority:
+        qs = qs.filter(priority=priority)
+    if q:
+        from django.db.models import Q
+
+        qs = qs.filter(
+            Q(ticket_number__icontains=q) | Q(subject__icontains=q) | Q(user__email__icontains=q)
+            | Q(user__first_name__icontains=q) | Q(user__last_name__icontains=q)
+        )
+    if sort == "priority":
+        from django.db.models import Case, IntegerField, Value, When
+
+        rank = Case(
+            *[When(priority=k, then=Value(i)) for i, (k, _) in enumerate(reversed(SupportTicket.Priority.choices))],
+            output_field=IntegerField(),
+        )
+        qs = qs.annotate(_rank=rank).order_by("_rank", "-updated_at", "-id")
+    else:
+        sort = "updated"
+        qs = qs.order_by("-updated_at", "-id")
+    tickets = qs[:200]
     selected = tickets[0] if tickets else None
     if request.GET.get("ticket_id"):
         selected = get_object_or_404(SupportTicket.objects.select_related("user"), pk=request.GET["ticket_id"])
@@ -235,6 +257,10 @@ def admin_tickets_dashboard(request: HttpRequest) -> HttpResponse:
             "replies": replies,
             "counts": counts,
             "status_choices": SupportTicket.Status.choices,
+            "priority_choices": SupportTicket.Priority.choices,
+            "priority": priority,
+            "q": q,
+            "sort": sort,
         },
     )
 
@@ -248,13 +274,13 @@ def admin_send_message(request: HttpRequest, conversation_id: int) -> HttpRespon
     attachment = request.FILES.get("attachment")
     if not text and not attachment:
         return redirect(f"{reverse('admin-tickets')}?tab={ticket.status}&ticket_id={ticket.id}")
-    SupportTicketReply.objects.create(ticket=ticket, sender=request.user, is_admin=True, message=text[:5000], attachment=attachment)
-    if ticket.status == SupportTicket.Status.PENDING:
-        ticket.status = SupportTicket.Status.OPEN
-    elif ticket.status == SupportTicket.Status.OPEN:
-        ticket.status = SupportTicket.Status.IN_PROGRESS
-    ticket.read_by_admin = True
-    ticket.save(update_fields=["status", "read_by_admin", "updated_at"])
+    from .support import admin_reply_to_ticket, attachment_error
+
+    bad = attachment_error(attachment)
+    if bad:
+        messages.error(request, bad)
+        return redirect(f"{reverse('admin-tickets')}?tab={ticket.status}&ticket_id={ticket.id}")
+    admin_reply_to_ticket(ticket, request.user, text, attachment)
     return redirect(f"{reverse('admin-tickets')}?tab={ticket.status}&ticket_id={ticket.id}")
 
 
@@ -262,24 +288,30 @@ def admin_send_message(request: HttpRequest, conversation_id: int) -> HttpRespon
 @role_required([User.Roles.ADMIN, User.Roles.BANKER])
 @require_POST
 def admin_ticket_update_status(request: HttpRequest, ticket_id: int) -> HttpResponse:
+    from .support import set_ticket_status
+
     ticket = get_object_or_404(SupportTicket, pk=ticket_id)
     action = (request.POST.get("action") or "").strip().lower()
-    now = timezone.now()
     if action == "read":
         ticket.read_by_admin = True
         if ticket.status == SupportTicket.Status.PENDING:
             ticket.status = SupportTicket.Status.OPEN
         ticket.save(update_fields=["read_by_admin", "status", "updated_at"])
     elif action == "resolve":
-        ticket.status = SupportTicket.Status.RESOLVED
-        ticket.read_by_admin = True
-        ticket.resolved_at = now
-        ticket.save(update_fields=["status", "read_by_admin", "resolved_at", "updated_at"])
+        set_ticket_status(ticket, SupportTicket.Status.RESOLVED, by_admin=True)
     elif action == "close":
-        ticket.status = SupportTicket.Status.CLOSED
-        ticket.read_by_admin = True
-        ticket.closed_at = now
-        ticket.save(update_fields=["status", "read_by_admin", "closed_at", "updated_at"])
+        set_ticket_status(ticket, SupportTicket.Status.CLOSED, by_admin=True)
+    elif action == "set_status":
+        new = (request.POST.get("status") or "").upper()
+        if set_ticket_status(ticket, new, by_admin=True):
+            messages.success(request, f"Status changed to {ticket.get_status_display()}.")
+        return redirect(f"{reverse('admin-tickets')}?tab={ticket.status}&ticket_id={ticket.id}")
+    elif action == "set_priority":
+        new = (request.POST.get("priority") or "").upper()
+        if new in {k for k, _ in SupportTicket.Priority.choices} and new != ticket.priority:
+            ticket.priority = new
+            ticket.save(update_fields=["priority", "updated_at"])
+            messages.success(request, f"Priority changed to {ticket.get_priority_display()}.")
     tab = (request.POST.get("tab") or ticket.status).upper()
     return redirect(f"{reverse('admin-tickets')}?tab={tab}&ticket_id={ticket.id}")
 
@@ -541,3 +573,113 @@ def api_quick_replies(request: HttpRequest) -> JsonResponse:
     replies = QuickReply.objects.filter(is_active=True).values("id", "title", "slash_command", "message", "category")
     return JsonResponse({"ok": True, "quick_replies": list(replies)})
 
+
+
+# ── Admin live chat inbox ─────────────────────────────────────────────────────
+
+_INBOX_TABS = ("waiting", "mine", "open", "closed")
+
+
+def _inbox_queryset(request: HttpRequest, tab: str):
+    from .support import OPEN_CHAT
+
+    qs = ChatConversation.objects.select_related("user", "assigned_agent__user")
+    if tab == "waiting":
+        return qs.filter(status__in=OPEN_CHAT, assigned_agent__isnull=True)
+    if tab == "mine":
+        return qs.filter(status__in=OPEN_CHAT, assigned_agent__user=request.user)
+    if tab == "closed":
+        return qs.exclude(status__in=OPEN_CHAT)
+    return qs.filter(status__in=OPEN_CHAT)
+
+
+def _inbox_row(conv: ChatConversation) -> dict:
+    last = conv.messages.exclude(sender_type=ChatMessage.SenderType.SYSTEM).order_by("-id").first()
+    who = conv.user.display_name() if conv.user_id else (conv.guest_name or "Guest")
+    return {
+        "id": conv.id,
+        "name": who,
+        "email": conv.user.email if conv.user_id else conv.guest_email,
+        "status": conv.status,
+        "source": conv.source,
+        "agent": conv.assigned_agent.user.display_name() if conv.assigned_agent_id and conv.assigned_agent.user else "",
+        "unread": conv.unread_for_admin,
+        "ticket_number": conv.ticket_number,
+        "last_text": (last.text or ("[file]" if last.attachment else ""))[:90] if last else "",
+        "updated_at": conv.updated_at.isoformat(),
+    }
+
+
+@login_required
+@role_required([User.Roles.ADMIN, User.Roles.BANKER])
+@require_GET
+def admin_live_chat(request: HttpRequest) -> HttpResponse:
+    tab = (request.GET.get("tab") or "waiting").lower()
+    if tab not in _INBOX_TABS:
+        tab = "waiting"
+    return render(
+        request,
+        "admin_panel/live_chat_inbox.html",
+        {"tab": tab, "selected_id": request.GET.get("c") or "", "attachments": ChatSettings.singleton().enable_attachments},
+    )
+
+
+@login_required
+@role_required([User.Roles.ADMIN, User.Roles.BANKER])
+@require_GET
+def admin_live_chat_data(request: HttpRequest) -> JsonResponse:
+    """Polled by the inbox page: the list for the tab, the counts, and new messages of the open conversation."""
+    from .support import conversation_payload, message_payload
+
+    tab = (request.GET.get("tab") or "waiting").lower()
+    if tab not in _INBOX_TABS:
+        tab = "waiting"
+    rows = [_inbox_row(c) for c in _inbox_queryset(request, tab).order_by("-updated_at")[:100]]
+    counts = {t: _inbox_queryset(request, t).count() for t in ("waiting", "mine", "open")}
+    out = {"ok": True, "tab": tab, "rows": rows, "counts": counts, "conversation": None, "messages": []}
+    cid = request.GET.get("c")
+    if cid and str(cid).isdigit():
+        conv = ChatConversation.objects.select_related("user", "assigned_agent__user").filter(pk=int(cid)).first()
+        if conv:
+            after = int(request.GET.get("after_id") or 0) if str(request.GET.get("after_id") or "0").isdigit() else 0
+            out["conversation"] = dict(conversation_payload(conv), **_inbox_row(conv), can_ticket=bool(conv.user_id))
+            out["messages"] = [message_payload(m) for m in conv.messages.select_related("sender_user").filter(id__gt=after).order_by("id")[:300]]
+            if conv.unread_for_admin:
+                conv.unread_for_admin = False
+                conv.save(update_fields=["unread_for_admin"])
+    return JsonResponse(out)
+
+
+@login_required
+@role_required([User.Roles.ADMIN, User.Roles.BANKER])
+@require_POST
+def admin_live_chat_action(request: HttpRequest, conversation_id: int) -> JsonResponse:
+    from . import support
+
+    conv = get_object_or_404(ChatConversation, pk=conversation_id)
+    action = (request.POST.get("action") or "").strip().lower()
+    if action == "send":
+        if conv.status not in support.OPEN_CHAT:
+            return JsonResponse({"ok": False, "error": "This chat has ended."}, status=400)
+        text = (request.POST.get("text") or "").strip()
+        f = request.FILES.get("attachment")
+        if f and not ChatSettings.singleton().enable_attachments:
+            return JsonResponse({"ok": False, "error": "Attachments are turned off in Chat settings."}, status=400)
+        bad = support.attachment_error(f)
+        if bad:
+            return JsonResponse({"ok": False, "error": bad}, status=400)
+        if not text and not f:
+            return JsonResponse({"ok": False, "error": "Type a message or attach a file."}, status=400)
+        support.agent_send(conv, request.user, text, f)
+    elif action == "assign_me":
+        support.assign(conv, request.user)
+    elif action == "close":
+        support.close_conversation(conv)
+    elif action == "ticket":
+        t = support.convert_to_ticket(conv, request.user)
+        if not t:
+            return JsonResponse({"ok": False, "error": "Only chats from signed-in clients can become tickets."}, status=400)
+        return JsonResponse({"ok": True, "ticket_url": support.ticket_admin_url(t), "ticket_number": t.ticket_number})
+    else:
+        return JsonResponse({"ok": False, "error": "Unknown action."}, status=400)
+    return JsonResponse({"ok": True})

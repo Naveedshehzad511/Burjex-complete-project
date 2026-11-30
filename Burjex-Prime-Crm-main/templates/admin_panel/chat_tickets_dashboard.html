@@ -10,11 +10,9 @@
     
     <!-- Sleek Tab Navigation replacing the big cards -->
     <div class="flex flex-wrap gap-2">
-      <a href="?tab=PENDING" class="px-4 py-2 rounded-full text-sm font-medium transition-colors {% if active_tab == 'PENDING' %}bg-indigo-600 text-white shadow-sm{% else %}bg-white border text-slate-600 hover:bg-slate-50{% endif %}">Pending ({{ counts.PENDING|default:0 }})</a>
-      <a href="?tab=OPEN" class="px-4 py-2 rounded-full text-sm font-medium transition-colors {% if active_tab == 'OPEN' %}bg-indigo-600 text-white shadow-sm{% else %}bg-white border text-slate-600 hover:bg-slate-50{% endif %}">Open ({{ counts.OPEN|default:0 }})</a>
-      <a href="?tab=IN_PROGRESS" class="px-4 py-2 rounded-full text-sm font-medium transition-colors {% if active_tab == 'IN_PROGRESS' %}bg-indigo-600 text-white shadow-sm{% else %}bg-white border text-slate-600 hover:bg-slate-50{% endif %}">In Progress ({{ counts.IN_PROGRESS|default:0 }})</a>
-      <a href="?tab=RESOLVED" class="px-4 py-2 rounded-full text-sm font-medium transition-colors {% if active_tab == 'RESOLVED' %}bg-emerald-600 text-white shadow-sm{% else %}bg-white border text-slate-600 hover:bg-slate-50{% endif %}">Resolved ({{ counts.RESOLVED|default:0 }})</a>
-      <a href="?tab=CLOSED" class="px-4 py-2 rounded-full text-sm font-medium transition-colors {% if active_tab == 'CLOSED' %}bg-slate-700 text-white shadow-sm{% else %}bg-white border text-slate-600 hover:bg-slate-50{% endif %}">Closed ({{ counts.CLOSED|default:0 }})</a>
+      {% for code, label in status_choices %}
+      <a href="?tab={{ code }}{% if priority %}&priority={{ priority }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}&sort={{ sort }}" class="px-4 py-2 rounded-full text-sm font-medium transition-colors {% if active_tab == code %}{% if code == 'RESOLVED' %}bg-emerald-600{% elif code == 'CLOSED' %}bg-slate-700{% else %}bg-indigo-600{% endif %} text-white shadow-sm{% else %}bg-white border text-slate-600 hover:bg-slate-50{% endif %}">{{ label }} ({% for k, v in counts.items %}{% if k == code %}{{ v }}{% endif %}{% endfor %})</a>
+      {% endfor %}
     </div>
   </div>
 
@@ -26,6 +24,19 @@
         <h2 class="font-semibold text-slate-800">{{ active_tab|title }} Tickets</h2>
         <span class="bg-indigo-100 text-indigo-700 text-xs font-bold px-2 py-1 rounded-full">{{ tickets|length }}</span>
       </div>
+      <form method="get" class="p-3 border-b flex flex-wrap gap-2 items-center">
+        <input type="hidden" name="tab" value="{{ active_tab }}">
+        <input type="text" name="q" value="{{ q }}" placeholder="Search ticket no., subject, client" class="border border-slate-300 rounded-lg px-3 py-1.5 text-sm flex-1 min-w-[180px]">
+        <select name="priority" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm">
+          <option value="">All priorities</option>
+          {% for code, label in priority_choices %}<option value="{{ code }}" {% if priority == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+        </select>
+        <select name="sort" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm">
+          <option value="updated" {% if sort == 'updated' %}selected{% endif %}>Latest first</option>
+          <option value="priority" {% if sort == 'priority' %}selected{% endif %}>Highest priority first</option>
+        </select>
+        <button class="px-3 py-1.5 text-sm rounded-lg bg-indigo-600 text-white">Apply</button>
+      </form>
       <div class="overflow-y-auto flex-1 p-3 space-y-2">
         {% for c in tickets %}
           <a href="?tab={{ active_tab }}&ticket_id={{ c.id }}" class="block border rounded-lg p-4 transition-colors hover:border-slate-300 hover:bg-slate-50">
@@ -33,7 +44,11 @@
               <div class="font-medium text-slate-900 truncate pr-2">{{ c.user.display_name|default:"Client" }}</div>
               <span class="shrink-0 text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full {% if c.status == 'RESOLVED' %}bg-emerald-100 text-emerald-700{% elif c.status == 'CLOSED' %}bg-slate-100 text-slate-700{% else %}bg-blue-100 text-blue-700{% endif %}">{{ c.get_status_display }}</span>
             </div>
-            <div class="text-xs text-slate-500 mb-2 font-mono">{{ c.ticket_number }}</div>
+            <div class="text-xs text-slate-500 mb-2 font-mono flex items-center gap-2">{{ c.ticket_number }}
+              <span class="font-sans text-[10px] uppercase tracking-wider font-semibold px-2 py-0.5 rounded-full {% if c.priority == 'URGENT' %}bg-red-100 text-red-700{% elif c.priority == 'HIGH' %}bg-orange-100 text-orange-700{% elif c.priority == 'MEDIUM' %}bg-amber-50 text-amber-700{% else %}bg-slate-100 text-slate-600{% endif %}">{{ c.get_priority_display }}</span>
+              <span class="font-sans text-[10px] text-slate-400">{{ c.get_category_display }}</span>
+              {% if not c.read_by_admin %}<span class="font-sans text-[10px] font-semibold text-indigo-600">● New</span>{% endif %}
+            </div>
             <div class="text-sm text-slate-700 truncate">{{ c.subject }}</div>
           </a>
         {% empty %}
@@ -72,6 +87,24 @@
           </div>
           
           <div class="flex flex-wrap items-center gap-2">
+            <form method="post" action="{% url 'admin-ticket-update-status' selected.id %}" class="inline-flex items-center gap-1">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="set_status">
+              <label class="text-xs text-slate-500">Status</label>
+              <select name="status" onchange="this.form.submit()" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm">
+                {% for code, label in status_choices %}<option value="{{ code }}" {% if selected.status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </form>
+            <form method="post" action="{% url 'admin-ticket-update-status' selected.id %}" class="inline-flex items-center gap-1">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="set_priority">
+              <input type="hidden" name="tab" value="{{ selected.status }}">
+              <label class="text-xs text-slate-500">Priority</label>
+              <select name="priority" onchange="this.form.submit()" class="border border-slate-300 rounded-lg px-2 py-1.5 text-sm">
+                {% for code, label in priority_choices %}<option value="{{ code }}" {% if selected.priority == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select>
+            </form>
+            <span class="text-xs text-slate-500 px-2">{{ selected.get_category_display }}</span>
             {% if selected.status != 'READ' and selected.status != 'RESOLVED' and selected.status != 'CLOSED' %}
             <form method="post" action="{% url 'admin-ticket-update-status' selected.id %}" class="inline-block">
               {% csrf_token %}

@@ -124,7 +124,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
       final maxV = p.volume;
       double vol = double.parse((p.volume / 2).clamp(minLot, maxV).toStringAsFixed(2));
       final ctrl = TextEditingController(text: vol.toStringAsFixed(2));
-      final display = symbolDisplay(p.symbol, ref.read(clientSuffixProvider));
+      final display = ref.read(symbolNameProvider)(p.symbol);
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
@@ -197,7 +197,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
 
     // Tap a running trade → actions popup: close / modify / add / chart.
     void showActions(Position p) {
-      final display = symbolDisplay(p.symbol, ref.read(clientSuffixProvider));
+      final display = ref.read(symbolNameProvider)(p.symbol);
       showModalBottomSheet(
         context: context,
         showDragHandle: true,
@@ -284,7 +284,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             if (!readonly) ListTile(
               leading: const Icon(Icons.add_chart_outlined),
               title: const Text('Add position'),
-              subtitle: Text('New order on ${symbolDisplay(p.symbol, ref.read(clientSuffixProvider))}'),
+              subtitle: Text('New order on ${ref.read(symbolNameProvider)(p.symbol)}'),
               onTap: () {
                 Navigator.pop(ctx);
                 TraderNav.openTrade(context, p.symbol);
@@ -537,12 +537,12 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   sorted.sort((a, b) => a.symbol.compareTo(b.symbol));
                   break;
               }
-              final suffix = ref.watch(clientSuffixProvider);
+              final symbolName = ref.watch(symbolNameProvider);
               return Column(children: [
                 for (final p in sorted)
                   _TradeTile(
                     p: p,
-                    display: symbolDisplay(p.symbol, suffix),
+                    display: symbolName(p.symbol),
                     pl: resolvePositionPl(p, livePl: livePL, quotes: quotes, symbols: symbols, snap: liveSnap, accountCurrency: acctCcy),
                     tc: tc,
                     cur: quotes[p.symbol] == null ? null : (p.side == 'BUY' ? quotes[p.symbol]!.bid : quotes[p.symbol]!.ask),
@@ -594,7 +594,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
   Widget _ordersSection(BuildContext context, List<PendingOrder> orders, List<TradeSymbol> symbols, TradeColors tc, bool readonly) {
     if (orders.isEmpty) return const SizedBox.shrink();
     final hint = Theme.of(context).hintColor;
-    final suffix = ref.watch(clientSuffixProvider);
+    final symbolName = ref.watch(symbolNameProvider);
     final sorted = [...orders]..sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
     final limits = orders.where((o) => o.isLimitKind).length;
     final stops = orders.where((o) => o.isStopKind).length;
@@ -606,7 +606,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
 
     void showOrder(PendingOrder o) {
       final d = _digitsFor(o, symbols);
-      final display = symbolDisplay(o.symbol, suffix);
+      final display = symbolName(o.symbol);
       showModalBottomSheet(
         context: context,
         showDragHandle: true,
@@ -705,7 +705,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: symbolDisplay(o.symbol, suffix), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      TextSpan(text: symbolName(o.symbol), style: const TextStyle(fontWeight: FontWeight.w800)),
                       const TextSpan(text: ' '),
                       TextSpan(text: o.kindLabel, style: TextStyle(color: o.side == 'BUY' ? tc.buy : tc.sell, fontWeight: FontWeight.w600)),
                     ]),
@@ -756,7 +756,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
       builder: (ctx) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 20),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('Modify ${symbolDisplay(p.symbol, ref.read(clientSuffixProvider))}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
+          Text('Modify ${ref.read(symbolNameProvider)(p.symbol)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(height: 16),
           TextField(controller: sl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Stop loss')),
           const SizedBox(height: 10),

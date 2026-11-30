@@ -1,6 +1,7 @@
 from django.urls import include, path
 from django.views.generic.base import RedirectView
 
+from cashback import admin_views as cashback_admin
 from enterprise import admin_views as enterprise_views
 from live_chat import views as live_chat_views
 from email_notifications import admin_views as notif_views
@@ -343,6 +344,11 @@ urlpatterns = [
     path("settings/", include("admin_panel.settings.urls")),
     path("settings/compliance/", views.compliance_settings, name="admin-compliance-settings"),
     path("settings/mobile-app-access/", views.mobile_app_access_settings, name="admin-mobile-app-access-settings"),
+    path("settings/app-update/", views.app_update_settings, name="admin-app-update-settings"),
+    path("cashback/settings/", cashback_admin.cashback_settings, name="admin-cashback-settings"),
+    path("cashback/rules/", cashback_admin.cashback_rules, name="admin-cashback-rules"),
+    path("cashback/rules/symbols/", cashback_admin.cashback_group_symbols, name="admin-cashback-group-symbols"),
+    path("cashback/history/", cashback_admin.cashback_history, name="admin-cashback-history"),
     path("settings/treasury/", views.treasury_hub, name="admin-treasury-hub"),
     path("settings/treasury/deposit-methods/", views.payment_gateways, {"treasury_scope": "DEPOSIT"}, name="admin-treasury-deposit-methods"),
     path("settings/treasury/withdrawal-methods/", views.payment_gateways, {"treasury_scope": "WITHDRAW"}, name="admin-treasury-withdraw-methods"),
@@ -559,6 +565,9 @@ urlpatterns = [
     path("enterprise/staff-alerts/", enterprise_views.enterprise_staff_notifications, name="admin-enterprise-staff-notifications"),
     path("settings/chat/", live_chat_views.admin_chat_settings, name="admin-chat-settings"),
     path("tickets/", live_chat_views.admin_tickets_dashboard, name="admin-tickets"),
+    path("live-chat/", live_chat_views.admin_live_chat, name="admin-live-chat"),
+    path("live-chat/data/", live_chat_views.admin_live_chat_data, name="admin-live-chat-data"),
+    path("live-chat/<int:conversation_id>/action/", live_chat_views.admin_live_chat_action, name="admin-live-chat-action"),
     path(
         "tickets/<int:conversation_id>/send/",
         live_chat_views.admin_send_message,

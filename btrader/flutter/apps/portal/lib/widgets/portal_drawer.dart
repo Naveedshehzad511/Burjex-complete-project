@@ -165,6 +165,8 @@ class PortalDrawer extends ConsumerWidget {
                 item(Icons.account_balance_wallet_outlined, 'My Wallet',
                     () => go('/wallet')),
               ],
+              // Shown on iPhone too: there the page is the balance and history only (no transfer / withdraw).
+              item(Icons.savings_outlined, 'Cashback', () => go('/cashback')),
               item(Icons.verified_user_outlined, 'KYC', () => go('/kyc')),
               // The IB menu follows where the client stands. An approved IB has the dashboard (which
               // carries clients, commission, tree, withdraw, team deposits / withdrawals and level
@@ -224,14 +226,14 @@ class PortalDrawer extends ConsumerWidget {
                 title: const Text('Need Help?',
                     style:
                         TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
-                subtitle: Text('Our support team is available 24/7.',
+                subtitle: Text('Live chat and support tickets.',
                     style: TextStyle(
                         fontSize: 13,
                         height: 1.25,
                         color: cs.onSurface.withValues(alpha: 0.72))),
                 trailing: Icon(Icons.chevron_right,
                     color: cs.onSurface.withValues(alpha: 0.85)),
-                onTap: () => go('/p/support'),
+                onTap: () => go('/support'),
               ),
             ),
           ),

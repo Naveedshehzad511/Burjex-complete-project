@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart';
+import '../security/app_lock.dart' show systemInteraction;
 
 /// Registers this device with the CRM so Deposit / Withdrawal pushes reach it
 /// (CRM: `POST /notifications/device/`; delivery goes through FCM, which bridges
@@ -30,7 +31,7 @@ class PushService {
     try {
       await Firebase.initializeApp();
       final m = FirebaseMessaging.instance;
-      await m.requestPermission(alert: true, badge: true, sound: true);
+      await systemInteraction(() => m.requestPermission(alert: true, badge: true, sound: true));
       // Show the banner + sound even while the app is open.
       await m.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
       _ready = true;

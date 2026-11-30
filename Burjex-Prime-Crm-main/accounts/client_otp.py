@@ -8,6 +8,7 @@ import os
 from datetime import timedelta
 
 from django.conf import settings
+from django.core import signing
 from django.core.cache import cache
 from django.utils import timezone
 from django.utils.crypto import get_random_string
@@ -171,3 +172,76 @@ def activate_verified_client(user, *, password: str | None = None) -> bool:
     user.email_token = ""
     user.save(update_fields=["email_verified", "email_verified_at", "is_active", "email_token"])
     return sync_btrader_login(user, password=password, is_active=True)
+
+
+# ── Forgot PIN (a signed-in client proves they own the email before choosing a new PIN) ────────────────
+# The code lives in the cache, NOT in user.email_token: that field holds the signup / password-reset code, and
+# sharing it would let a PIN code cancel a pending password-reset code (and the reverse).
+# Steps: issue_pin_otp (emails the code) -> verify_pin_otp (code is single-use; returns a short-lived signed proof)
+# -> confirm_pin_proof (the proof is single-use too; the app sets the new PIN only after this succeeds).
+PIN_PURPOSE = "pin"
+PIN_PROOF_SECONDS = 600
+_PIN_PROOF_SALT = "client-pin-proof"
+
+
+def _pin_code_key(user_id: int) -> str:
+    return f"client_pin_otp:{user_id}"
+
+
+def _pin_proof_key(user_id: int) -> str:
+    return f"client_pin_proof:{user_id}"
+
+
+def issue_pin_otp(user) -> tuple[bool, str]:
+    if cache.get(_sent_key(PIN_PURPOSE, user.pk)):
+        return False, f"Please wait {RESEND_SECONDS}s before requesting a new code."
+    code = new_otp()
+    expires = timezone.now() + OTP_TTL
+    cache.set(_pin_code_key(user.pk), {"digest": _digest(user.pk, PIN_PURPOSE, code), "expires": expires.timestamp()}, OTP_TTL_SECONDS)
+    cache.set(_attempts_key(PIN_PURPOSE, user.pk), 0, OTP_TTL_SECONDS)
+    ok, _reason = send_otp_email(user, code)
+    if not ok:
+        cache.delete(_pin_code_key(user.pk))
+        return False, "Could not send the verification code. Try again."
+    cache.set(_sent_key(PIN_PURPOSE, user.pk), 1, RESEND_SECONDS)
+    return True, "Verification code sent to your email."
+
+
+def verify_pin_otp(user, code: str) -> tuple[bool, str]:
+    """(True, proof) when the code is right; (False, reason) otherwise. A right code is spent at once."""
+    code = (code or "").strip()
+    if not code.isdigit() or len(code) != 6:
+        return False, "Enter the 6-digit code from your email."
+    record = cache.get(_pin_code_key(user.pk))
+    if not record:
+        return False, "No active code. Request a new one."
+    if timezone.now().timestamp() > record["expires"]:
+        cache.delete(_pin_code_key(user.pk))
+        return False, "This code has expired. Request a new one."
+    attempts = int(cache.get(_attempts_key(PIN_PURPOSE, user.pk)) or 0)
+    if attempts >= MAX_ATTEMPTS:
+        return False, "Too many attempts. Request a new code."
+    if record["digest"] != _digest(user.pk, PIN_PURPOSE, code):
+        cache.set(_attempts_key(PIN_PURPOSE, user.pk), attempts + 1, OTP_TTL_SECONDS)
+        left = MAX_ATTEMPTS - attempts - 1
+        if left <= 0:
+            return False, "Too many attempts. Request a new code."
+        return False, f"Invalid code. {left} attempts left."
+    cache.delete(_pin_code_key(user.pk))
+    cache.delete(_attempts_key(PIN_PURPOSE, user.pk))
+    cache.delete(_sent_key(PIN_PURPOSE, user.pk))
+    nonce = get_random_string(24)
+    cache.set(_pin_proof_key(user.pk), nonce, PIN_PROOF_SECONDS)
+    return True, signing.dumps({"u": user.pk, "n": nonce}, salt=_PIN_PROOF_SALT)
+
+
+def confirm_pin_proof(user, proof: str) -> tuple[bool, str]:
+    """Spend the proof from verify_pin_otp. It works once, for this user only, within PIN_PROOF_SECONDS."""
+    try:
+        data = signing.loads(proof or "", salt=_PIN_PROOF_SALT, max_age=PIN_PROOF_SECONDS)
+    except signing.BadSignature:
+        return False, "This confirmation has expired. Start again."
+    if data.get("u") != user.pk or not cache.get(_pin_proof_key(user.pk)) == data.get("n"):
+        return False, "This confirmation has expired. Start again."
+    cache.delete(_pin_proof_key(user.pk))
+    return True, "ok"

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'crm/crm.dart';
+import 'screens/terminal_screen.dart';
 import 'screens/account_pages.dart';
 import 'screens/crm_pages.dart';
 import 'screens/chart_settings_screen.dart';
@@ -12,6 +13,7 @@ import 'screens/content_screens.dart';
 import 'screens/forgot_password_screen.dart';
 import 'screens/deposit_screen.dart';
 import 'screens/withdraw_screen.dart';
+import 'screens/cashback_screen.dart';
 import 'screens/kyc_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
@@ -23,6 +25,7 @@ import 'screens/onboarding_screen.dart';
 import 'screens/register_screen.dart';
 import 'screens/reset_password_screen.dart';
 import 'screens/security_screens.dart';
+import 'screens/support_screens.dart';
 import 'security/app_lock.dart';
 import 'screens/trade_screen.dart';
 import 'screens/verify_email_screen.dart';
@@ -87,7 +90,15 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       // Full-screen pages (back arrow, no bottom bar).
       GoRoute(path: '/deposit', builder: (_, state) => DepositScreen(account: state.uri.queryParameters['account'])),
-      GoRoute(path: '/withdraw', builder: (_, __) => const WithdrawScreen()),
+      GoRoute(path: '/withdraw', builder: (_, state) => WithdrawScreen(source: state.uri.queryParameters['source'])),
+      GoRoute(path: '/cashback', builder: (_, __) => const CashbackScreen()),
+      GoRoute(path: '/cashback/history', builder: (_, __) => const CashbackHistoryScreen()),
+      GoRoute(
+        path: '/cashback/entry',
+        builder: (_, state) => state.extra is CashbackEntry
+            ? CashbackEntryScreen(entry: state.extra! as CashbackEntry)
+            : const CashbackHistoryScreen(),
+      ),
       GoRoute(path: '/open-account', builder: (_, state) => OpenAccountScreen(demo: state.uri.queryParameters['type'] == 'demo')),
       GoRoute(path: '/security-setup', builder: (_, __) => const SecuritySetupScreen()),
       GoRoute(path: '/chart-settings', builder: (_, __) => const ChartSettingsScreen()),
@@ -109,6 +120,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/ib/team-withdrawals', builder: (_, __) => const IbTeamReportScreen(kind: 'withdrawals')),
       GoRoute(path: '/legal', builder: (_, __) => const LegalAgreementsScreen()),
       GoRoute(path: '/trading-platform', builder: (_, __) => const TradingPlatformScreen()),
+      GoRoute(path: '/support', builder: (_, __) => const SupportScreen()),
+      GoRoute(path: '/support/new', builder: (_, __) => const NewTicketScreen()),
+      GoRoute(path: '/support/chat', builder: (_, __) => const SupportChatScreen()),
+      GoRoute(path: '/support/tickets/:number', builder: (_, state) => TicketDetailScreen(number: state.pathParameters['number'] ?? '')),
       GoRoute(path: '/p/:key', builder: (_, state) => CrmDataScreen(pageKey: state.pathParameters['key'] ?? '')),
       GoRoute(path: '/soon/:title', builder: (_, state) => ComingSoonScreen(title: state.pathParameters['title'] ?? '')),
       ShellRoute(
@@ -129,6 +144,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             builder: (_, state) => NewOrderScreen(symbol: state.uri.queryParameters['symbol']),
           ),
           GoRoute(path: '/history', builder: (_, __) => const HistoryScreen()),
+          GoRoute(path: '/terminal', builder: (_, __) => const TerminalScreen()),
         ],
       ),
     ],

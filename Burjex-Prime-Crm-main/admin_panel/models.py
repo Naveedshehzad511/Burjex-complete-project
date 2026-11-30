@@ -3370,3 +3370,42 @@ class MobileGeoVerification(models.Model):
 
     class Meta:
         verbose_name = "Mobile location check"
+
+
+class AppUpdatePolicy(models.Model):
+    """Force / recommended update of the Android and iPhone apps, set separately per platform in the admin panel.
+
+    The app sends its build number to `GET /api/v1/app/version/`. A build below the minimum sees a full-screen
+    "Update required" page whose only button opens the Play Store / App Store page; a build below the recommended one
+    sees a popup it can close. Raise a number only after that build is live in the store for everyone: a build still in
+    review cannot be downloaded yet. The website is always the newest and is never asked."""
+
+    android_enabled = models.BooleanField(default=False)
+    android_min_build = models.PositiveBigIntegerField(default=0)
+    android_recommended_build = models.PositiveBigIntegerField(default=0)
+    android_store_url = models.URLField(
+        max_length=300, blank=True, default="https://play.google.com/store/apps/details?id=com.burjexprime.mobile"
+    )
+    ios_enabled = models.BooleanField(default=False)
+    ios_min_build = models.PositiveBigIntegerField(default=0)
+    ios_recommended_build = models.PositiveBigIntegerField(default=0)
+    # Empty: found from the App Store by the bundle id.
+    ios_store_url = models.URLField(max_length=300, blank=True, default="")
+    ios_bundle_id = models.CharField(max_length=120, blank=True, default="com.burjexprime.mobile")
+    title = models.CharField(max_length=120, default="Update required")
+    message = models.TextField(
+        default="A new version of Burjex Prime is available. Please update the app to continue."
+    )
+    recommended_title = models.CharField(max_length=120, default="Update available")
+    recommended_message = models.TextField(
+        default="A new version of Burjex Prime is available with the latest improvements."
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "App update policy"
+
+    @classmethod
+    def get_solo(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj

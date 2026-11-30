@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../crm/crm.dart';
 import '../state/crypto_policy.dart';
 import '../main.dart' show kNavy;
+import '../widgets/ib_share.dart';
 import '../widgets/portal_ui.dart';
 
 /// Purpose-built screens for the IB Programme, replacing the generic
@@ -276,6 +277,8 @@ class _IbWalletCard extends StatelessWidget {
             _copyRow(context, null, link, 'Referral link copied'),
             const SizedBox(height: 8),
             Text('${profile['link_clicks'] ?? 0} link clicks', style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 12)),
+            const SizedBox(height: 12),
+            IbShareButtons(code: code, link: link),
           ],
         ] else
           Row(children: [

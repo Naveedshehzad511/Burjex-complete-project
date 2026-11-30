@@ -27,9 +27,31 @@ class BTraderEmbedNav extends InheritedWidget {
       openChart != old.openChart || openTrade != old.openTrade;
 }
 
-/// Routing helper: prefers GoRouter (standalone), then embed bridge, then push.
+/// Web Trading Terminal: the chart fills the whole window (Market Watch, Toolbox and the side menu hidden).
+final terminalMaximizedProvider = StateProvider<bool>((_) => false);
+
+/// Set by the web Trading Terminal: inside it, New Order and Chart open in the terminal itself instead of
+/// navigating away. Absent everywhere else, so nothing else changes.
+class TerminalNav extends InheritedWidget {
+  const TerminalNav({super.key, required this.openChart, required this.openTrade, required super.child});
+
+  final void Function(String symbol) openChart;
+  final void Function(String symbol) openTrade;
+
+  static TerminalNav? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<TerminalNav>();
+
+  @override
+  bool updateShouldNotify(TerminalNav old) => openChart != old.openChart || openTrade != old.openTrade;
+}
+
+/// Routing helper: prefers the web terminal, then GoRouter (standalone), then embed bridge, then push.
 class TraderNav {
   static void openTrade(BuildContext context, String symbol) {
+    final term = TerminalNav.maybeOf(context);
+    if (term != null) {
+      term.openTrade(symbol);
+      return;
+    }
     final router = GoRouter.maybeOf(context);
     if (router != null) {
       router.go('/new-order?symbol=${Uri.encodeComponent(symbol)}');
@@ -46,6 +68,11 @@ class TraderNav {
   }
 
   static void openChart(BuildContext context, String symbol) {
+    final term = TerminalNav.maybeOf(context);
+    if (term != null) {
+      term.openChart(symbol);
+      return;
+    }
     final router = GoRouter.maybeOf(context);
     if (router != null) {
       // The chart's data starts loading now, not after the Chart tab has been built.

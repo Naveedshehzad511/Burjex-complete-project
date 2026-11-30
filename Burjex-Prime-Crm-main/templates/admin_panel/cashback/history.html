@@ -1,0 +1,97 @@
+{% extends "admin_panel/base.html" %}
+{% block title %}Cashback History{% endblock %}
+{% block admin_content %}
+<div class="max-w-7xl mx-auto space-y-5 text-sm">
+  <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+    <h1 class="text-xl font-semibold">Cashback History</h1>
+    <p class="text-slate-600 mt-1">Every cashback earned, transferred and withdrawn. Click a row to see how it was worked out.</p>
+  </div>
+
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-slate-500">Earned today</div><div class="text-xl font-semibold">${{ kpis.today|floatformat:2 }}</div></div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-slate-500">Earned this month</div><div class="text-xl font-semibold">${{ kpis.month|floatformat:2 }}</div></div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-slate-500">Available (all clients)</div><div class="text-xl font-semibold">${{ kpis.available|floatformat:2 }}</div></div>
+    <div class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm"><div class="text-slate-500">Pending withdrawals</div><div class="text-xl font-semibold">${{ kpis.pending_withdraw|floatformat:2 }}</div></div>
+  </div>
+
+  <style>
+    .cb-filters{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:12px}
+    .cb-filters2{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin-top:12px}
+    .cb-filters input,.cb-filters select,.cb-filters2 input{width:100%;border:1px solid #cbd5e1;border-radius:8px;padding:8px 12px;background:#fff}
+    .cb-filters2 label{display:block;font-size:12px;color:#64748b;margin-bottom:4px}
+    .cb-filters2 .cb-date{width:180px}
+    @media (max-width: 900px){.cb-filters{grid-template-columns:1fr 1fr}}
+  </style>
+  <form method="get" class="bg-white border border-slate-200 rounded-xl p-4 shadow-sm">
+    <div class="cb-filters">
+      <input type="text" name="q" value="{{ f.q }}" placeholder="Search user, email, login or ticket">
+      <select name="kind"><option value="">All types</option>{% for v, l in kinds %}<option value="{{ v }}" {% if f.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <select name="group"><option value="">All groups</option>{% for g in groups %}<option value="{{ g }}" {% if f.group == g %}selected{% endif %}>{{ g }}</option>{% endfor %}</select>
+      <select name="status"><option value="">All statuses</option>{% for v, l in statuses %}<option value="{{ v }}" {% if f.status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    </div>
+    <div class="cb-filters2">
+      <div class="cb-date"><label for="cb-from">From</label><input id="cb-from" type="date" name="from" value="{{ f.from }}"></div>
+      <div class="cb-date"><label for="cb-to">To</label><input id="cb-to" type="date" name="to" value="{{ f.to }}"></div>
+      <button class="text-white font-semibold rounded-lg px-5 py-2" style="background:#4f46e5">Filter</button>
+      <a href="{% url 'admin-cashback-history' %}" class="border border-slate-300 rounded-lg px-5 py-2">Clear</a>
+      <span class="text-slate-500 ml-auto">{{ page.paginator.count }} record{{ page.paginator.count|pluralize }}</span>
+    </div>
+  </form>
+
+  <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-x-auto">
+    <table class="min-w-full">
+      <thead class="bg-slate-50 text-slate-500 text-left">
+        <tr>
+          <th class="px-3 py-2">Date</th><th class="px-3 py-2">User</th><th class="px-3 py-2">Account</th><th class="px-3 py-2">Type / symbol</th>
+          <th class="px-3 py-2">Ticket</th><th class="px-3 py-2 text-right">Lots</th><th class="px-3 py-2 text-right">Cost</th><th class="px-3 py-2 text-right">%</th>
+          <th class="px-3 py-2 text-right">Cashback</th><th class="px-3 py-2">Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for e in page %}
+        <tr class="border-t border-slate-100 hover:bg-slate-50 cursor-pointer" onclick="document.getElementById('d{{ e.id }}').classList.toggle('hidden')">
+          <td class="px-3 py-2 whitespace-nowrap">{{ e.created_at|date:"d M Y H:i" }}</td>
+          <td class="px-3 py-2">{{ e.user.display_name|default:e.user.email }}<div class="text-xs text-slate-500">{{ e.user.email }}</div></td>
+          <td class="px-3 py-2">{% if e.login %}{{ e.group_name }} #{{ e.login }}{% else %}-{% endif %}</td>
+          <td class="px-3 py-2">{% if e.kind == "EARN" %}{{ e.symbol }}{% else %}{{ e.get_kind_display }}{% endif %}</td>
+          <td class="px-3 py-2">{{ e.position_id|slice:":8"|default:"-" }}</td>
+          <td class="px-3 py-2 text-right">{{ e.lots|floatformat:"-2"|default:"-" }}</td>
+          <td class="px-3 py-2 text-right">{% if e.kind == "EARN" %}${{ e.cost|floatformat:2 }}{% else %}-{% endif %}</td>
+          <td class="px-3 py-2 text-right">{% if e.percent %}{{ e.percent|floatformat:"-4" }}%{% else %}-{% endif %}</td>
+          <td class="px-3 py-2 text-right font-semibold" {% if e.amount > 0 %}style="color:#15803d"{% endif %}>{% if e.amount > 0 %}+{% endif %}{{ e.amount|floatformat:2 }}</td>
+          <td class="px-3 py-2">
+            <span class="font-semibold" style="color:{% if e.status == 'PENDING' %}#b45309{% elif e.status == 'FAILED' or e.status == 'REJECTED' %}#dc2626{% else %}#15803d{% endif %}">{{ e.get_status_display }}</span>
+          </td>
+        </tr>
+        <tr id="d{{ e.id }}" class="hidden bg-slate-50">
+          <td colspan="10" class="px-4 py-3 text-slate-600 leading-6">
+            <b>Reference:</b> {{ e.reference }}
+            {% if e.kind == "EARN" %}
+              · <b>Deal:</b> {{ e.deal_id }} · <b>Position:</b> {{ e.position_id }} · <b>Side:</b> {{ e.side }}<br>
+              <b>Opened / closed:</b> {{ e.opened_at|date:"d M Y H:i:s" }} → {{ e.closed_at|date:"d M Y H:i:s" }}<br>
+              <b>Spread:</b> {% if e.spread_points != None %}{{ e.spread_points|floatformat:"-1" }} pts = {% endif %}${{ e.spread_cost|floatformat:4 }}
+              · <b>Commission:</b> ${{ e.commission|floatformat:4 }}
+              · <b>Cost:</b> ${{ e.cost|floatformat:4 }} × {{ e.percent|floatformat:"-4" }}% = <b>${{ e.amount|floatformat:4 }}</b>
+              · <b>Rule:</b> {% if e.rule %}{{ e.rule }}{% else %}(deleted){% endif %}
+            {% else %}
+              {% if e.transaction_id %}· <b>Withdrawal request:</b> #{{ e.transaction_id }}{% endif %}
+              {% if e.note %}· <b>Note:</b> {{ e.note }}{% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="10" class="px-4 py-6 text-center text-slate-500">No cashback records.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if page.has_other_pages %}
+  <div class="flex items-center gap-3">
+    {% if page.has_previous %}<a class="border rounded-lg px-3 py-1" href="?{{ query }}&page={{ page.previous_page_number }}">Previous</a>{% endif %}
+    <span class="text-slate-500">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="border rounded-lg px-3 py-1" href="?{{ query }}&page={{ page.next_page_number }}">Next</a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

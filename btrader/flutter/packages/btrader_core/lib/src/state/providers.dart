@@ -111,6 +111,20 @@ class AuthController extends StateNotifier<AuthState> {
 
   String _crmMessage(dynamic data, String fallback) => crmErrorMessage(data, fallback);
 
+  /// Is [code] a Partner Code of an approved IB? Null when the CRM could not be asked (no network, too many
+  /// checks): the sign-up form then says nothing and the CRM decides when the account is created.
+  Future<bool?> checkPartnerCode(String code) async {
+    try {
+      final res = await _crmDio().get('/auth/partner-code/check/', queryParameters: {'code': code.trim()});
+      final d = res.data;
+      if (d is Map && d['success'] == true) {
+        final valid = (d['data'] as Map?)?['valid'];
+        if (valid is bool) return valid;
+      }
+    } catch (_) {}
+    return null;
+  }
+
   /// CRM client forgot-password (email OTP). Independent of B-Trader login.
   Future<String> forgotPassword(String email) async {
     try {

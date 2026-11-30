@@ -262,6 +262,41 @@ pub fn group_markup_for_quote(pricing: &GroupPricing, bid: f64, ask: f64, digits
     spread_markup_from_band(lp, Some(method), pricing.min_spread_points, pricing.max_spread_points, 0.0)
 }
 
+/// The price an open position is valued at: what closing it now would fill at (MT5: a BUY is valued at the client's Bid,
+/// a SELL at the client's Ask). Same steps as the close - the group's base price (the middle for commission-only), then
+/// the group's spread on the closing side - without execution slippage. So the floating P/L shows the whole spread from
+/// the moment a trade opens, and closing it realizes exactly the P/L on screen.
+pub fn valuation_px(pricing: &GroupPricing, position_side: &str, bid: f64, ask: f64, digits: i32) -> f64 {
+    let buy = position_side.eq_ignore_ascii_case("BUY");
+    let close_side = if buy { "SELL" } else { "BUY" };
+    let raw = if buy { bid } else { ask };
+    let base = zero_spread_px(pricing, bid, ask, digits).unwrap_or(raw);
+    let markup = group_markup_for_quote(pricing, bid, ask, digits);
+    round_price(apply_markup(close_side, base, markup, digits), digits)
+}
+
+/// The spread the client pays on a fill, as a price distance: the client's Ask minus the client's Bid for the group's
+/// quote at that moment (`total_markup` = every spread point added on top of the feed - the group's band / fixed
+/// markup, the symbol's own markup and any news spread). Commission-only groups quote one price, so it is 0.
+/// Recorded at open for cashback: the cost of a lot is this distance x contract size, in the account currency.
+pub fn client_spread_px(pricing: &GroupPricing, bid: f64, ask: f64, total_markup: f64, digits: i32) -> f64 {
+    if !(bid > 0.0) || !(ask > 0.0) {
+        return 0.0;
+    }
+    let (b, a) = match zero_spread_px(pricing, bid, ask, digits) {
+        Some(mid) => (mid, mid),
+        None => (bid, ask),
+    };
+    let client_ask = round_price(apply_markup("BUY", a, total_markup, digits), digits);
+    let client_bid = round_price(apply_markup("SELL", b, total_markup, digits), digits);
+    round_price((client_ask - client_bid).max(0.0), digits)
+}
+
+/// What one lot paid for a spread of `spread_px`, in the account currency.
+pub fn spread_cost_per_lot(spread_px: f64, spec: &SymbolCalcSpec, quote_to_acct: f64) -> f64 {
+    (spread_px * spec.contract_size * quote_to_acct).max(0.0)
+}
+
 /// `COMMISSION_ONLY` groups quote a ZERO total spread: the client's Bid and Ask are one price, the middle of the live
 /// market quote (feed 4007.39 / 4007.43 -> 4007.41 / 4007.41). This is the same rule as a Min / Max band with total
 /// spread 0 (both sides move half the gap, the middle stays), computed ONCE from the middle and rounded ONCE, so BUY
@@ -1157,5 +1192,68 @@ mod tests {
         for k in ["buyLimit", "sl", "tp", "closeAll"] {
             assert_eq!(market_execution_delay_ms(&grp("INSTANT", all()), k), 0, "instant never waits: {k}");
         }
+    }
+
+    #[test]
+    fn an_open_trade_is_valued_at_its_close_price_so_the_full_spread_shows_at_open() {
+        // Pro BTCUSD-like band: total spread clamped to 2000 points (20.00), digits 2, contract 1.
+        let btc = SymbolCalcSpec { contract_size: 1.0, ..gold() };
+        let p = group_pricing_of("SPREAD_AND_COMMISSION", 2000.0, 2000.0);
+        let (bid, ask) = (59700.00, 59700.10);
+        let open = client_px(&p, "BUY", bid, ask, 2);
+        let value = valuation_px(&p, "BUY", bid, ask, 2);
+        assert_eq!(value, client_px(&p, "SELL", bid, ask, 2), "a BUY is valued at the client's Bid");
+        assert!((open - value - 20.0).abs() < 1e-6, "the whole 20.00 spread: {open} - {value}");
+        // 1 lot right after opening: -$20 floating, and closing now realizes the same -$20.
+        let floating = position_profit("BUY", 1.0, open, value, &btc, 1.0);
+        let realized = position_profit("BUY", 1.0, open, client_px(&p, "SELL", bid, ask, 2), &btc, 1.0);
+        assert!((floating + 20.0).abs() < 1e-6, "{floating}");
+        assert!((floating - realized).abs() < 1e-9);
+        // A SELL mirrors it: valued at the client's Ask.
+        assert_eq!(valuation_px(&p, "SELL", bid, ask, 2), client_px(&p, "BUY", bid, ask, 2));
+    }
+
+    #[test]
+    fn valuation_follows_every_pricing_rule_like_the_close() {
+        let (bid, ask) = (4007.39, 4007.43);
+        // Commission only: the middle on both sides, no spread at all.
+        let c = group_pricing_of("COMMISSION_ONLY", 0.0, 0.0);
+        assert_eq!(valuation_px(&c, "BUY", bid, ask, 2), 4007.41);
+        assert_eq!(valuation_px(&c, "SELL", bid, ask, 2), 4007.41);
+        // Legacy fixed markup (no mapping): the raw side moved by the markup.
+        let legacy = GroupPricing { markup_points: 3.0, ..Default::default() };
+        assert_eq!(valuation_px(&legacy, "BUY", bid, ask, 2), round_price(bid - 0.03, 2));
+        assert_eq!(valuation_px(&legacy, "SELL", bid, ask, 2), round_price(ask + 0.03, 2));
+        // No group pricing: the raw quote, as before.
+        let none = GroupPricing::default();
+        assert_eq!(valuation_px(&none, "BUY", bid, ask, 2), bid);
+        assert_eq!(valuation_px(&none, "SELL", bid, ask, 2), ask);
+    }
+
+    #[test]
+    fn the_spread_recorded_for_cashback_is_the_clients_ask_minus_bid() {
+        let btc = SymbolCalcSpec { contract_size: 1.0, ..gold() };
+        let (bid, ask) = (59700.00, 59700.10);
+        // A 2000-point band (std BTCUSD: 20.00): the client sees 20.00 between Bid and Ask, $20 per lot.
+        let band = group_pricing_of("SPREAD_ONLY", 2000.0, 2000.0);
+        let markup = group_markup_for_quote(&band, bid, ask, 2);
+        let sp = client_spread_px(&band, bid, ask, markup, 2);
+        assert!((sp - 20.0).abs() < 1e-9, "{sp}");
+        assert!((sp - (client_px(&band, "BUY", bid, ask, 2) - client_px(&band, "SELL", bid, ask, 2))).abs() < 1e-9);
+        assert!((spread_cost_per_lot(sp, &btc, 1.0) - 20.0).abs() < 1e-9);
+        // A band of 2000-4000 with a 3000-point feed spread keeps the feed spread: 30.00, $30 per lot.
+        let wide = group_pricing_of("SPREAD_ONLY", 2000.0, 4000.0);
+        let (b2, a2) = (59700.00, 59730.00);
+        let sp2 = client_spread_px(&wide, b2, a2, group_markup_for_quote(&wide, b2, a2, 2), 2);
+        assert!((sp2 - 30.0).abs() < 1e-9, "{sp2}");
+        // Commission only: one price, no spread cost.
+        let c = group_pricing_of("COMMISSION_ONLY", 0.0, 0.0);
+        assert_eq!(client_spread_px(&c, 4007.39, 4007.43, 0.0, 2), 0.0);
+        // Legacy fixed markup of 3 points on each side: feed 0.04 + 0.06 = 0.10.
+        let legacy = GroupPricing { markup_points: 3.0, ..Default::default() };
+        assert!((client_spread_px(&legacy, 4007.39, 4007.43, 3.0, 2) - 0.10).abs() < 1e-9);
+        // The cost follows the account currency rate and never goes negative; no quote, no cost.
+        assert!((spread_cost_per_lot(0.10, &gold(), 0.5) - 0.10 * gold().contract_size * 0.5).abs() < 1e-9);
+        assert_eq!(client_spread_px(&band, 0.0, ask, markup, 2), 0.0);
     }
 }

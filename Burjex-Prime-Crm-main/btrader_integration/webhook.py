@@ -144,6 +144,18 @@ def btrader_webhook(request):
                     )
             except Exception:
                 logger.exception("BTrader IB rebate failed type=%s id=%s", event_type, event_id)
+            # Cashback for the client, independent of the IB commission above.
+            try:
+                from cashback.services import credit_close
+
+                cb_data = dict(payload) if isinstance(payload, dict) else {}
+                cb_data.update(data if isinstance(data, dict) else {})
+                cb_data["login"] = _extract_login(data) or _extract_login(payload)
+                cb = credit_close(cb_data)
+                if not cb.get("credited"):
+                    logger.info("BTrader cashback skipped: %s (event=%s login=%s)", cb.get("reason"), event_id, cb_data["login"])
+            except Exception:
+                logger.exception("BTrader cashback failed type=%s id=%s", event_type, event_id)
     except Exception:
         logger.exception("BTrader webhook handler error type=%s id=%s", event_type, event_id)
         # Still 200 would skip retries with bad data; return 500 so BTrader retries.

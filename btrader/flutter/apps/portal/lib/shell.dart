@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:btrader_core/btrader_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'crm/crm.dart';
+import 'nav.dart' show terminalMaximizedProvider;
 import 'screens/history_screen.dart' show historyProvider;
 import 'screens/ib_screens.dart' show refreshIbState;
 import 'services/sound_service.dart';
@@ -32,6 +34,9 @@ class PortalShell extends ConsumerStatefulWidget {
     (path: '/trade', label: 'Trade', icon: Icons.swap_horiz, selected: Icons.swap_horiz),
     (path: '/history', label: 'History', icon: Icons.history, selected: Icons.history),
   ];
+
+  /// Web Trading Terminal: only in a desktop-size browser window.
+  static const _terminal = (path: '/terminal', label: 'Terminal', icon: Icons.desktop_windows_outlined, selected: Icons.desktop_windows);
 
   @override
   ConsumerState<PortalShell> createState() => _PortalShellState();
@@ -139,8 +144,12 @@ class _PortalShellState extends ConsumerState<PortalShell> with WidgetsBindingOb
     // from the trading session), so it stays available even while Quotes / Chart /
     // Trade / History show another client's account read-only — its Trade button
     // switches back to the user's own account.
-    const dest = PortalShell._dest;
+    final terminal = kIsWeb && context.isDesktop;
+    final dest = [...PortalShell._dest, if (terminal) PortalShell._terminal];
     final loc = widget.state.matchedLocation;
+    final onTerminal = loc.startsWith('/terminal');
+    // Full screen chart in the terminal: no side menu either.
+    if (onTerminal && context.isWide && ref.watch(terminalMaximizedProvider)) return Scaffold(body: widget.child);
     final index = loc.startsWith('/new-order')
         ? dest.indexWhere((d) => d.path == '/trade')
         : dest.indexWhere((d) => loc.startsWith(d.path)).clamp(0, dest.length - 1);
@@ -150,7 +159,7 @@ class _PortalShellState extends ConsumerState<PortalShell> with WidgetsBindingOb
       return Scaffold(
         body: Row(children: [
           NavigationRail(
-            extended: context.isDesktop,
+            extended: context.isDesktop && !onTerminal,
             minExtendedWidth: 190,
             selectedIndex: index,
             onDestinationSelected: go,
@@ -162,10 +171,13 @@ class _PortalShellState extends ConsumerState<PortalShell> with WidgetsBindingOb
           ),
           const VerticalDivider(width: 1),
           Expanded(
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1200), child: widget.child),
-            ),
+            // The terminal uses the whole window; other pages stay centred for readability.
+            child: onTerminal
+                ? widget.child
+                : Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 1200), child: widget.child),
+                  ),
           ),
         ]),
       );

@@ -3647,8 +3647,14 @@ def account_management(request):
         if action == "save_meta":
             acc.account_label = (request.POST.get("account_label") or "").strip()
             leverage = request.POST.get("leverage") or ""
-            if leverage.isdigit():
-                acc.leverage = int(leverage)
+            if leverage.isdigit() and int(leverage) >= 1 and int(leverage) != int(acc.leverage or 0):
+                from btrader_integration.services import apply_leverage_change
+
+                try:
+                    apply_leverage_change(acc, int(leverage))  # B-Trader (trading engine) first, then the CRM
+                except Exception as exc:
+                    messages.error(request, f"Leverage not changed: the trading server did not accept it ({exc}).")
+                    return redirect("admin-account-management")
             acc.save(update_fields=["account_label", "leverage"])
             messages.success(request, f"Account {acc.login_id} updated.")
         elif action == "enable_trading":
@@ -4119,14 +4125,21 @@ def trading_accounts(request):
         elif action == "edit":
             leverage = request.POST.get("leverage") or ""
             currency = request.POST.get("currency") or ""
-            if leverage.isdigit():
+            if leverage.isdigit() and int(leverage) >= 1 and acc.mt5_account:
+                from btrader_integration.services import apply_leverage_change
+
+                try:
+                    # B-Trader (trading engine) first, then MT5Account and this TradingAccount.
+                    apply_leverage_change(acc.mt5_account, int(leverage))
+                except Exception as exc:
+                    messages.error(request, f"Leverage not changed: the trading server did not accept it ({exc}).")
+                    return redirect("admin-trading-accounts")
+                acc.leverage = int(leverage)
+            elif leverage.isdigit():
                 acc.leverage = int(leverage)
             if currency:
                 acc.currency = currency
             acc.save(update_fields=["leverage", "currency", "updated_at"])
-            if acc.mt5_account and leverage.isdigit():
-                acc.mt5_account.leverage = int(leverage)
-                acc.mt5_account.save(update_fields=["leverage", "updated_at"])
             messages.success(request, "Trading account updated.")
         return redirect("admin-trading-accounts")
 
@@ -5422,4 +5435,53 @@ def mobile_app_access_settings(request):
         request,
         "admin_panel/mobile_app_access_settings.html",
         {"title": "Mobile App Access", "obj": obj, "recent": recent},
+    )
+
+
+@login_required
+@role_required([User.Roles.ADMIN])
+@require_http_methods(["GET", "POST"])
+def app_update_settings(request):
+    """Force / recommended update of the Android and iPhone apps, set separately per platform."""
+    from admin_panel.models import AppUpdatePolicy
+    from api.services import app_update
+
+    obj = AppUpdatePolicy.get_solo()
+    if request.method == "POST":
+        def build(name):
+            raw = (request.POST.get(name) or "").strip()
+            if not raw:
+                return 0
+            if not raw.isdigit():
+                raise ValueError(name)
+            return int(raw)
+
+        try:
+            values = {f"{p}_{k}": build(f"{p}_{k}") for p in ("android", "ios") for k in ("min_build", "recommended_build")}
+        except ValueError:
+            messages.error(request, "Build numbers must be whole numbers, e.g. 26111305.")
+            return redirect("admin-app-update-settings")
+        for k, v in values.items():
+            setattr(obj, k, v)
+        obj.android_enabled = request.POST.get("android_enabled") == "on"
+        obj.ios_enabled = request.POST.get("ios_enabled") == "on"
+        for f in ("android_store_url", "ios_store_url", "ios_bundle_id"):
+            v = (request.POST.get(f) or "").strip()
+            if v and f.endswith("_url") and not v.startswith("https://"):
+                messages.error(request, "Store links must start with https://")
+                return redirect("admin-app-update-settings")
+            setattr(obj, f, v)
+        for f in ("title", "message", "recommended_title", "recommended_message"):
+            v = (request.POST.get(f) or "").strip()
+            if v:
+                setattr(obj, f, v)
+        obj.save()
+        app_update.forget_policy()
+        messages.success(request, "App update settings saved.")
+        return redirect("admin-app-update-settings")
+    store = app_update.app_store_info(obj.ios_bundle_id)
+    return render(
+        request,
+        "admin_panel/app_update_settings.html",
+        {"title": "App Update", "obj": obj, "app_store": store, "ios_link": app_update.store_url(obj, "ios")},
     )

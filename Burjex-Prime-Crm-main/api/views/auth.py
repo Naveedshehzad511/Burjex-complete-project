@@ -5,6 +5,7 @@ import logging
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.views import APIView
 
+from api.throttles import PartnerCodeCheckThrottle
 from api.responses import error_response, success_response, validation_error_response
 from api.serializers.auth import (
     AdminLoginSerializer,
@@ -220,6 +221,22 @@ class ClientSignupAPIView(APIView):
         return success_response(data, message=result.get("message", "Account created successfully."), status=201)
 
 
+class PartnerCodeCheckAPIView(APIView):
+    """Sign-up helper: is this Partner Code one an approved IB owns? Answers only {valid: bool} - no IB data.
+    The sign-up itself still checks the code on the server; this just lets the form say so before it is sent."""
+
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    throttle_classes = [PartnerCodeCheckThrottle]
+
+    def get(self, request):
+        from ib.referral import resolve_signup_inviter
+
+        code = str(request.query_params.get("code") or "").strip()
+        valid = bool(code) and len(code) <= 64 and resolve_signup_inviter(code) is not None
+        return success_response({"valid": valid})
+
+
 class ForgotPasswordAPIView(APIView):
     permission_classes = [AllowAny]
     authentication_classes = []
@@ -337,6 +354,48 @@ class LogoutAPIView(APIView):
     def post(self, request):
         auth_service.api_logout(request, request.user)
         return success_response({}, message="Logged out successfully.")
+
+
+class PinOtpRequestAPIView(APIView):
+    """Forgot PIN, step 1: email a code to the signed-in client's own address."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from accounts.client_otp import issue_pin_otp
+
+        ok, reason = issue_pin_otp(request.user)
+        if not ok:
+            return validation_error_response({"non_field_errors": [reason]})
+        return success_response({}, message=reason)
+
+
+class PinOtpVerifyAPIView(APIView):
+    """Forgot PIN, step 2: check the code. A right code returns a short-lived, single-use proof."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from accounts.client_otp import verify_pin_otp
+
+        ok, result = verify_pin_otp(request.user, str(request.data.get("otp") or ""))
+        if not ok:
+            return validation_error_response({"otp": [result]})
+        return success_response({"proof": result}, message="Code verified.")
+
+
+class PinConfirmAPIView(APIView):
+    """Forgot PIN, step 3: the app spends the proof right before it saves the new PIN."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        from accounts.client_otp import confirm_pin_proof
+
+        ok, reason = confirm_pin_proof(request.user, str(request.data.get("proof") or ""))
+        if not ok:
+            return validation_error_response({"proof": [reason]})
+        return success_response({}, message="You can set a new PIN.")
 
 
 class ChangePasswordAPIView(APIView):

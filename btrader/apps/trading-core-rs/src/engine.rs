@@ -1,6 +1,6 @@
 use crate::books::{BookRow, MemoryClaims, PendingBook, PositionBook};
 use crate::calc::{
-    apply_markup, balance_after_open, compute_aggregates, dealing_commission,
+    apply_markup, balance_after_open, client_spread_px, compute_aggregates, dealing_commission, point_size, spread_cost_per_lot,
     group_markup_for_quote, level_rule, free_margin_for_new_trades, open_fill_price, zero_spread_px, open_funds_required, pending_type_to_apply_kind, LevelRule, required_margin, round_lots, snap_volume, slippage_bound, SymbolCalcSpec,
 };
 use crate::error::{
@@ -39,6 +39,8 @@ pub struct Engine {
     pub(crate) symbol_cache: DashMap<String, (SymbolRow, Instant)>,
     pub(crate) group_cache: DashMap<String, (GroupBundle, Instant)>,
     pub(crate) acct_group: DashMap<String, Option<String>>,
+    /// Account -> group for valuing open positions, re-read every few seconds (an admin may move the account).
+    pub(crate) acct_group_val: DashMap<String, (Option<String>, Instant)>,
     /// Pending orders whose delayed fill is already scheduled/running (idempotency guard).
     pub(crate) pending_inflight: dashmap::DashSet<String>,
     pub(crate) routing_cache: DashMap<String, (Vec<RoutingRuleLike>, Instant)>,
@@ -178,6 +180,7 @@ impl Engine {
             symbol_cache: DashMap::new(),
             group_cache: DashMap::new(),
             acct_group: DashMap::new(),
+            acct_group_val: DashMap::new(),
             pending_inflight: dashmap::DashSet::new(),
             routing_cache: DashMap::new(),
             rate_hits: DashMap::new(),
@@ -204,6 +207,7 @@ impl Engine {
             self.group_cache.clear();
         }
         self.acct_group.clear();
+        self.acct_group_val.clear();
         self.routing_cache.clear();
     }
 
@@ -553,6 +557,16 @@ impl Engine {
         }
         let commission = dealing_commission(&pricing, volume, &spec, fill_price, conv);
         let margin = required_margin(volume, &spec, fill_price, f64::from(account.leverage), conv);
+        // Trading cost of this fill, kept on the position for cashback: the client's spread now (Ask - Bid of the
+        // group's quote, every markup included) and the commission, both for one lot in the account currency.
+        let spread_px = self
+            .prices
+            .get(tenant_id, &req.symbol)
+            .map(|t| client_spread_px(&pricing, t.bid, t.ask, total_markup, sym.digits))
+            .unwrap_or(0.0);
+        let open_spread_points = spread_px / point_size(sym.digits);
+        let spread_cost_lot = spread_cost_per_lot(spread_px, &spec, conv);
+        let commission_lot = if volume > 0.0 { (-commission).max(0.0) / volume } else { 0.0 };
 
         let group_book = if let Some(gid) = &sym.group_id {
             self.symbol_group_book(gid).await?
@@ -599,6 +613,9 @@ impl Engine {
             routing,
             comment,
             requested,
+            open_spread_points,
+            spread_cost_lot,
+            commission_lot,
         })
     }
 
@@ -621,6 +638,9 @@ impl Engine {
             routing,
             comment,
             requested,
+            open_spread_points,
+            spread_cost_lot,
+            commission_lot,
         } = prep;
         let tenant_id = tenant_id.as_str();
 
@@ -661,9 +681,11 @@ impl Engine {
         sqlx::query(
             r#"INSERT INTO positions (
                  id, "tenantId", "accountId", "symbolId", side, status, book, volume, "coveredVolume",
-                 "openPrice", "slPrice", "tpPrice", "marginUsed", "commissionCharged", comment, "updatedAt"
+                 "openPrice", "slPrice", "tpPrice", "marginUsed", "commissionCharged", comment,
+                 "openSpreadPoints", "spreadCostPerLot", "commissionPerLot", "updatedAt"
                ) VALUES (
-                 $1,$2,$3,$4,$5::"OrderSide",'OPEN'::"PositionStatus",$6::"BookType",$7,$8,$9,$10,$11,$12,$13,$14,NOW()
+                 $1,$2,$3,$4,$5::"OrderSide",'OPEN'::"PositionStatus",$6::"BookType",$7,$8,$9,$10,$11,$12,$13,$14,
+                 $15,$16,$17,NOW()
                )"#,
         )
         .bind(&position_id)
@@ -680,6 +702,9 @@ impl Engine {
         .bind(margin)
         .bind(commission)
         .bind(&req.comment)
+        .bind(open_spread_points)
+        .bind(spread_cost_lot)
+        .bind(commission_lot)
         .execute(&mut *tx)
         .await?;
 
@@ -865,6 +890,10 @@ pub(crate) struct MarketPrep {
     routing: RoutingResolution,
     comment: String,
     requested: f64,
+    /// Cashback cost data (see `positions."openSpreadPoints"`).
+    open_spread_points: f64,
+    spread_cost_lot: f64,
+    commission_lot: f64,
 }
 
 /// What the A-book hedge needs once the position is committed.

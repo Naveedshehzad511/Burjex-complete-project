@@ -47,6 +47,16 @@ class AccountLeverageAPIView(APIView):
         mt5 = _mt5_for_user(request.user, login_id)
         if not mt5:
             return not_found_response("Account not found.")
+        # Show the leverage the trading engine really uses: pull it from B-Trader first (a Trading Admin change
+        # reaches the client here). A failed pull keeps the CRM value.
+        try:
+            from btrader_integration.services import is_btrader_login, sync_account
+
+            if is_btrader_login(mt5.login_id):
+                sync_account(mt5.login_id)
+                mt5.refresh_from_db()
+        except Exception:
+            pass
         trading = TradingAccount.objects.filter(user=request.user, mt5_account=mt5).first()
         max_allowed = 1000
         if trading and trading.account_type:
@@ -97,11 +107,13 @@ class AccountLeverageAPIView(APIView):
             new_lev = 0
         if new_lev not in options:
             return error_response(f"Allowed leverage range is 1 to {max_allowed}.")
-        mt5.leverage = new_lev
-        mt5.save(update_fields=["leverage", "updated_at"])
-        if trading:
-            trading.leverage = new_lev
-            trading.save(update_fields=["leverage", "updated_at"])
+        # B-Trader (the trading engine) first, then the CRM rows; nothing changes when B-Trader refuses.
+        try:
+            from btrader_integration.services import apply_leverage_change
+
+            apply_leverage_change(mt5, new_lev)
+        except Exception:
+            return error_response("Could not change the leverage right now. Please try again.")
         return success_response(
             {"login_id": mt5.login_id, "leverage": new_lev},
             message="Leverage updated successfully.",

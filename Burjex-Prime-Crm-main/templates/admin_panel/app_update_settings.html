@@ -1,0 +1,94 @@
+{% extends "admin_panel/base.html" %}
+{% block title %}App Update{% endblock %}
+{% block admin_content %}
+<div class="max-w-5xl mx-auto space-y-5">
+  <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+    <h1 class="text-xl font-semibold">App Update (Android / iPhone)</h1>
+    <p class="text-sm text-slate-600 mt-1">
+      An app older than the <b>minimum build</b> shows a full-screen "Update required" page whose only button opens the
+      Play Store / App Store. An app older than the <b>recommended build</b> shows a popup the user can close.
+      Android and iPhone are set separately. The website is always the newest version and is never asked.
+    </p>
+    <p class="text-sm text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-3 mt-3">
+      Raise a number only after that build is <b>live in the store for everyone</b> (not "In review", not a staged
+      rollout). Users cannot download a build that is still in review, so they would be stuck on the update page.
+      If the server cannot be reached the app is never blocked, and when there is no store page nobody is asked to update.
+    </p>
+  </div>
+
+  <form method="post" class="space-y-5 text-sm">
+    {% csrf_token %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-3">
+        <h2 class="font-semibold">Android</h2>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" name="android_enabled" {% if obj.android_enabled %}checked{% endif %}>
+          Check Android app versions
+        </label>
+        <div>
+          <label class="block mb-1 font-medium">Minimum build (older must update)</label>
+          <input type="text" inputmode="numeric" name="android_min_build" value="{{ obj.android_min_build|default_if_none:0 }}" class="w-full border rounded-lg px-3 py-2" placeholder="26111305">
+        </div>
+        <div>
+          <label class="block mb-1 font-medium">Recommended build (older is asked, can skip)</label>
+          <input type="text" inputmode="numeric" name="android_recommended_build" value="{{ obj.android_recommended_build|default_if_none:0 }}" class="w-full border rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block mb-1 font-medium">Play Store link</label>
+          <input type="url" name="android_store_url" value="{{ obj.android_store_url }}" class="w-full border rounded-lg px-3 py-2">
+        </div>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-3">
+        <h2 class="font-semibold">iPhone / iPad</h2>
+        <label class="inline-flex items-center gap-2">
+          <input type="checkbox" name="ios_enabled" {% if obj.ios_enabled %}checked{% endif %}>
+          Check iPhone app versions
+        </label>
+        <div>
+          <label class="block mb-1 font-medium">Minimum build (older must update)</label>
+          <input type="text" inputmode="numeric" name="ios_min_build" value="{{ obj.ios_min_build|default_if_none:0 }}" class="w-full border rounded-lg px-3 py-2" placeholder="26111305">
+        </div>
+        <div>
+          <label class="block mb-1 font-medium">Recommended build (older is asked, can skip)</label>
+          <input type="text" inputmode="numeric" name="ios_recommended_build" value="{{ obj.ios_recommended_build|default_if_none:0 }}" class="w-full border rounded-lg px-3 py-2">
+        </div>
+        <div>
+          <label class="block mb-1 font-medium">App Store link (empty = found automatically)</label>
+          <input type="url" name="ios_store_url" value="{{ obj.ios_store_url }}" class="w-full border rounded-lg px-3 py-2" placeholder="https://apps.apple.com/app/id...">
+        </div>
+        <div>
+          <label class="block mb-1 font-medium">Bundle ID</label>
+          <input type="text" name="ios_bundle_id" value="{{ obj.ios_bundle_id }}" class="w-full border rounded-lg px-3 py-2">
+        </div>
+        <p class="text-xs text-slate-500">
+          {% if app_store %}App Store now: version <b>{{ app_store.version }}</b>{% if app_store.released %}, released {{ app_store.released|slice:":10" }}{% endif %}.{% else %}Not found in the App Store (or Apple could not be reached) - iPhone users are not asked to update until a link is available.{% endif %}
+          {% if ios_link %}<br>Link used: <a class="text-indigo-600 underline" href="{{ ios_link }}" target="_blank" rel="noopener">{{ ios_link }}</a>{% endif %}
+        </p>
+      </div>
+    </div>
+
+    <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="block mb-1 font-medium">Required update: title</label>
+        <input type="text" name="title" value="{{ obj.title }}" class="w-full border rounded-lg px-3 py-2">
+      </div>
+      <div>
+        <label class="block mb-1 font-medium">Recommended update: title</label>
+        <input type="text" name="recommended_title" value="{{ obj.recommended_title }}" class="w-full border rounded-lg px-3 py-2">
+      </div>
+      <div>
+        <label class="block mb-1 font-medium">Required update: message</label>
+        <textarea name="message" rows="3" class="w-full border rounded-lg px-3 py-2">{{ obj.message }}</textarea>
+      </div>
+      <div>
+        <label class="block mb-1 font-medium">Recommended update: message</label>
+        <textarea name="recommended_message" rows="3" class="w-full border rounded-lg px-3 py-2">{{ obj.recommended_message }}</textarea>
+      </div>
+      <div class="md:col-span-2">
+        <button class="bg-indigo-600 text-white px-4 py-2 rounded-lg font-semibold">Save</button>
+      </div>
+    </div>
+  </form>
+</div>
+{% endblock %}

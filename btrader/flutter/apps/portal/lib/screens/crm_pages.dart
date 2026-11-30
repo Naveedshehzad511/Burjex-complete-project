@@ -32,7 +32,7 @@ const Map<String, CrmPageDef> kCrmPages = {
   'account-history': CrmPageDef('Account History', '/accounts/history/'),
   'notifications': CrmPageDef('Notifications', '/notifications/'),
   // Trading Platform and Legal Agreements have dedicated screens (content_screens.dart).
-  'support': CrmPageDef('Need Help?', '/support/tickets/'),
+  // Need Help? has dedicated screens (support_screens.dart, route /support).
 };
 
 String _pretty(String k) {

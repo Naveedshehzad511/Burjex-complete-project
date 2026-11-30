@@ -14,6 +14,14 @@ const _kGreen = Color(0xFF22C55E);
 /// "Face ID" on an iPhone, "Face Lock" elsewhere (an Android phone uses whatever face / fingerprint it has enrolled).
 String faceLockLabel() => defaultTargetPlatform == TargetPlatform.iOS ? 'Face ID' : 'Face Lock';
 
+/// "Immediately", "30 seconds", "1 minute"... for an Auto-lock choice.
+String lockAfterLabel(Duration d) {
+  if (d == Duration.zero) return 'Immediately';
+  if (d.inSeconds < 60) return '${d.inSeconds} seconds';
+  final m = d.inMinutes;
+  return m == 1 ? '1 minute' : '$m minutes';
+}
+
 /// What the enrolled biometrics are, in words.
 String _biometricWords(List<BiometricType> t) {
   final face = t.contains(BiometricType.face);
@@ -164,6 +172,8 @@ class LockScreen extends ConsumerStatefulWidget {
 
 class _LockScreenState extends ConsumerState<LockScreen> {
   bool _confirmSignOut = false;
+  bool _forgotPin = false;
+  String? _pinNotice;
   String? _faceError;
 
   @override
@@ -190,11 +200,9 @@ class _LockScreenState extends ConsumerState<LockScreen> {
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
           child: InfoCard(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Text(lock.pinEnabled ? 'Forgot your PIN?' : 'Sign out?', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              const Text('Sign out?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
               const SizedBox(height: 6),
-              Text(lock.pinEnabled
-                      ? 'You will be signed out and your PIN removed. Sign in again with your email and password, then set a new PIN.'
-                      : 'You will be signed out and ${faceLockLabel()} turned off. Sign in again with your email and password to set it up again.',
+              Text('You will be signed out and ${faceLockLabel()} turned off. Sign in again with your email and password to set it up again.',
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor)),
               const SizedBox(height: 10),
               Row(children: [
@@ -208,12 +216,20 @@ class _LockScreenState extends ConsumerState<LockScreen> {
     return Scaffold(
       backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
-        child: _confirmSignOut
+        child: _forgotPin
+            ? ForgotPinFlow(
+                onCancel: () => setState(() => _forgotPin = false),
+                onDone: () => setState(() {
+                  _forgotPin = false;
+                  _pinNotice = 'PIN changed. Enter your new PIN to continue.';
+                }),
+              )
+            : _confirmSignOut
             ? Center(child: signOutPanel())
             : lock.pinEnabled
                 ? PinEntryView(
                     title: 'Enter your PIN',
-                    subtitle: face ? 'Or use ${faceLockLabel()}' : 'Burjex Prime is locked',
+                    subtitle: _pinNotice ?? (face ? 'Or use ${faceLockLabel()}' : 'Burjex Prime is locked'),
                     onCompleted: (pin) async {
                       final r = await ctrl.verifyPin(pin);
                       if (r.ok) {
@@ -225,8 +241,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                     },
                     footer: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                       if (face) TextButton.icon(onPressed: _face, icon: const Icon(Icons.face_outlined, size: 20), label: Text('Use ${faceLockLabel()}')),
-                      // "Forgot PIN?" hidden for now (the flow behind it is kept); uncomment to offer it again.
-                      // TextButton(onPressed: () => setState(() => _confirmSignOut = true), child: const Text('Forgot PIN?')),
+                      TextButton(onPressed: () => setState(() => _forgotPin = true), child: const Text('Forgot PIN?')),
                     ]),
                   )
                 : Center(
@@ -248,6 +263,170 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                       ]),
                     ),
                   ),
+      ),
+    );
+  }
+}
+
+/// "Forgot PIN?" on the lock screen: an emailed code (checked by the CRM), then a new PIN. The client stays signed
+/// in. The new-PIN steps appear only after the CRM accepted the code, and saving needs the CRM's one-time proof.
+class ForgotPinFlow extends ConsumerStatefulWidget {
+  const ForgotPinFlow({super.key, required this.onCancel, required this.onDone});
+  final VoidCallback onCancel;
+  final VoidCallback onDone;
+  @override
+  ConsumerState<ForgotPinFlow> createState() => _ForgotPinFlowState();
+}
+
+class _ForgotPinFlowState extends ConsumerState<ForgotPinFlow> {
+  int _step = 0; // 0 send the code, 1 enter it, 2 new PIN, 3 confirm PIN
+  bool _busy = false;
+  String? _error;
+  String? _notice;
+  String _first = '';
+  final _code = TextEditingController();
+  late final AppLockController _ctrl;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = ref.read(appLockProvider.notifier);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.cancelPinReset();
+    _code.dispose();
+    super.dispose();
+  }
+
+  Future<void> _send({bool again = false}) async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final err = await _ctrl.requestPinCode();
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (err != null) {
+        _error = err;
+      } else {
+        _step = 1;
+        _notice = again ? 'A new code was sent.' : null;
+      }
+    });
+  }
+
+  Future<void> _verify() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final err = await _ctrl.verifyPinCode(_code.text);
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      if (err != null) {
+        _error = err;
+      } else {
+        _code.clear();
+        _notice = null;
+        _step = 2;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hint = Theme.of(context).hintColor;
+    Widget message(String text, Color color) => Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: color, fontSize: 13, fontWeight: FontWeight.w600)),
+        );
+    if (_step == 2) {
+      return PinEntryView(
+        key: const ValueKey('forgot-new'),
+        title: 'Create a new PIN',
+        subtitle: _notice ?? 'Choose $kPinLength digits',
+        onCompleted: (pin) async {
+          _first = pin;
+          setState(() {
+            _step = 3;
+            _notice = null;
+          });
+          return null;
+        },
+        footer: TextButton(onPressed: widget.onCancel, child: const Text('Cancel')),
+      );
+    }
+    if (_step == 3) {
+      return PinEntryView(
+        key: const ValueKey('forgot-confirm'),
+        title: 'Confirm your new PIN',
+        subtitle: 'Enter the same $kPinLength digits again',
+        onCompleted: (pin) async {
+          if (pin != _first) {
+            setState(() {
+              _step = 2;
+              _notice = 'The two PINs did not match. Try again.';
+            });
+            return null;
+          }
+          final err = await _ctrl.resetPin(pin);
+          if (!mounted) return err;
+          if (err == null) {
+            widget.onDone();
+            return null;
+          }
+          // The CRM refused the proof (spent or expired): the whole check starts again.
+          if (!_ctrl.canResetPin) {
+            setState(() {
+              _step = 0;
+              _error = err;
+            });
+            return null;
+          }
+          return err;
+        },
+        footer: TextButton(onPressed: widget.onCancel, child: const Text('Cancel')),
+      );
+    }
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(horizontal: 28),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.mark_email_unread_outlined, size: 44, color: Theme.of(context).colorScheme.primary),
+          const SizedBox(height: 14),
+          const Text('Forgot your PIN?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 6),
+          Text(
+            _step == 0 ? 'We will email a 6-digit code to your registered address. You stay signed in.' : 'Enter the 6-digit code we emailed you.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: hint),
+          ),
+          const SizedBox(height: 18),
+          if (_step == 0)
+            FilledButton(onPressed: _busy ? null : _send, style: navyButton(), child: Text(_busy ? 'Sending…' : 'Send code'))
+          else ...[
+            TextField(
+              controller: _code,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              maxLength: 6,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              style: const TextStyle(fontSize: 24, letterSpacing: 8, fontWeight: FontWeight.w700),
+              decoration: const InputDecoration(counterText: '', hintText: '------'),
+              onChanged: (_) => setState(() {}),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(onPressed: _busy || _code.text.length != 6 ? null : _verify, style: navyButton(), child: Text(_busy ? 'Checking…' : 'Verify')),
+            TextButton(onPressed: _busy ? null : () => _send(again: true), child: const Text('Send a new code')),
+          ],
+          if (_notice != null) message(_notice!, _kGreen),
+          if (_error != null) message(_error!, const Color(0xFFE5484D)),
+          TextButton(onPressed: widget.onCancel, child: const Text('Cancel')),
+        ]),
       ),
     );
   }
@@ -290,7 +469,9 @@ class _LockGateState extends ConsumerState<LockGate> with WidgetsBindingObserver
     final cover = authed && !lock.loaded;
     return Stack(children: [
       widget.child,
-      if (authed && lock.locked) const Positioned.fill(child: LockScreen()),
+      // The lock screen sits above the app's Navigator, so it gets its own Overlay: the "Forgot PIN?" code field
+      // (text selection handles, magnifier) needs one, or every keystroke throws and the Verify button never enables.
+      if (authed && lock.locked) Positioned.fill(child: Overlay.wrap(child: const LockScreen())),
       if (cover) Positioned.fill(child: ColoredBox(color: Theme.of(context).scaffoldBackgroundColor)),
     ]);
   }
@@ -393,14 +574,15 @@ class _PinVerifyPage extends ConsumerWidget {
 }
 
 /// Authenticate before changing or turning off a security method: the PIN when there is one, else the device's
-/// face / fingerprint. True when the client passed (or there is nothing to pass).
-Future<bool> confirmIdentity(BuildContext context, WidgetRef ref) async {
+/// face / fingerprint. True when the client passed (or there is nothing to pass). [reason] is the text the device's
+/// own biometric prompt shows.
+Future<bool> confirmIdentity(BuildContext context, WidgetRef ref, {String reason = 'Confirm it is you to change security settings'}) async {
   final lock = ref.read(appLockProvider);
   if (lock.pinEnabled) {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const _PinVerifyPage()));
     return ok == true;
   }
-  if (lock.faceEnabled) return ref.read(appLockProvider.notifier).authenticateWithDevice('Confirm it is you to change security settings');
+  if (lock.faceEnabled) return ref.read(appLockProvider.notifier).authenticateWithDevice(reason);
   return true;
 }
 
@@ -544,6 +726,35 @@ class _SecuritySettingsCardState extends ConsumerState<SecuritySettingsCard> {
     if (mounted) setState(() => _busy = false);
   }
 
+  /// Auto-lock choices. A longer time weakens the lock, so it asks for the PIN / Face first (as turning a lock off does).
+  Future<void> _pickLockAfter() async {
+    final current = ref.read(appLockProvider).lockAfter;
+    final picked = await showModalBottomSheet<Duration>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 4), child: Align(alignment: Alignment.centerLeft, child: Text('Auto-lock', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)))),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('Lock the app after it has been in the background for:', style: TextStyle(fontSize: 13, color: Theme.of(ctx).hintColor)),
+          ),
+          for (final o in kLockAfterOptions)
+            ListTile(
+              key: ValueKey('autolock-${o.inSeconds}'),
+              title: Text(lockAfterLabel(o)),
+              trailing: o == current ? const Icon(Icons.check, color: _kGreen) : null,
+              onTap: () => Navigator.of(ctx).pop(o),
+            ),
+        ]),
+      ),
+    );
+    if (picked == null || picked == current || !mounted) return;
+    if (picked > current && !await confirmIdentity(context, ref)) return;
+    await ref.read(appLockProvider.notifier).setLockAfter(picked);
+    if (mounted) _say('Auto-lock: ${lockAfterLabel(picked)}');
+  }
+
   @override
   Widget build(BuildContext context) {
     if (kIsWeb) return const SizedBox.shrink(); // the lock is an app feature (Keychain / Keystore / biometrics)
@@ -599,6 +810,27 @@ class _SecuritySettingsCardState extends ConsumerState<SecuritySettingsCard> {
             onChanged: (lock.biometricsAvailable || lock.faceEnabled) && !_busy ? _toggleFace : null,
           ),
         ]),
+        if (lock.enabled) ...[
+          const Divider(height: 18),
+          // Auto-lock: only when there is a lock to apply it to
+          InkWell(
+            key: const ValueKey('autolock-row'),
+            onTap: _pickLockAfter,
+            child: Padding(
+              padding: const EdgeInsets.only(right: 8, top: 2, bottom: 2),
+              child: Row(children: [
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Text('Auto-lock', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w700)),
+                    const SizedBox(height: 2),
+                    Text(lockAfterLabel(lock.lockAfter), key: const ValueKey('autolock-value'), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: hint)),
+                  ]),
+                ),
+                Icon(Icons.chevron_right, color: hint),
+              ]),
+            ),
+          ),
+        ],
       ]),
     );
   }

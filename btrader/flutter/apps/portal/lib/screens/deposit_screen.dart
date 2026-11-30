@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../crm/crm.dart';
+import '../security/app_lock.dart' show systemInteraction;
 import '../state/crypto_policy.dart';
 import '../main.dart' show kNavy;
 import '../widgets/portal_ui.dart';
@@ -282,10 +283,10 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
   }
 
   Future<void> _pickProof() async {
-    final r = await FilePicker.platform.pickFiles(
+    final r = await systemInteraction(() => FilePicker.platform.pickFiles(
         type: FileType.custom,
         allowedExtensions: const ['jpg', 'jpeg', 'png', 'pdf'],
-        withData: true);
+        withData: true));
     if (r != null && r.files.isNotEmpty && mounted)
       setState(() => _proof = r.files.first);
   }

@@ -14,6 +14,13 @@ import 'radial_chart_menu.dart';
 /// [bar] is the MT5 OHLC bar chart (only offered by the Chart Settings screen on the apps).
 enum ChartType { candles, line, bar }
 
+/// Zoom requests from outside the chart (the web terminal's + / - buttons and mouse wheel). Each request is a
+/// factor on the number of visible bars: below 1 zooms in, above 1 zooms out. Unused on the phone apps.
+final chartZoomRequests = ValueNotifier<(int, double)>((0, 1.0));
+
+/// Asks the chart(s) on screen to zoom by [factor] (see [chartZoomRequests]).
+void requestChartZoom(double factor) => chartZoomRequests.value = (chartZoomRequests.value.$1 + 1, factor);
+
 /// Which higher period a bar belongs to, for MT5's "Show period separators" (a separator is drawn where this
 /// changes between two neighbouring bars). MT5's fixed mapping: M1–H1 → days, H4 → weeks (Monday start),
 /// D1 → months, W1 and MN → years. Uses the trade server's clock, like the time-axis labels, so a line sits on the date change they show.
@@ -690,11 +697,20 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
   // not-yet-cached timeframe loads) via the page's storage bucket.
   static const _kZoomKey = 'candle_chart_zoom';
 
+  /// A zoom asked for from outside (see [chartZoomRequests]); applied on the next build, where the bar limits are known.
+  double? _pendingZoom;
+
+  void _onZoomRequest() {
+    if (!mounted) return;
+    setState(() => _pendingZoom = (_pendingZoom ?? 1.0) * chartZoomRequests.value.$2);
+  }
+
   @override
   void initState() {
     super.initState();
     final saved = PageStorage.maybeOf(context)?.readState(context, identifier: _kZoomKey);
     if (saved is double && saved > 0) _perScreen = saved;
+    chartZoomRequests.addListener(_onZoomRequest);
   }
 
   // deactivate, not dispose: ancestors (the storage bucket) can still be looked up here.
@@ -706,6 +722,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
 
   @override
   void dispose() {
+    chartZoomRequests.removeListener(_onZoomRequest);
     _settleTimer?.cancel();
     _motion.dispose();
     _radialGuard?.cancel();
@@ -813,6 +830,11 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
       // Guard the zoom bounds when there are very few candles (e.g. history is
       // still rebuilding): the lower bound must never exceed the upper bound.
       final minPer = math.min(12.0, total.toDouble());
+      final askedZoom = _pendingZoom;
+      if (askedZoom != null) {
+        _pendingZoom = null;
+        _perScreen = (_perScreen * askedZoom).clamp(minPer, total.toDouble());
+      }
       final per = _perScreen.clamp(minPer, total.toDouble());
       final perI = per.round();
       _total = total;

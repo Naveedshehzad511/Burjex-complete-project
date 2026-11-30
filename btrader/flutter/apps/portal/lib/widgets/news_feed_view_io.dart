@@ -1,6 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../state/market_news.dart';
@@ -59,6 +65,12 @@ class _NewsFeedViewState extends State<NewsFeedView> {
   Timer? _pendingTimeout;
   String? _html;
 
+  // Last launch's picture of this widget, shown at once while the live widget loads underneath (no loader).
+  File? _snap;
+  Timer? _snapOff;
+  Timer? _snapTake;
+  final GlobalKey _shot = GlobalKey();
+
   /// 0 for a first mount of the section, above 0 for a reload it asked for.
   int get _epoch {
     final k = widget.key;
@@ -99,7 +111,7 @@ class _NewsFeedViewState extends State<NewsFeedView> {
           }
         },
       ))
-      ..loadHtmlString(html, baseUrl: kNewsBaseUrl);
+      ..loadHtmlString(html.replaceFirst('<body>', '<body>$_frameWatch'), baseUrl: kNewsBaseUrl);
     return entry;
   }
 
@@ -131,10 +143,12 @@ class _NewsFeedViewState extends State<NewsFeedView> {
         });
         return;
       }
+      _snap = newsSnapshotFile(html);
       _shown = _create(
         html,
         onFinished: (e) {
           if (!e.failed) e.onLoaded?.call(); // a frame error that came first must not be undone
+          if (mounted && identical(_shown, e)) _liveReady();
         },
         onError: (e) {
           _cache.remove(html);
@@ -175,6 +189,7 @@ class _NewsFeedViewState extends State<NewsFeedView> {
             _shown = e;
             _pending = null;
           });
+          _liveReady();
         },
         onError: (e) => _dropPending(e),
       );
@@ -195,8 +210,62 @@ class _NewsFeedViewState extends State<NewsFeedView> {
     setState(() => _pending = null);
   }
 
+  /// The page has loaded. With a saved picture on screen, wait until TradingView's own frame has really loaded
+  /// (online), give it a moment to draw its list, then take the picture away (same size, same spot - no jump) and
+  /// save a new one for the next launch. Offline, the picture stays and the section tries again later.
+  void _liveReady() {
+    _snapOff?.cancel();
+    final e = _shown;
+    if (e == null) return;
+    final started = DateTime.now();
+    Future<void> poll() async {
+      if (!mounted || !identical(_shown, e)) return;
+      var ok = false;
+      try {
+        final r = await e.controller.runJavaScriptReturningResult('window.__bxFrame === 1 && navigator.onLine ? 1 : 0');
+        ok = r.toString() == '1';
+      } catch (_) {}
+      if (!mounted || !identical(_shown, e)) return;
+      if (ok) {
+        _snapOff = Timer(_snapSettle, () {
+          if (!mounted) return;
+          if (_snap != null) setState(() => _snap = null);
+          _snapTake?.cancel();
+          _snapTake = Timer(const Duration(seconds: 2), _saveSnapshot);
+        });
+      } else if (DateTime.now().difference(started) < _quietLoadTimeout) {
+        _snapOff = Timer(const Duration(milliseconds: 500), poll);
+      } else if (_snap != null) {
+        widget.onFailed(); // keeps the picture; the section retries quietly
+      }
+    }
+
+    poll();
+  }
+
+  Future<void> _saveSnapshot() async {
+    final html = _html;
+    final box = _shot.currentContext?.findRenderObject();
+    if (!mounted || html == null || box is! RenderRepaintBoundary || !box.hasSize) return;
+    try {
+      final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+      final image = await box.toImage(pixelRatio: ratio);
+      try {
+        if (!await _hasContent(image)) return; // the platform did not hand over the web view's pixels: keep the old one
+        final png = await image.toByteData(format: ui.ImageByteFormat.png);
+        if (png != null) await saveNewsSnapshot(html, png.buffer.asUint8List());
+      } finally {
+        image.dispose();
+      }
+    } catch (_) {
+      // A picture is only a nicety: never disturb the page over it.
+    }
+  }
+
   @override
   void dispose() {
+    _snapOff?.cancel();
+    _snapTake?.cancel();
     _pendingTimeout?.cancel();
     // The page stays loaded in the cache, but nothing of this (gone) view is called any more.
     final e = _cache[_html];
@@ -213,19 +282,108 @@ class _NewsFeedViewState extends State<NewsFeedView> {
   Widget build(BuildContext context) {
     final shown = _shown;
     final pending = _pending;
-    return SizedBox(
-      height: widget.height ?? kNewsHeight.toDouble(),
-      child: shown == null
-          ? null
-          // No gesture recognizers of its own: a vertical drag always scrolls the Home page (the widget is tall
-          // enough to show its list, so there is nothing to scroll inside it), and taps still reach the stories.
-          // A newer copy loads underneath (same size) and is kept by key when it takes the place of the one on top.
-          : Stack(children: [
+    final snap = _snap;
+    final live = shown == null
+        ? null
+        // No gesture recognizers of its own: a vertical drag always scrolls the Home page (the widget is tall
+        // enough to show its list, so there is nothing to scroll inside it), and taps still reach the stories.
+        // A newer copy loads underneath (same size) and is kept by key when it takes the place of the one on top.
+        : RepaintBoundary(
+            key: _shot,
+            child: Stack(children: [
               if (pending != null) Positioned.fill(key: ObjectKey(pending), child: WebViewWidget(key: ObjectKey(pending.controller), controller: pending.controller)),
               Positioned.fill(key: ObjectKey(shown), child: WebViewWidget(key: ObjectKey(shown.controller), controller: shown.controller)),
             ]),
+          );
+    return SizedBox(
+      height: widget.height ?? kNewsHeight.toDouble(),
+      child: snap == null
+          ? live
+          : Stack(children: [
+              // Still loading underneath, but hidden: the picture has see-through parts and the live page's own
+              // offline / error text must not show through it.
+              if (live != null) Positioned.fill(child: Opacity(opacity: 0, child: live)),
+              // Last launch's picture on top until the live widget has drawn; taps wait for the live one.
+              Positioned.fill(
+                child: AbsorbPointer(
+                  child: Image.file(snap, key: const ValueKey('news-snapshot'), fit: BoxFit.fitWidth, alignment: Alignment.topCenter, gaplessPlayback: true),
+                ),
+              ),
+            ]),
     );
   }
+}
+
+/// Marks `window.__bxFrame = 1` once TradingView's frame (the iframe its embed script adds) has loaded.
+const String _frameWatch = '<script>(function(){function w(f){if(f.__bx)return;f.__bx=1;'
+    'f.addEventListener("load",function(){window.__bxFrame=1;});}'
+    'new MutationObserver(function(){document.querySelectorAll("iframe").forEach(w);})'
+    '.observe(document.documentElement,{childList:true,subtree:true});})();</script>';
+
+/// How long after the page reports "loaded" the widget is given to draw its list before the saved picture goes.
+const Duration _snapSettle = Duration(seconds: 3);
+
+/// A saved picture older than this is not shown (the live widget loads with the usual placeholder instead).
+const Duration kNewsSnapshotMaxAge = Duration(days: 3);
+
+Directory? _snapDir;
+
+/// Find the folder of the saved pictures once, at app start, so the first frame of Home can ask for them at once.
+Future<void> initNewsSnapshots() async {
+  try {
+    final base = await getApplicationSupportDirectory();
+    final dir = Directory('${base.path}/news_snapshots');
+    if (!dir.existsSync()) dir.createSync(recursive: true);
+    _snapDir = dir;
+  } catch (_) {
+    _snapDir = null;
+  }
+}
+
+File? _snapFile(String html) {
+  final dir = _snapDir;
+  if (dir == null) return null;
+  return File('${dir.path}/${sha1.convert(utf8.encode(html))}.png');
+}
+
+/// The saved picture of [html] from an earlier visit, when there is a recent one.
+File? newsSnapshotFile(String html) {
+  try {
+    final f = _snapFile(html);
+    if (f == null || !f.existsSync()) return null;
+    final age = DateTime.now().difference(f.lastModifiedSync());
+    return age < kNewsSnapshotMaxAge ? f : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Whether the page can show a saved picture right away (phone apps only).
+bool newsSnapshotAvailable(String html) => newsSnapshotFile(html) != null;
+
+Future<void> saveNewsSnapshot(String html, List<int> png) async {
+  final f = _snapFile(html);
+  if (f == null) return;
+  final tmp = File('${f.path}.tmp');
+  await tmp.writeAsBytes(png, flush: true);
+  await tmp.rename(f.path);
+  // Image.file caches by path: forget the old picture so the next launch shows the new one.
+  await FileImage(f).evict();
+}
+
+/// False for an empty picture (all one colour): some phones do not hand the web view's pixels to Flutter.
+Future<bool> _hasContent(ui.Image image) async {
+  final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+  if (data == null) return false;
+  final px = data.lengthInBytes ~/ 4;
+  if (px == 0) return false;
+  final first = data.getUint32(0);
+  final step = (px ~/ 4000).clamp(1, px);
+  var differing = 0;
+  for (var i = 0; i < px; i += step) {
+    if (data.getUint32(i * 4) != first && ++differing > 200) return true;
+  }
+  return false;
 }
 
 /// Whether a recent copy of this page is already loaded and will be shown at once (phone apps only; false elsewhere).

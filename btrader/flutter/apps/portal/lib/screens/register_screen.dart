@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import '../widgets/auth_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,11 @@ import '../security/geo_gate.dart';
 import 'signup_countries.dart';
 
 const _navy = Color(0xFF002D58);
+
+/// How long typing must pause before the Partner Code is checked.
+const kPartnerCodeDebounce = Duration(milliseconds: 600);
+
+enum _RefCheck { idle, checking, valid, invalid }
 
 class RegisterScreen extends ConsumerStatefulWidget {
   const RegisterScreen({super.key, this.initialIbId = ''});
@@ -26,6 +33,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   final _confirm = TextEditingController();
   final _refCode = TextEditingController();
   SignupCountry? _country;
+  Timer? _refTimer;
+  int _refSeq = 0; // answers for an older text are ignored
+  _RefCheck _refCheck = _RefCheck.idle;
   bool _busy = false;
   String? _error;
   String? _ok;
@@ -36,9 +46,35 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     final q = Uri.base.queryParameters;
     final fromUrl = (q['ref'] ?? q['ib'] ?? '').trim();
     final seed = widget.initialIbId.trim().isNotEmpty ? widget.initialIbId.trim() : fromUrl;
-    if (seed.isNotEmpty) _refCode.text = seed;
+    if (seed.isNotEmpty) {
+      _refCode.text = seed;
+      // a code from the referral link is checked as the page opens
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _runRefCheck();
+      });
+    }
     // iPhone / iPad: registration is location-checked; ask for the location when the form opens.
     WidgetsBinding.instance.addPostFrameCallback((_) => GeoGate.instance.warmUp());
+  }
+
+  /// The Partner Code text changed: clear the old answer and check again once typing pauses.
+  void _onRefChanged(String _) {
+    _refTimer?.cancel();
+    _refSeq++;
+    setState(() => _refCheck = _RefCheck.idle);
+    if (_refCode.text.trim().isEmpty) return; // an empty field says nothing
+    _refTimer = Timer(kPartnerCodeDebounce, _runRefCheck);
+  }
+
+  Future<void> _runRefCheck() async {
+    final seq = ++_refSeq;
+    final code = _refCode.text.trim();
+    if (code.isEmpty) return;
+    if (!mounted) return;
+    setState(() => _refCheck = _RefCheck.checking);
+    final valid = await ref.read(authControllerProvider.notifier).checkPartnerCode(code);
+    if (!mounted || seq != _refSeq) return;
+    setState(() => _refCheck = valid == null ? _RefCheck.idle : (valid ? _RefCheck.valid : _RefCheck.invalid));
   }
 
   @override
@@ -49,6 +85,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     _phone.dispose();
     _pass.dispose();
     _confirm.dispose();
+    _refTimer?.cancel();
     _refCode.dispose();
     super.dispose();
   }
@@ -171,7 +208,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     decoration: authField('Country *'),
                     child: Text(
                       countryLabel,
-                      style: TextStyle(color: _country == null ? Theme.of(context).hintColor : null),
+                      // The page's own light theme (the outer context may be dark, whose hint colour is near-white here).
+                      style: TextStyle(color: _country == null ? light.colorScheme.onSurfaceVariant : null),
                     ),
                   ),
                 ),
@@ -202,8 +240,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   controller: _refCode,
                   textCapitalization: TextCapitalization.characters,
                   autocorrect: false,
-                  decoration: _dec('Partner Code (optional)'),
+                  onChanged: _onRefChanged,
+                  decoration: authField(
+                    'Partner Code (optional)',
+                    suffix: switch (_refCheck) {
+                      _RefCheck.checking => const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
+                      _RefCheck.valid => const Icon(Icons.check_circle, color: Color(0xFF0B7A4B)),
+                      _RefCheck.invalid => const Icon(Icons.error_outline, color: Color(0xFFE5484D)),
+                      _RefCheck.idle => null,
+                    },
+                  ),
                 ),
+                if (_refCheck == _RefCheck.valid)
+                  const Padding(padding: EdgeInsets.only(top: 6), child: Text('Valid Partner Code', key: ValueKey('ref-valid'), style: TextStyle(color: Color(0xFF0B7A4B), fontSize: 13)))
+                else if (_refCheck == _RefCheck.invalid)
+                  const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Text('This Partner Code is not valid. Check it, or clear the field to register without one.',
+                          key: ValueKey('ref-invalid'), style: TextStyle(color: Color(0xFFE5484D), fontSize: 13))),
                 const SizedBox(height: 8),
                 if (_ok != null) Text(_ok!, style: const TextStyle(color: Color(0xFF0B7A4B))),
                 if (_error != null) Text(_error!, style: const TextStyle(color: Color(0xFFE5484D))),
