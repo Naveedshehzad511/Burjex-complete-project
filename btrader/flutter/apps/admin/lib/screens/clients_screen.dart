@@ -48,7 +48,10 @@ class ClientsScreen extends ConsumerWidget {
                               maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600)),
                         ),
                         const SizedBox(width: 8),
-                        StatusChip(c.isActive ? 'Active' : 'Disabled', color: c.isActive ? tc.profit : tc.loss),
+                        StatusChip(
+                          c.isActive ? 'Active' : (c.awaitingEmail ? 'Email not verified' : 'Disabled'),
+                          color: c.isActive ? tc.profit : (c.awaitingEmail ? Colors.orange : tc.loss),
+                        ),
                       ]),
                       subtitle: Text(c.email, maxLines: 1, overflow: TextOverflow.ellipsis),
                       childrenPadding: const EdgeInsets.fromLTRB(14, 0, 14, 12),

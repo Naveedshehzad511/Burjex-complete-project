@@ -20,7 +20,8 @@ export class AccountsService {
   listClients(tenantId: string) {
     return prisma.user.findMany({
       where: { tenantId, role: 'TRADER' },
-      include: { accounts: true },
+      // Session count: a disabled client who never logged in is a sign-up still waiting for email verification.
+      include: { accounts: true, _count: { select: { sessions: true } } },
       orderBy: { createdAt: 'desc' },
       take: 500,
     });
