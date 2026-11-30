@@ -256,7 +256,10 @@ export class FinancialService {
       // Outbox failure must not roll back a successful money movement.
     }
 
-    if (params.reservationRef) void this.pushAccountUpdate(params.tenantId, account.id, false); // not awaited: a slow Redis never delays a payout
+    // Every balance operation (deposit, withdrawal, bonus, credit, correction) is pushed to the app at once: the engine
+    // only pushes accounts with open trades, so without this a deposit stayed invisible on the Trade tab until the next
+    // trade or an app restart. The CRM already got its snapshot above. Not awaited: a slow Redis never delays a payout.
+    void this.pushAccountUpdate(params.tenantId, account.id, false);
     return { ok: true, dealId: result.dealId, balanceAfter: result.balanceAfter, duplicate: false };
   }
 
