@@ -7,6 +7,7 @@ import 'crm/crm.dart';
 import 'screens/security_screens.dart';
 import 'security/geo_gate.dart';
 import 'security/update_gate.dart';
+import 'services/analytics_service.dart';
 import 'services/sound_service.dart';
 import 'session/app_reset.dart';
 import 'widgets/ios_glass.dart';
@@ -20,6 +21,7 @@ void main() {
   BtConfig.releaseFallbackHost = 'portal.burjexprime.net';
   SoundService.instance.warmUp(); // load the trade sounds now, not on the first trade
   initNewsSnapshots(); // Home's news / events pictures from the last launch, ready for the first frame
+  AnalyticsService.instance.init(); // iPhone / iPad: Firebase Analytics (first_open is automatic); not awaited
   GeoGate.instance.install(); // iPhone / iPad: sign-in and registration only where the service is offered
   runApp(const _AppRoot());
 }

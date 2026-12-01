@@ -26,6 +26,9 @@ class PushService {
 
   Future<bool> _init() async {
     if (kIsWeb) return false;
+    // iPhone / iPad: push stays off (no APNs key or Push capability yet). The Firebase configuration added there for
+    // Analytics must not turn it on, which would ask for notification permission after login and register nothing.
+    if (defaultTargetPlatform == TargetPlatform.iOS) return false;
     if (_initTried) return _ready;
     _initTried = true;
     try {

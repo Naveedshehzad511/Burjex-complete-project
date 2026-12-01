@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,6 +8,7 @@ import 'package:btrader_core/btrader_core.dart';
 
 import '../crm/crm.dart';
 import '../pending_signup.dart';
+import '../services/analytics_service.dart';
 import '../widgets/auth_page.dart';
 
 class VerifyOtpScreen extends ConsumerStatefulWidget {
@@ -47,6 +50,8 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
             otp: _otp.text.trim(),
             password: password,
           );
+      // The email is verified: the account is created and active. Recorded here, not when the form is sent.
+      unawaited(AnalyticsService.instance.signUp());
       if (password.isEmpty) {
         // The signup password is gone (e.g. the page was reloaded): sign in by hand.
         if (mounted) context.go('/login');
