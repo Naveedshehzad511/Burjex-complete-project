@@ -10,16 +10,21 @@ class BigFigurePrice extends StatelessWidget {
     required this.digits,
     required this.color,
     this.baseSize = 15,
+    this.fontFamily,
   });
   final double value;
   final int digits;
   final Color color;
   final double baseSize;
 
+  /// Null: the platform's default font (as before).
+  final String? fontFamily;
+
   @override
   Widget build(BuildContext context) {
     final f = mt5Price(value, digits);
     final base = TextStyle(
+      fontFamily: fontFamily,
       color: color,
       fontWeight: FontWeight.w600,
       fontFeatures: const [FontFeature.tabularFigures()],

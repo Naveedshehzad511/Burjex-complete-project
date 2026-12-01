@@ -1444,11 +1444,9 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       child: DecoratedBox(
         key: const ValueKey('ios-chart-toolbar-bg'),
         decoration: BoxDecoration(
-          color: Color.alphaBlend(cs.onSurface.withValues(alpha: 0.025), cs.surface),
+          // Plain white (client's request): no grey tint and no shadow, just the thin line under it.
+          color: cs.surface,
           border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6), width: 0.8)),
-          boxShadow: [
-            BoxShadow(color: Colors.black.withValues(alpha: Theme.of(context).brightness == Brightness.dark ? 0.35 : 0.07), blurRadius: 6, offset: const Offset(0, 2)),
-          ],
         ),
         child: SizedBox(
           key: const ValueKey('ios-chart-toolbar'),
@@ -1650,9 +1648,10 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     // here (and only here). One instance, present only while enabled, so hiding it
     // hands its height to the chart.
     // Proportions follow MT5 (≈ 5 : 7 : 5), so the bar scales with the screen width.
+    // iPhone: a taller panel with bigger prices, as in MT5 (client's request); Android / web unchanged.
     final tradePanel = SizedBox(
       key: const ValueKey('trade-panel'),
-      height: 36 * uiK,
+      height: (iosGlass ? 50.0 : 36.0) * uiK,
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           flex: 5,
@@ -1669,6 +1668,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
               enabled: quote != null,
               locked: readonly,
               tradable: dealsOn,
+              large: iosGlass,
               onTap: () => _placeMarket('SELL'),
             ),
           ),
@@ -1693,7 +1693,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                       const TextInputType.numberWithOptions(decimal: true),
                   style: TextStyle(
                       fontWeight: FontWeight.w500,
-                      fontSize: 14 * uiK,
+                      fontSize: (iosGlass ? 16 : 14) * uiK,
                       color: cs.onSurface,
                       fontFeatures: const [FontFeature.tabularFigures()]),
                   decoration: const InputDecoration(
@@ -1744,6 +1744,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
               enabled: quote != null,
               locked: readonly,
               tradable: dealsOn,
+              large: iosGlass,
               onTap: () => _placeMarket('BUY'),
             ),
           ),
@@ -2702,9 +2703,13 @@ class _DealCard extends StatefulWidget {
     required this.enabled,
     required this.locked,
     this.tradable = true,
+    this.large = false,
     required this.onTap,
   });
   final String label;
+
+  /// iPhone: the taller MT5 panel - bigger label and price.
+  final bool large;
   final double? price;
   final int digits;
   final Color base; // side identity (red SELL / blue BUY) for label + border
@@ -2777,25 +2782,30 @@ class _DealCardState extends State<_DealCard> {
         child: InkWell(
           onTap: active ? widget.onTap : (widget.locked ? widget.onTap : null),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(5, 2, 6, 2),
+            padding: widget.large ? const EdgeInsets.fromLTRB(8, 4, 8, 3) : const EdgeInsets.fromLTRB(5, 2, 6, 2),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(widget.label,
-                  style: const TextStyle(
-                      fontSize: 9, height: 1.1, color: Colors.white)),
+                  style: TextStyle(
+                      fontSize: widget.large ? 12 : 9,
+                      height: 1.1,
+                      fontWeight: widget.large ? FontWeight.w600 : null,
+                      color: Colors.white)),
               Expanded(
                 child: Align(
                   alignment: Alignment.center,
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     child: widget.price == null
-                        ? const Text('—',
-                            style: TextStyle(fontSize: 15, color: Colors.white))
+                        ? Text('—',
+                            style: TextStyle(fontSize: widget.large ? 20 : 15, color: Colors.white))
                         : BigFigurePrice(
                             value: widget.price!,
                             digits: widget.digits,
                             color: Colors.white,
-                            baseSize: 12),
+                            baseSize: widget.large ? 16 : 12,
+                            // iPhone: the app's font, like the rest of the chart's figures.
+                            fontFamily: widget.large ? DefaultTextStyle.of(context).style.fontFamily : null),
                   ),
                 ),
               ),
