@@ -483,6 +483,9 @@ class AppLockController extends StateNotifier<AppLockState> {
 
   void onBackground() {
     if (_systemPromptOpen) return;
+    // Coming back, the app passes through "hidden" again before "resumed": that is not leaving, and it must not
+    // restart the clock (it did, so the app never locked after a minute away). Only the first one counts.
+    if (_backgroundAt != null) return;
     _backgroundAt = _now();
     _awayDuringInteraction = _inInteraction;
   }

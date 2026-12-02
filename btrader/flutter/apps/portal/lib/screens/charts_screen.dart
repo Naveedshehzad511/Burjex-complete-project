@@ -1648,10 +1648,10 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     // here (and only here). One instance, present only while enabled, so hiding it
     // hands its height to the chart.
     // Proportions follow MT5 (≈ 5 : 7 : 5), so the bar scales with the screen width.
-    // iPhone: a taller panel with bigger prices, as in MT5 (client's request); Android / web unchanged.
+    // A little taller than before with a bigger price, as in MT5 (client's request), on Android and iPhone alike.
     final tradePanel = SizedBox(
       key: const ValueKey('trade-panel'),
-      height: (iosGlass ? 50.0 : 36.0) * uiK,
+      height: 44.0 * uiK,
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           flex: 5,
@@ -1668,7 +1668,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
               enabled: quote != null,
               locked: readonly,
               tradable: dealsOn,
-              large: iosGlass,
+              large: true,
               onTap: () => _placeMarket('SELL'),
             ),
           ),
@@ -1693,7 +1693,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                       const TextInputType.numberWithOptions(decimal: true),
                   style: TextStyle(
                       fontWeight: FontWeight.w500,
-                      fontSize: (iosGlass ? 16 : 14) * uiK,
+                      fontSize: 14 * uiK,
                       color: cs.onSurface,
                       fontFeatures: const [FontFeature.tabularFigures()]),
                   decoration: const InputDecoration(
@@ -1744,7 +1744,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
               enabled: quote != null,
               locked: readonly,
               tradable: dealsOn,
-              large: iosGlass,
+              large: true,
               onTap: () => _placeMarket('BUY'),
             ),
           ),
@@ -2708,7 +2708,7 @@ class _DealCard extends StatefulWidget {
   });
   final String label;
 
-  /// iPhone: the taller MT5 panel - bigger label and price.
+  /// The MT5-size panel (Android and iPhone): slightly bigger label and price.
   final bool large;
   final double? price;
   final int digits;
@@ -2782,14 +2782,14 @@ class _DealCardState extends State<_DealCard> {
         child: InkWell(
           onTap: active ? widget.onTap : (widget.locked ? widget.onTap : null),
           child: Padding(
-            padding: widget.large ? const EdgeInsets.fromLTRB(8, 4, 8, 3) : const EdgeInsets.fromLTRB(5, 2, 6, 2),
+            padding: widget.large ? const EdgeInsets.fromLTRB(6, 3, 7, 2) : const EdgeInsets.fromLTRB(5, 2, 6, 2),
             child:
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(widget.label,
                   style: TextStyle(
-                      fontSize: widget.large ? 12 : 9,
+                      fontSize: widget.large ? 10 : 9,
                       height: 1.1,
-                      fontWeight: widget.large ? FontWeight.w600 : null,
+                      fontWeight: widget.large ? FontWeight.w500 : null,
                       color: Colors.white)),
               Expanded(
                 child: Align(
@@ -2798,13 +2798,13 @@ class _DealCardState extends State<_DealCard> {
                     fit: BoxFit.scaleDown,
                     child: widget.price == null
                         ? Text('—',
-                            style: TextStyle(fontSize: widget.large ? 20 : 15, color: Colors.white))
+                            style: TextStyle(fontSize: widget.large ? 17 : 15, color: Colors.white))
                         : BigFigurePrice(
                             value: widget.price!,
                             digits: widget.digits,
                             color: Colors.white,
-                            baseSize: widget.large ? 16 : 12,
-                            // iPhone: the app's font, like the rest of the chart's figures.
+                            baseSize: widget.large ? 14 : 12,
+                            // The app's font, like the rest of the chart's figures.
                             fontFamily: widget.large ? DefaultTextStyle.of(context).style.fontFamily : null),
                   ),
                 ),
