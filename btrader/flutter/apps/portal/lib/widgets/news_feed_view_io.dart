@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -243,10 +244,37 @@ class _NewsFeedViewState extends State<NewsFeedView> {
     poll();
   }
 
+  /// iPhone: the web view is drawn by iOS, outside Flutter, so a Flutter picture of it is empty. WebKit takes the
+  /// picture instead (`bx/snapshot` in ios/Runner/AppDelegate.swift), found by where the view sits on screen.
+  Future<void> _saveSnapshotIos(String html, RenderBox box) async {
+    try {
+      final at = box.localToGlobal(Offset.zero);
+      final bytes = await _snapshotChannel.invokeMethod<Uint8List>('webView', {
+        'x': at.dx,
+        'y': at.dy,
+        'w': box.size.width,
+        'h': box.size.height,
+      });
+      if (bytes == null || bytes.isEmpty) return;
+      final codec = await ui.instantiateImageCodec(bytes);
+      final frame = await codec.getNextFrame();
+      try {
+        if (!await _hasContent(frame.image)) return;
+      } finally {
+        frame.image.dispose();
+        codec.dispose();
+      }
+      await saveNewsSnapshot(html, bytes);
+    } catch (_) {
+      // A picture is only a nicety: never disturb the page over it.
+    }
+  }
+
   Future<void> _saveSnapshot() async {
     final html = _html;
     final box = _shot.currentContext?.findRenderObject();
     if (!mounted || html == null || box is! RenderRepaintBoundary || !box.hasSize) return;
+    if (Platform.isIOS) return _saveSnapshotIos(html, box);
     try {
       final ratio = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
       final image = await box.toImage(pixelRatio: ratio);
@@ -329,6 +357,8 @@ const Duration kNewsSnapshotMaxAge = Duration(days: 3);
 Directory? _snapDir;
 
 /// Find the folder of the saved pictures once, at app start, so the first frame of Home can ask for them at once.
+const _snapshotChannel = MethodChannel('bx/snapshot');
+
 Future<void> initNewsSnapshots() async {
   try {
     final base = await getApplicationSupportDirectory();

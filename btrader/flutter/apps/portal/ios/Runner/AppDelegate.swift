@@ -1,6 +1,7 @@
 import CoreLocation
 import Flutter
 import UIKit
+import WebKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -15,6 +16,9 @@ import UIKit
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "LocationBridge") {
       LocationBridge.register(with: registrar)
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SnapshotBridge") {
+      SnapshotBridge.register(with: registrar)
     }
   }
 }
@@ -121,5 +125,56 @@ final class LocationBridge: NSObject, FlutterPlugin, CLLocationManagerDelegate {
     authWaiters = []
     let s = status()
     waiting.forEach { $0(s) }
+  }
+}
+
+/// A picture of a web view for Home's News & Events (lib/widgets/news_feed_view_io.dart), so the next launch shows
+/// the last one at once. WebKit draws the web view outside Flutter, so only WebKit can take it. Channel `bx/snapshot`:
+///   webView {x, y, w, h} -> PNG bytes of the web view at that place on screen (points), or nil when none is there
+final class SnapshotBridge: NSObject, FlutterPlugin {
+  static func register(with registrar: FlutterPluginRegistrar) {
+    let channel = FlutterMethodChannel(name: "bx/snapshot", binaryMessenger: registrar.messenger())
+    registrar.addMethodCallDelegate(SnapshotBridge(), channel: channel)
+  }
+
+  func handle(_ call: FlutterMethodCall, result: @escaping FlutterResult) {
+    guard call.method == "webView", let a = call.arguments as? [String: Any],
+      let x = (a["x"] as? NSNumber)?.doubleValue, let y = (a["y"] as? NSNumber)?.doubleValue,
+      let w = (a["w"] as? NSNumber)?.doubleValue, let h = (a["h"] as? NSNumber)?.doubleValue
+    else {
+      result(FlutterMethodNotImplemented)
+      return
+    }
+    let want = CGRect(x: x, y: y, width: w, height: h)
+    guard let window = UIApplication.shared.connectedScenes
+      .compactMap({ ($0 as? UIWindowScene)?.windows.first(where: { $0.isKeyWindow }) }).first,
+      let web = SnapshotBridge.closest(to: want, in: window)
+    else {
+      result(nil)
+      return
+    }
+    web.takeSnapshot(with: nil) { image, _ in
+      if let data = image?.pngData() {
+        result(FlutterStandardTypedData(bytes: data))
+      } else {
+        result(nil)
+      }
+    }
+  }
+
+  /// The web view whose place on screen best matches [want] (Home has two: Top Stories and the calendar).
+  private static func closest(to want: CGRect, in window: UIWindow) -> WKWebView? {
+    var best: (WKWebView, CGFloat)?
+    func walk(_ v: UIView) {
+      if let wk = v as? WKWebView, !wk.isHidden, wk.bounds.width > 0 {
+        let f = wk.convert(wk.bounds, to: window)
+        let d = abs(f.minX - want.minX) + abs(f.minY - want.minY) + abs(f.width - want.width) + abs(f.height - want.height)
+        if best == nil || d < best!.1 { best = (wk, d) }
+      }
+      v.subviews.forEach(walk)
+    }
+    walk(window)
+    guard let (wk, d) = best, d < 60 else { return nil }
+    return wk
   }
 }

@@ -1446,7 +1446,11 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
         decoration: BoxDecoration(
           // Plain white (client's request): no grey tint and no shadow, just the thin line under it.
           color: cs.surface,
-          border: Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6), width: 0.8)),
+          // The thin line under it only above the SELL / BUY panel. Straight above the chart the chart's own frame
+          // is the line, and it stops at the price scale (MT5's ┐), so the bar adds none.
+          border: trade.panelVisible && !bottomPanel
+              ? Border(bottom: BorderSide(color: cs.outlineVariant.withValues(alpha: 0.6), width: 0.8))
+              : null,
         ),
         child: SizedBox(
           key: const ValueKey('ios-chart-toolbar'),
@@ -1651,7 +1655,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     // A little taller than before with a bigger price, as in MT5 (client's request), on Android and iPhone alike.
     final tradePanel = SizedBox(
       key: const ValueKey('trade-panel'),
-      height: 44.0 * uiK,
+      height: 40.0 * uiK,
       child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Expanded(
           flex: 5,
@@ -1800,7 +1804,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                     askPrice: quote?.ask,
                     type: _type,
                     periodSeparators: periodSeparators,
-                    closedFrame: bottomPanel,
+                    closedFrame: bottomPanel || !trade.panelVisible,
                     palette: palette,
                     freeMovement: freeMove,
                     trades: trades,
@@ -1982,7 +1986,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                   askPrice: quote2?.ask,
                   type: _type,
                     periodSeparators: periodSeparators,
-                    closedFrame: bottomPanel,
+                    closedFrame: bottomPanel || !trade.panelVisible,
                     palette: palette,
                     freeMovement: freeMove,
                   levels: levels2,
@@ -2189,7 +2193,8 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                 // chart's own top frame line (see the painter), so none is added here.
                 // Panel at the bottom: the chart's own top frame line is the only rule (it stops at the price axis,
                 // MT5's closed box), so the toolbar's full-width one is dropped; same 1 px of height.
-                if (bottomPanel)
+                // Same when the panel is hidden (toolbar straight above the chart).
+                if (bottomPanel || !trade.panelVisible)
                   const SizedBox(height: 1)
                 else
                   Divider(height: 1, thickness: 1, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.25)),
@@ -2803,7 +2808,7 @@ class _DealCardState extends State<_DealCard> {
                             value: widget.price!,
                             digits: widget.digits,
                             color: Colors.white,
-                            baseSize: widget.large ? 14 : 12,
+                            baseSize: widget.large ? 13 : 12,
                             // The app's font, like the rest of the chart's figures.
                             fontFamily: widget.large ? DefaultTextStyle.of(context).style.fontFamily : null),
                   ),

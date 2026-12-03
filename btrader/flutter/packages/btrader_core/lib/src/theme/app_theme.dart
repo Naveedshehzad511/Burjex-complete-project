@@ -105,7 +105,11 @@ class AppTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: isDark ? const Color(0xFF0A0F1C) : Colors.white,
         indicatorColor: brand.primary.withValues(alpha: 0.15),
-        labelTextStyle: WidgetStateProperty.all(const TextStyle(fontSize: 11)),
+        // MT5: every tab's icon and label in the full text colour (black on light, white on dark), not grey; the
+        // selected one is marked by its pill and a bolder label.
+        labelTextStyle: WidgetStateProperty.resolveWith((s) => TextStyle(
+            fontSize: 11, color: onBg, fontWeight: s.contains(WidgetState.selected) ? FontWeight.w700 : FontWeight.w500)),
+        iconTheme: WidgetStateProperty.all(IconThemeData(color: onBg)),
       ),
     );
   }

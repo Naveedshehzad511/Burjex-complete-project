@@ -196,7 +196,7 @@ class GlassTabBar extends StatelessWidget {
                         ),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Icon(i == selectedIndex ? items[i].$2 : items[i].$1,
-                              size: 24, color: i == selectedIndex ? cs.primary : cs.onSurface.withValues(alpha: 0.75)),
+                              size: 24, color: i == selectedIndex ? cs.primary : cs.onSurface),
                           const SizedBox(height: 2),
                           Text(items[i].$3,
                               maxLines: 1,
@@ -205,7 +205,7 @@ class GlassTabBar extends StatelessWidget {
                               style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: i == selectedIndex ? FontWeight.w700 : FontWeight.w500,
-                                  color: i == selectedIndex ? cs.primary : cs.onSurface.withValues(alpha: 0.75))),
+                                  color: i == selectedIndex ? cs.primary : cs.onSurface)),
                         ]),
                       ),
                     ),

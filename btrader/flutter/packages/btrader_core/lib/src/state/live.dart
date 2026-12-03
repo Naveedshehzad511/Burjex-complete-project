@@ -787,7 +787,6 @@ double resolvePositionPl(
     volumes = snap.vol;
   }
   final fromWs = livePl[p.id];
-  final tick = quotes[p.symbol];
   TradeSymbol? spec;
   for (final s in symbols) {
     if (s.symbol == p.symbol) {
@@ -795,6 +794,11 @@ double resolvePositionPl(
       break;
     }
   }
+  // The quote book holds the raw market price. The engine values a position at the client's price (the group's
+  // spread included), so the tick is put through the same group spread first - else the movement added on top of
+  // the pushed figure gives back half the group's extra spread (a 20-point gold spread showed as about 11).
+  final rawTick = quotes[p.symbol];
+  final tick = rawTick == null || spec == null ? rawTick : spec.applyGroupMarkup(rawTick);
   final cs = spec?.contractSize ?? 100000.0;
   // A pushed figure is only usable while it still describes THIS position. A
   // partial close keeps the id and changes the size, so the last push becomes a
