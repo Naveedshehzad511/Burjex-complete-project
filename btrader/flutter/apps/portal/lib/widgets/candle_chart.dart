@@ -445,23 +445,6 @@ class CandleChart extends StatefulWidget {
 /// looks detached from the edge.
 const double _kRightPad = 5;
 
-/// MT5 zooms in steps: a bar takes one of a few fixed widths, never one in between. The pinch still moves a
-/// smooth value underneath (so a slow pinch is not lost), but the chart shows the nearest of these slot widths
-/// (logical px per bar, about a third apart).
-const List<double> kZoomSlotSteps = [1.5, 2, 2.7, 3.6, 4.8, 6.4, 8.5, 11.3, 15, 20, 26.5, 35];
-
-/// The bar count shown for a smooth [per]: the nearest step's slot width over [chartW] (which also holds
-/// [futureSlots] empty slots), kept inside [minPer]..[maxPer].
-double snapPerToZoomStep(double per, double chartW, int futureSlots, double minPer, double maxPer) {
-  if (!(chartW > 0) || !(per > 0)) return per.clamp(minPer, maxPer);
-  final slot = chartW / (per + futureSlots);
-  var best = kZoomSlotSteps.first;
-  for (final st in kZoomSlotSteps) {
-    if ((math.log(st) - math.log(slot)).abs() < (math.log(best) - math.log(slot)).abs()) best = st;
-  }
-  return (chartW / best - futureSlots).clamp(minPer, maxPer);
-}
-
 /// How far the user may drag the newest bar in from the right edge, as a share of the visible bars
 /// (never a pixel count, so it follows the width and the zoom). The view still OPENS flush at the
 /// edge; this only widens how much empty chart a horizontal drag can reveal, so the live bar can be
@@ -532,7 +515,6 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
   double _headroomSlots = _kRightPad;
   double _lastScale = 1.0;
   double _chartW = 1;
-  double _zoomStepW = 400; // the width the zoom steps are measured on (see snapPerToZoomStep)
 
   // ── Continuous pan / fling ──────────────────────────────────────────────────────────────
   // One controller drives both the fling after a swipe and the ease-back from the blank margin.
@@ -848,19 +830,17 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
       // Guard the zoom bounds when there are very few candles (e.g. history is
       // still rebuilding): the lower bound must never exceed the upper bound.
       final minPer = math.min(12.0, total.toDouble());
-      // The steps are measured on the whole width (known before the price axis is), the same on every frame.
-      _zoomStepW = c.maxWidth.isFinite ? c.maxWidth : 400;
       final askedZoom = _pendingZoom;
       if (askedZoom != null) {
         _pendingZoom = null;
         _perScreen = (_perScreen * askedZoom).clamp(minPer, total.toDouble());
       }
+      final per = _perScreen.clamp(minPer, total.toDouble());
+      final perI = per.round();
+      _total = total;
       // Ichimoku projects its cloud into the future - reserve that many empty slots on the right so
       // the projection is visible (0 when no Ichimoku).
       final futureSlots = widget.overlays.fold<int>(0, (m, o) => math.max(m, o.futureShift));
-      final per = snapPerToZoomStep(_perScreen.clamp(minPer, total.toDouble()), _zoomStepW, futureSlots, minPer, total.toDouble());
-      final perI = per.round();
-      _total = total;
 
       // Pixel-continuous layout. `_rightOffset` (bars scrolled back from the newest, fractional) is
       // never rounded: the bars overlapping the viewport are drawn at a fractional pixel shift, so the
@@ -1378,17 +1358,14 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               final s = d.scale / _lastScale;
               _lastScale = d.scale;
               if ((s - 1).abs() > 0.001) {
-                // What is on screen is the zoom step (see snapPerToZoomStep), so the anchor follows the steps too.
-                final fut = widget.overlays.fold<int>(0, (m, o) => math.max(m, o.futureShift));
-                double shown(double v) => snapPerToZoomStep(v, _zoomStepW, fut, minPer, total.toDouble());
-                final perBefore = shown(_perScreen.clamp(minPer, total.toDouble()));
+                final perBefore = _perScreen.clamp(minPer, total.toDouble());
                 _perScreen = (_perScreen / s).clamp(minPer, total.toDouble());
                 if (d.pointerCount >= 2) {
                   // Keep the candle under the fingers under the fingers: only the bars to the RIGHT of the
                   // focal point may change, in proportion to their share of the plot. (A focal point at the right
                   // edge leaves the offset alone, which is the old newest-bar-anchored zoom.)
                   final fx = (d.localFocalPoint.dx / _chartW).clamp(0.0, 1.0);
-                  _rightOffset += (perBefore - shown(_perScreen)) * (1 - fx);
+                  _rightOffset += (perBefore - _perScreen) * (1 - fx);
                 }
                 _gestureZoomed = true;
               }
@@ -2221,7 +2198,8 @@ class _CandlePainter extends CustomPainter {
       canvas.drawPath(upPath, barPaint..color = barUp);
       canvas.drawPath(downPath, barPaint..color = barDown);
     } else {
-      final bodyW = (slot * 0.7).clamp(1.0, 11.0);
+      // MT5: the body keeps growing with the zoom (70% of the bar's slot), so a pinch never looks like it stops.
+      final bodyW = (slot * 0.7).clamp(1.0, 60.0);
       final wickPaint = Paint()..strokeWidth = kWickStroke;
       final bodyPaint = Paint()..style = PaintingStyle.fill;
       for (var i = 0; i < candles.length; i++) {

@@ -28,6 +28,17 @@ if [[ -n "$(git rev-list HEAD..origin/main 2>/dev/null)" ]]; then
 fi
 echo "  commit $(git rev-parse --short HEAD)"
 
+echo "▶ checking the Firebase file (iPhone Analytics) ..."
+# ios/Runner/GoogleService-Info.plist is kept out of git (.gitignore), so a pull never removes it: put it there
+# once on this Mac and every later build uses it. Without it the app works, but sends no Analytics.
+if [[ ! -f ios/Runner/GoogleService-Info.plist ]]; then
+  echo "✗ ios/Runner/GoogleService-Info.plist is missing - copy it there once (do not commit it), then run again" >&2
+  echo "  (to build without Analytics on purpose: NO_FIREBASE=1 ./build-ios.sh ...)" >&2
+  [[ "${NO_FIREBASE:-}" == "1" ]] || exit 1
+else
+  echo "  found"
+fi
+
 echo "▶ clean build (no stale fonts / assets / settings) ..."
 flutter clean >/dev/null
 flutter pub get >/dev/null
