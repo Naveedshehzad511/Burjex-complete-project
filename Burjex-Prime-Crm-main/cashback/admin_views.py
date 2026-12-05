@@ -164,7 +164,9 @@ def cashback_rules(request):
         if error:
             messages.error(request, error)
             return redirect(f"{request.path}?edit={request.POST['rule_id']}" if request.POST.get("rule_id") else request.path)
-        rule = CashbackRule.objects.filter(pk=request.POST.get("rule_id")).first() or CashbackRule()
+        # A new rule posts an empty rule_id: filtering the numeric id on "" raised (Server Error 500 on Save).
+        rule_id = (request.POST.get("rule_id") or "").strip()
+        rule = (CashbackRule.objects.filter(pk=int(rule_id)).first() if rule_id.isdigit() else None) or CashbackRule()
         rule.group_name = group
         rule.all_symbols = all_symbols
         rule.symbols = [] if all_symbols else symbols
