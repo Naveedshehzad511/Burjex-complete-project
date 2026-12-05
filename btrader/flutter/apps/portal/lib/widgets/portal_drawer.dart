@@ -164,7 +164,9 @@ class PortalDrawer extends ConsumerWidget {
                 ]),
                 item(Icons.account_balance_wallet_outlined, 'My Wallet',
                     () => go('/wallet')),
-              ],
+              ] else if (allowInternalTransfer)
+                // iPhone / iPad: moving money between the client's own balances only (see [kInternalTransferOnIos]).
+                item(Icons.swap_horiz, 'Internal Transfer', () => go('/transfer')),
               // Shown on iPhone too: there the page is the balance and history only (no transfer / withdraw).
               item(Icons.savings_outlined, 'Cashback', () => go('/cashback')),
               item(Icons.verified_user_outlined, 'KYC', () => go('/kyc')),
@@ -186,8 +188,8 @@ class PortalDrawer extends ConsumerWidget {
                 if (!hideFunding) ...const [
                   ('Deposit Report', '/p/report-deposits'),
                   ('Withdraw Report', '/p/report-withdrawals'),
-                  ('Internal Transfers', '/p/report-transfers'),
                 ],
+                if (allowInternalTransfer) ('Internal Transfers', '/p/report-transfers'),
                 ('Deal Report', '/p/report-deals'),
                 ('Summary Report', '/p/report-summary'),
               ]),

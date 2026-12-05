@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../crm/crm.dart';
 import 'portal_ui.dart';
 import 'trade_toast.dart';
+import 'password_field.dart';
 
 /// The 3-dot menu of an account card on Home: change the trading password, the investor
 /// password, or the leverage of that account. Same rules as the CRM web portal (the app calls the
@@ -237,9 +238,9 @@ class _ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
       title: Text('Change $_label password · ${widget.account.login}'),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          TextField(controller: _new, obscureText: true, enabled: !_codeSent && !_busy, decoration: portalField(context, 'New $_label password')),
+          PasswordField(controller: _new, enabled: !_codeSent && !_busy, decoration: portalField(context, 'New $_label password')),
           const SizedBox(height: 12),
-          TextField(controller: _confirm, obscureText: true, enabled: !_codeSent && !_busy, decoration: portalField(context, 'Confirm new password')),
+          PasswordField(controller: _confirm, enabled: !_codeSent && !_busy, decoration: portalField(context, 'Confirm new password')),
           if (_codeSent) ...[
             const SizedBox(height: 12),
             TextField(

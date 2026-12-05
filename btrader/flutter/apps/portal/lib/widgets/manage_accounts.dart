@@ -5,6 +5,7 @@ import '../crm/crm.dart';
 import '../main.dart' show kNavy;
 import '../session/sessions.dart';
 import 'portal_ui.dart';
+import 'password_field.dart';
 
 const _kInvestorBg = Color(0xFFFFF1E0);
 const _kInvestorFg = Color(0xFF9A5B00);
@@ -128,9 +129,8 @@ class _ManageAccountDialogState extends ConsumerState<_ManageAccountDialog> {
               decoration: portalField(context, 'Account ID'),
             ),
             const SizedBox(height: 12),
-            TextField(
+            PasswordField(
               controller: _pw,
-              obscureText: true,
               onSubmitted: (_) => _login(),
               decoration: portalField(context, 'Password'),
             ),

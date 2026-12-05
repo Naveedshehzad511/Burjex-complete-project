@@ -95,6 +95,30 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   // existing single-panel pattern (e.g. the chart's order ticket).
   String? _expandedId;
 
+  // MT5: oldest trade at the top, newest at the bottom, and the list opens at the bottom (the latest trades and the
+  // totals). It goes to the bottom again for another account or period, and when a new trade arrives while the user
+  // is already at the bottom; a user reading older trades is left where they are.
+  final _scroll = ScrollController();
+  String? _shownKey;
+  int _shownCount = 0;
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  void _keepAtBottom(String key, int count) {
+    final atBottom = !_scroll.hasClients || _scroll.position.extentAfter < 80;
+    final jump = key != _shownKey || (count > _shownCount && atBottom);
+    _shownKey = key;
+    _shownCount = count;
+    if (!jump) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
+  }
+
   Future<void> _pickPeriod(_Period p) async {
     if (p == _Period.custom) {
       final now = DateTime.now();
@@ -173,7 +197,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => LoadErrorView(e, onRetry: () => ref.invalidate(historyProvider)),
         data: (all) {
-          final rows = all.where((d) => d.isTrade || _balanceTypes.contains(d.type)).toList();
+          // The server sends newest first; MT5 lists oldest first, newest at the bottom.
+          final rows = all.where((d) => d.isTrade || _balanceTypes.contains(d.type)).toList().reversed.toList();
           if (rows.isEmpty) {
             return Center(
                 child: Text(period == _Period.all ? 'No history yet.' : 'No history for this period.',
@@ -184,7 +209,8 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           final (:deposit, :withdrawal, :profit, :swap, :commission, :balance) = historyTotals(all);
 
           final symbolName = ref.watch(symbolNameProvider);
-          return ListView(children: [
+          _keepAtBottom('$activeId|$period|${customRange?.start}|${customRange?.end}', rows.length);
+          return ListView(controller: _scroll, children: [
             Container(
               color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),

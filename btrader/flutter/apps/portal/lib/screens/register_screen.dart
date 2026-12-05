@@ -9,6 +9,7 @@ import 'package:btrader_core/btrader_core.dart';
 import '../pending_signup.dart';
 import '../security/geo_gate.dart';
 import 'signup_countries.dart';
+import '../widgets/password_field.dart';
 
 const _navy = Color(0xFF002D58);
 
@@ -205,11 +206,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 InkWell(
                   onTap: _pickCountry,
                   child: InputDecorator(
-                    decoration: authField('Country *'),
+                    decoration: authField('Country *').copyWith(suffixIcon: const Icon(Icons.arrow_drop_down, color: Color(0xFF6B7280))),
                     child: Text(
                       countryLabel,
-                      // The page's own light theme (the outer context may be dark, whose hint colour is near-white here).
-                      style: TextStyle(color: _country == null ? light.colorScheme.onSurfaceVariant : null),
+                      // A fixed grey placeholder: readable on this always-white page whatever the app theme is.
+                      style: TextStyle(color: _country == null ? const Color(0xFF6B7280) : const Color(0xFF111827)),
                     ),
                   ),
                 ),
@@ -232,9 +233,9 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   ),
                 ]),
                 const SizedBox(height: 10),
-                TextField(controller: _pass, obscureText: true, decoration: _dec('Password *')),
+                PasswordField(controller: _pass, decoration: _dec('Password *')),
                 const SizedBox(height: 10),
-                TextField(controller: _confirm, obscureText: true, decoration: _dec('Confirm password *')),
+                PasswordField(controller: _confirm, decoration: _dec('Confirm password *')),
                 const SizedBox(height: 10),
                 TextField(
                   controller: _refCode,

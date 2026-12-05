@@ -6,6 +6,7 @@ import 'package:btrader_core/btrader_core.dart';
 
 import '../crm/crm.dart';
 import '../widgets/auth_page.dart';
+import '../widgets/password_field.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -127,15 +128,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
             decoration: authField('6-digit code', counterText: ''),
           ),
           const SizedBox(height: 12),
-          TextField(
+          PasswordField(
             controller: _pass,
-            obscureText: true,
             decoration: authField('New password', helper: 'At least 8 characters'),
           ),
           const SizedBox(height: 12),
-          TextField(
+          PasswordField(
             controller: _confirm,
-            obscureText: true,
             decoration: authField('Confirm password'),
           ),
           const SizedBox(height: 16),

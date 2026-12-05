@@ -8,6 +8,7 @@ import '../main.dart' show kNavy;
 import '../widgets/app_version.dart';
 import '../widgets/portal_ui.dart';
 import 'security_screens.dart';
+import '../widgets/password_field.dart';
 
 // ── Open account ────────────────────────────────────────────────────────────
 
@@ -135,9 +136,9 @@ class _OpenAccountScreenState extends ConsumerState<OpenAccountScreen> {
               onChanged: (v) => setState(() => _currency = v ?? _currency),
             ),
             const SizedBox(height: 12),
-            TextField(controller: _main, obscureText: true, decoration: portalField(context, 'Trading password')),
+            PasswordField(controller: _main, decoration: portalField(context, 'Trading password')),
             const SizedBox(height: 12),
-            TextField(controller: _investor, obscureText: true, decoration: portalField(context, 'Investor password')),
+            PasswordField(controller: _investor, decoration: portalField(context, 'Investor password')),
             const SizedBox(height: 6),
             Text('Trading and investor passwords must differ (min. 8 characters). The investor password gives read-only access.',
                 style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
@@ -252,9 +253,9 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             const SizedBox(height: 22),
             const Text('Change password', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
             const SizedBox(height: 12),
-            TextField(controller: _cur, obscureText: true, decoration: portalField(context, 'Current password')),
+            PasswordField(controller: _cur, decoration: portalField(context, 'Current password')),
             const SizedBox(height: 12),
-            TextField(controller: _next, obscureText: true, decoration: portalField(context, 'New password')),
+            PasswordField(controller: _next, decoration: portalField(context, 'New password')),
             if (_msg != null) ...[
               const SizedBox(height: 12),
               _ok ? Text(_msg!, style: const TextStyle(color: Color(0xFF1B7A3B), fontWeight: FontWeight.w600)) : ErrorBox(_msg!),

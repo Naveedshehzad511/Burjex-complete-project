@@ -22,8 +22,17 @@ const bool kNoFundingOnIos = true;
 
 bool get hideFunding => kNoFundingOnIos && !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
+/// Internal transfers stay on the iPhone / iPad app (client's request, 2026-12-05): money moving between the client's
+/// own balances - cashback, wallet, IB wallet and trading accounts - is not a deposit or a withdrawal. Deposit,
+/// withdraw, the wallet page (it has Deposit / Withdraw) and IB payouts stay off ([hideFunding]).
+const bool kInternalTransferOnIos = true;
+
+/// Whether this app may move money between the client's own balances (everywhere but an iPhone without
+/// [kInternalTransferOnIos]).
+bool get allowInternalTransfer => !hideFunding || kInternalTransferOnIos;
+
 /// Routes that move money in or out; on the iPhone / iPad app they lead Home ([hideFunding]).
-const kFundingRoutes = {'/deposit', '/withdraw', '/wallet', '/transfer', '/ib/withdraw'};
+const kFundingRoutes = {'/deposit', '/withdraw', '/wallet', '/ib/withdraw', if (!kInternalTransferOnIos) '/transfer'};
 
 /// Pages that only report money moved in or out - the transactions list, the deposit / withdrawal / transfer reports
 /// and the IB team's deposits / withdrawals. On the iPhone / iPad app they lead Home too, so no deposit or withdrawal
@@ -32,7 +41,7 @@ const kFundingHistoryRoutes = {
   '/p/transactions',
   '/p/report-deposits',
   '/p/report-withdrawals',
-  '/p/report-transfers',
+  if (!kInternalTransferOnIos) '/p/report-transfers',
   '/ib/team-deposits',
   '/ib/team-withdrawals',
 };

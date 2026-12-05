@@ -8,7 +8,7 @@ import 'package:intl/intl.dart';
 
 import '../crm/crm.dart';
 import '../main.dart' show kNavy;
-import '../state/crypto_policy.dart' show hideFunding;
+import '../state/crypto_policy.dart' show allowInternalTransfer, hideFunding;
 import '../widgets/portal_ui.dart';
 import '../widgets/state_views.dart';
 
@@ -319,14 +319,17 @@ class _BalanceCard extends ConsumerWidget {
         Row(children: [stat('Total earned', x.totalEarned), const SizedBox(width: 6), stat('Transferred', x.transferred)]),
         const SizedBox(height: 6),
         Row(children: [stat('Withdrawn', x.withdrawn), const SizedBox(width: 6), stat('Pending', x.pending)]),
-        if (!hideFunding) ...[
+        // iPhone / iPad: the transfers to the client's own balances, no Withdraw ([kInternalTransferOnIos]).
+        if (allowInternalTransfer) ...[
           const SizedBox(height: 14),
           Row(children: [
             action('To Wallet', canMove ? () => showCashbackTransfer(context, ref, x, toWallet: true) : null),
             const SizedBox(width: 8),
             action('To Account', canMove ? () => showCashbackTransfer(context, ref, x, toWallet: false) : null),
-            const SizedBox(width: 8),
-            action('Withdraw', canMove ? () => context.push('/withdraw?source=cashback') : null, solid: false),
+            if (!hideFunding) ...[
+              const SizedBox(width: 8),
+              action('Withdraw', canMove ? () => context.push('/withdraw?source=cashback') : null, solid: false),
+            ],
           ]),
           const SizedBox(height: 10),
           Text('Minimum transfer: ${_money(x.minTransfer, x.currency)}', style: sub.copyWith(fontWeight: FontWeight.w500)),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:btrader_core/btrader_core.dart';
+import '../widgets/password_field.dart';
 
 const _navy = Color(0xFF002D58);
 
@@ -73,15 +74,13 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
               if (missing)
                 const Text('This reset link is incomplete. Request a new one from Forgot password.')
               else ...[
-                TextField(
+                PasswordField(
                   controller: _pass,
-                  obscureText: true,
                   decoration: const InputDecoration(labelText: 'New password'),
                 ),
                 const SizedBox(height: 14),
-                TextField(
+                PasswordField(
                   controller: _confirm,
-                  obscureText: true,
                   decoration: const InputDecoration(labelText: 'Confirm password'),
                 ),
                 const SizedBox(height: 16),
