@@ -335,7 +335,7 @@ class _HistoryRow extends StatelessWidget {
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Balance', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
             // iPhone / iPad: the comment may name the deposit / withdrawal, so the direction is shown instead.
-            Text(hideFunding ? (amt >= 0 ? 'Balance in' : 'Balance out') : (d.comment ?? d.type), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: faint)),
+            Text(hideFunding ? (amt >= 0 ? 'Balance in' : 'Balance out') : (displayComment(d.comment).isEmpty ? d.type : displayComment(d.comment)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: faint)),
           ]),
         ),
         const SizedBox(width: 8),

@@ -598,8 +598,15 @@ class _TableHeader extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10),
         color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.05),
         child: Row(children: [
-          for (final (t, f, a) in cols)
-            Expanded(flex: f, child: Text(t, textAlign: a, maxLines: 1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600))),
+          for (var i = 0; i < cols.length; i++)
+            Expanded(
+              flex: cols[i].$2,
+              // Same gap as the rows (see _Cells).
+              child: Padding(
+                padding: EdgeInsets.only(left: i > 0 && cols[i - 1].$3 == TextAlign.end && cols[i].$3 == TextAlign.start ? 16 : 0),
+                child: Text(cols[i].$1, textAlign: cols[i].$3, maxLines: 1, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+              ),
+            ),
           if (trailing > 0) SizedBox(width: trailing),
         ]),
       );
@@ -619,12 +626,16 @@ class _Cells extends StatelessWidget {
       for (var i = 0; i < cols.length; i++)
         Expanded(
           flex: cols[i].$2,
-          child: Text(
+          // A left-aligned column right after a right-aligned one (Profit | Comment) gets a gap, so the two never touch.
+          child: Padding(
+            padding: EdgeInsets.only(left: i > 0 && cols[i - 1].$3 == TextAlign.end && cols[i].$3 == TextAlign.start ? 16 : 0),
+            child: Text(
             values[i],
             textAlign: cols[i].$3,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(fontSize: 12, fontFeatures: tab, color: colors[i], fontWeight: i == 0 ? FontWeight.w600 : null),
+            ),
           ),
         ),
       if (trailing != null) trailing!,
@@ -877,7 +888,7 @@ class _TradeTabState extends ConsumerState<_TradeTab> {
       final q = quotes[p.symbol];
       final cur = q == null ? null : (p.side == 'BUY' ? q.bid : q.ask);
       final profit = pl(p);
-      final comment = (p.comment ?? '').trim();
+      final comment = displayComment(p.comment);
       rows.add(rowFrame(
         key: ValueKey('pos-${p.id}'),
         onMenu: (at) => _positionMenu(at, p, readonly),
@@ -968,7 +979,7 @@ class _TradeTabState extends ConsumerState<_TradeTab> {
             mkt == null ? '—' : price(mkt, d),
             '',
             'placed',
-            o.comment ?? '',
+            displayComment(o.comment),
           ],
           colors: {3: o.side == 'BUY' ? tc.buy : tc.sell},
           trailing: SizedBox(
@@ -1071,7 +1082,7 @@ class _HistoryTab extends ConsumerWidget {
                           trade ? mt5Money(d.commission + d.openCommission) : '',
                           trade ? mt5Money(d.swap) : '',
                           mt5Money(amount),
-                          d.comment ?? '',
+                          displayComment(d.comment),
                         ],
                         colors: {
                           if (trade) 2: d.side == 'BUY' ? tc.buy : tc.sell,

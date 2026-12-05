@@ -135,3 +135,10 @@ HistoryTotals historyTotals(List<Deal> deals) {
     balance: deals.isNotEmpty ? deals.first.balanceAfter : 0.0,
   );
 }
+
+/// A deal / order / position comment as the client should see it: empty for the engine's own notes (stored as JSON,
+/// e.g. `{"delayMs":100,"engine":...}` on older trades), else the text as written ("tp hit", "Deposit #22").
+String displayComment(String? raw) {
+  final c = raw?.trim() ?? '';
+  return c.startsWith('{') || c.startsWith('[') ? '' : c;
+}
