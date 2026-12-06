@@ -157,6 +157,15 @@ class AdminLoginView(LoginView):
 
     def post(self, request, *args, **kwargs):
         action = (request.POST.get("action") or "").strip()
+        # "I'm not a robot": password sign-in and the first OTP email need the checkbox (a resend within the same
+        # OTP session does not; it is already limited to one every 30 s).
+        needs_captcha = action in ("", "password_login") or (action == "otp_send" and not self._otp_session_data())
+        if needs_captcha:
+            from enterprise.captcha import passed as captcha_passed
+
+            if not captcha_passed(request):
+                messages.error(request, "Please tick \"I'm not a robot\" and try again.")
+                return self.get(request, *args, **kwargs)
         if action == "otp_send":
             email = (request.POST.get("otp_email") or "").strip().lower()
             if not email:
@@ -241,6 +250,9 @@ class AdminLoginView(LoginView):
         ctx.update(resolve_branding_context(self.request))
         ctx.update(login_page_context("admin", self.request))
         ctx.update(self._otp_context_state())
+        from enterprise.captcha import site_key as captcha_site_key
+
+        ctx["recaptcha_site_key"] = captcha_site_key()
         return ctx
 
 

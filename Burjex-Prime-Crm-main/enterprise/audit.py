@@ -7,6 +7,17 @@ from django.http import HttpRequest
 from .models import AuditLog, AuditLogChannel
 
 
+def is_public_ip(ip: str | None) -> bool:
+    """False for an internal address (Docker / LAN / loopback), which is the proxy and not a visitor."""
+    import ipaddress
+
+    try:
+        a = ipaddress.ip_address((ip or "").strip())
+    except ValueError:
+        return False
+    return not (a.is_private or a.is_loopback or a.is_link_local or a.is_reserved or a.is_unspecified)
+
+
 def get_client_ip(request: HttpRequest | None) -> str | None:
     if not request:
         return None

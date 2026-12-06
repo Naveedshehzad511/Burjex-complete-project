@@ -32,16 +32,10 @@ class FailedLoginLockoutMiddleware(MiddlewareMixin):
     def process_request(self, request):
         if request.method != "POST" or not login_paths_match(request.path):
             return None
-        # A staff account locked after 3 wrong passwords cannot sign in at all for an hour, from any IP.
-        from .staff_lock import find_user, lock_seconds_left, locked_message
+        from .audit import is_public_ip
 
-        ident = request.POST.get("username") or request.POST.get("email") or request.POST.get("otp_email") or ""
-        user = find_user(ident) if ident else None
-        left = lock_seconds_left(user) if user else 0
-        if left:
-            return HttpResponseForbidden(locked_message(left))
         ip = get_client_ip(request) or "unknown"
-        if cache.get(f"enterprise_login_lock_{ip}"):
+        if is_public_ip(ip) and cache.get(f"enterprise_login_lock_{ip}"):
             return HttpResponseForbidden(
                 "Too many failed login attempts. Please try again later."
             )
