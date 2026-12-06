@@ -10,6 +10,11 @@ from .models import AuditLog, AuditLogChannel
 def get_client_ip(request: HttpRequest | None) -> str | None:
     if not request:
         return None
+    # Production is Cloudflare -> Caddy (Docker) -> Django: the socket and X-Forwarded-For are both the Docker gateway
+    # (172.21.0.1) for every visitor. Cloudflare puts the visitor's real address in CF-Connecting-IP.
+    cf = (request.META.get("HTTP_CF_CONNECTING_IP") or "").strip()
+    if cf:
+        return cf[:45]
     xff = request.META.get("HTTP_X_FORWARDED_FOR")
     if xff:
         return xff.split(",")[0].strip()[:45] or None
