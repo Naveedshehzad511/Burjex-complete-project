@@ -1,4 +1,4 @@
-import { Injectable, UnauthorizedException, BadRequestException } from '@nestjs/common';
+import { Injectable, UnauthorizedException, BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
@@ -7,6 +7,37 @@ import { prisma } from '@btrader/db';
 import { ttlWrap } from '../../common/ttl-cache';
 
 const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6380');
+
+/**
+ * Staff (every role but TRADER, e.g. the Trading Admin) is locked for an hour after 3 wrong passwords in a row: no
+ * sign-in at all in that hour, not even with the right password, from any IP. A successful sign-in clears the count.
+ * Kept in Redis so every gateway instance sees it. Traders keep only the per-IP throttle.
+ */
+export const STAFF_MAX_FAILS = 3;
+export const STAFF_LOCK_SEC = 3600;
+
+async function staffLockLeftSec(userId: string): Promise<number> {
+  const ttl = await redis.ttl(`stafflock:${userId}`).catch(() => -2);
+  return ttl > 0 ? ttl : 0;
+}
+
+async function staffWrongPassword(userId: string): Promise<void> {
+  const key = `stafffail:${userId}`;
+  const n = await redis.incr(key).catch(() => 0);
+  if (n === 1) await redis.expire(key, STAFF_LOCK_SEC).catch(() => undefined);
+  if (n >= STAFF_MAX_FAILS) {
+    await redis.set(`stafflock:${userId}`, '1', 'EX', STAFF_LOCK_SEC).catch(() => undefined);
+    await redis.del(key).catch(() => undefined);
+  }
+}
+
+function staffLockedError(sec: number): HttpException {
+  const min = Math.max(1, Math.ceil(sec / 60));
+  return new HttpException(
+    `This account is locked after ${STAFF_MAX_FAILS} wrong passwords. Try again in ${min} minute${min === 1 ? '' : 's'}.`,
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
+}
 const OWNED_ACCTS_TTL_SEC = 86400;
 
 async function publishOwnedAccounts(userId: string, ids: string[]) {
@@ -170,9 +201,18 @@ export class AuthService {
     }
     if (!user || !user.passwordHash) throw new UnauthorizedException('invalid credentials');
 
+    const staff = user.role !== 'TRADER';
+    if (staff) {
+      const left = await staffLockLeftSec(user.id);
+      if (left > 0) throw staffLockedError(left);
+    }
     const ok = await passwordMatches(user.passwordHash, password);
-    if (!ok) throw new UnauthorizedException('invalid credentials');
+    if (!ok) {
+      if (staff) await staffWrongPassword(user.id);
+      throw new UnauthorizedException('invalid credentials');
+    }
     if (!user.isActive) throw new UnauthorizedException('account disabled');
+    if (staff) await redis.del(`stafffail:${user.id}`).catch(() => undefined);
 
     return this.issue(user, ip, ua);
   }
