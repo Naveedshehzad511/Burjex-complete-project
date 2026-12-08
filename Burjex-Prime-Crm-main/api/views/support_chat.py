@@ -6,6 +6,8 @@ ChatMessage rows, so the admin live inbox shows every chat in one place.
 
 from __future__ import annotations
 
+import re
+
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.views import APIView
 
@@ -13,6 +15,20 @@ from api.permissions import IsAuthenticatedClient
 from api.responses import error_response, not_found_response, success_response
 from live_chat import support
 from live_chat.models import ChatConversation, ChatSettings
+
+_TAWK_RE = re.compile(r"embed\.tawk\.to/([A-Za-z0-9]+)/([A-Za-z0-9]+)")
+
+
+def tawk_chat_url() -> str:
+    """Direct Tawk.to chat link when Tawk.to is the active support integration (else '')."""
+    try:
+        from admin_panel.models import SupportIntegration
+
+        s = SupportIntegration.objects.filter(integration_type="TAWK_TO", enabled=True).first()
+    except Exception:
+        return ""
+    m = _TAWK_RE.search((s.embed_code or "") if s else "")
+    return f"https://tawk.to/chat/{m.group(1)}/{m.group(2)}" if m else ""
 
 
 def _settings_payload() -> dict:
@@ -70,7 +86,7 @@ class SupportChatUnreadAPIView(APIView):
 
     def get(self, request):
         unread = ChatConversation.objects.filter(user=request.user, unread_for_client=True).exists()
-        return success_response({"unread": unread}, message="OK")
+        return success_response({"unread": unread, "tawk_url": tawk_chat_url()}, message="OK")
 
 
 class SupportChatStartAPIView(APIView):

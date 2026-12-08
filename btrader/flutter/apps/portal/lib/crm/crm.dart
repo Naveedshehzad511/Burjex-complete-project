@@ -317,6 +317,13 @@ final crmDashboardProvider = FutureProvider.autoDispose<CrmDashboard>((ref) asyn
     final authEnded = e is DioException && e.response?.statusCode == 401;
     if (cached != null && !authEnded) {
       setOffline(true);
+      // "Reconnecting…" really retries: a slow or failed load no longer leaves the banner up until a manual refresh.
+      final retry = Timer(const Duration(seconds: 10), () {
+        try {
+          ref.invalidateSelf();
+        } catch (_) {}
+      });
+      ref.onDispose(retry.cancel);
       return _parseDashboard(cached);
     }
     rethrow;

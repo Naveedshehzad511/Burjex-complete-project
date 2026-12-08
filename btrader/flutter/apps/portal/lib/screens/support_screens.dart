@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:btrader_core/btrader_core.dart' show BtConfig;
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -166,6 +167,15 @@ class SupportScreen extends ConsumerWidget {
                   subtitle: Text(unread ? 'Support replied to you' : 'Chat with our support team'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () async {
+                    // Tawk.to switched on in CRM > Support: its own chat opens instead of ours.
+                    final tawk = '${ref.read(supportChatInfoProvider).valueOrNull?['tawk_url'] ?? ''}';
+                    if (tawk.startsWith('https://')) {
+                      final uri = Uri.parse(tawk);
+                      kIsWeb
+                          ? await launchUrl(uri, webOnlyWindowName: '_blank')
+                          : await launchUrl(uri, mode: LaunchMode.inAppBrowserView);
+                      return;
+                    }
                     await context.push('/support/chat');
                     ref.invalidate(supportChatInfoProvider);
                     ref.invalidate(supportTicketsProvider); // a chat may have become a ticket meanwhile
