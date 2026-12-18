@@ -857,7 +857,9 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     for (final s in symbols) {
       if (s.symbol == sym) spec = s;
     }
-    final cs = spec?.contractSize ?? 100000.0;
+    // No spec for this symbol yet: no money figure rather than a guessed contract size.
+    if (spec == null) return tag;
+    final cs = spec.contractSize;
     final cur = _lvCur ?? _accountCurrency() ?? 'USD';
     final key = (tag, side, vol, ref, px, cs, cur);
     final hit = _protLabels[key];
@@ -1801,6 +1803,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                     viewKey: _symbol,
                     crosshairMode: _crosshair,
                     livePrice: livePrice,
+                    liveBucket: forming?.bucket,
                     askPrice: quote?.ask,
                     type: _type,
                     periodSeparators: periodSeparators,
@@ -1983,6 +1986,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                   tf: win.tf,
                   viewKey: win.symbol,
                   livePrice: livePrice2,
+                  liveBucket: forming2?.bucket,
                   askPrice: quote2?.ask,
                   type: _type,
                     periodSeparators: periodSeparators,

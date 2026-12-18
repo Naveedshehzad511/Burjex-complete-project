@@ -109,6 +109,31 @@ const double kLevelStroke = 0.5; // MT5-thin order / SL / TP lines (was 0.8)
 /// Visible stroke of candle wicks — thinner and cleaner; bodies are untouched.
 const double kWickStroke = 0.7;
 
+/// Zoom limits measured on MT5 (Android): about 10.5 bars when zoomed all the way in, and bars no closer
+/// than 0.875 logical px when zoomed all the way out. Everything in between is smooth.
+const double kMinBarsOnScreen = 10.5;
+const double kMinSlotW = 0.875;
+
+/// Body and wick width, in device pixels, of a candle whose slot is [slotPx] wide, as MT5 draws them: the body
+/// is at most 2/3 of the slot, in whole pixels, so there is always a clear gap to the next candle. Body and wick
+/// are both odd or both even, which keeps the wick exactly in the middle.
+({int body, int wick}) candleWidthsPx(double slotPx, double dpr) {
+  var body = math.max(1, (slotPx * 2 / 3 + 1e-6).floor());
+  var wick = math.max(1, (kWickStroke * dpr).round());
+  if (body < wick + 2) wick = 1; // zoomed out: the wick must not be wider than the body
+  if (body > 1 && body.isOdd != wick.isOdd) body--;
+  return (body: body, wick: wick);
+}
+
+/// [bar] closing at the live Bid, so the body always ends exactly on the Bid line. A price and the server bar built
+/// from it are separate messages, and a frame drawn between the two showed the candle stopping short of the line.
+/// Drawing only: nothing is stored, the server's bar stays the authority, and only the bar forming now
+/// ([liveBucket]) is touched, never a finished one.
+Candle barAtLivePrice(Candle bar, double? livePrice, int? liveBucket) {
+  if (livePrice == null || livePrice <= 0 || bar.t != liveBucket || bar.c == livePrice) return bar;
+  return bar.copyWith(c: livePrice, h: math.max(bar.h, livePrice), l: math.min(bar.l, livePrice));
+}
+
 /// The visible (non-null) values of overlay indicator lines within the given
 /// window. Shared by the painter and the tap→price mapping so the price range
 /// (and therefore the crosshair/tap math) folds overlays in identically.
@@ -250,6 +275,7 @@ class CandleChart extends StatefulWidget {
     required this.digits,
     required this.tf,
     this.livePrice,
+    this.liveBucket,
     this.askPrice,
     this.type = ChartType.candles,
     this.periodSeparators = false,
@@ -297,6 +323,9 @@ class CandleChart extends StatefulWidget {
   /// The current dealable Bid — the dashed Bid line locks to this and stays
   /// put while you scroll back, instead of following the last visible candle.
   final double? livePrice;
+
+  /// Open time of the bar [livePrice] belongs to (see [barAtLivePrice]).
+  final int? liveBucket;
 
   /// The current dealable Ask (group-markup applied, same as the BUY panel).
   /// Drawn as a second dashed line above Bid, color-coded like the SELL/BUY
@@ -455,7 +484,7 @@ const double _kMaxHeadroomFraction = 0.6;
 /// and still fits the 18px time strip.
 const double _kTimeFont = 12; // MT5 size (was 10)
 /// Price-scale labels and the price tags on it, MT5 size (was 9 / 9.5).
-const double _kPriceFont = 12;
+const double _kPriceFont = 13; // was 12, a little smaller than MT5 on iPhone
 
 /// Laid-out text, reused across frames. The price ladder, time labels and Bid/Ask tags are the same
 /// few strings frame after frame while panning (a label stays glued to its bar; the ladder only
@@ -829,13 +858,16 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
       _chartH = c.maxHeight.isFinite ? c.maxHeight : 1;
       // Guard the zoom bounds when there are very few candles (e.g. history is
       // still rebuilding): the lower bound must never exceed the upper bound.
-      final minPer = math.min(12.0, total.toDouble());
+      final minPer = math.min(kMinBarsOnScreen, total.toDouble());
+      final maxPer = c.maxWidth.isFinite
+          ? math.max(minPer, math.min(total.toDouble(), c.maxWidth / kMinSlotW))
+          : total.toDouble();
       final askedZoom = _pendingZoom;
       if (askedZoom != null) {
         _pendingZoom = null;
-        _perScreen = (_perScreen * askedZoom).clamp(minPer, total.toDouble());
+        _perScreen = (_perScreen * askedZoom).clamp(minPer, maxPer);
       }
-      final per = _perScreen.clamp(minPer, total.toDouble());
+      final per = _perScreen.clamp(minPer, maxPer);
       final perI = per.round();
       _total = total;
       // Ichimoku projects its cloud into the future - reserve that many empty slots on the right so
@@ -851,6 +883,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
       final start = (total - per - off).floor().clamp(0, total - 1);
       final dataEnd = (total - off + futureSlots).ceil().clamp(start + 1, total);
       final window = widget.candles.sublist(start, dataEnd);
+      if (dataEnd == total) window.last = barAtLivePrice(window.last, widget.livePrice, widget.liveBucket);
       final trailingGap = 0;
 
       // Keep ~3 screens of history buffered to the left of the viewport (scaled by the zoom, not a
@@ -910,7 +943,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
       }
 
       void zoom(double factor) => setState(() {
-            _perScreen = (_perScreen * factor).clamp(minPer, total.toDouble());
+            _perScreen = (_perScreen * factor).clamp(minPer, maxPer);
             _rightOffset = _clampOffset(_rightOffset);
           });
 
@@ -1344,7 +1377,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               // Drag left = more candles visible (zoom out); drag right = zoom in.
               setState(() {
                 final factor = 1 - d.focalPointDelta.dx * 0.006;
-                _perScreen = (_perScreen * factor).clamp(minPer, total.toDouble());
+                _perScreen = (_perScreen * factor).clamp(minPer, maxPer);
                 _rightOffset = _clampOffset(_rightOffset);
               });
               return;
@@ -1358,8 +1391,8 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               final s = d.scale / _lastScale;
               _lastScale = d.scale;
               if ((s - 1).abs() > 0.001) {
-                final perBefore = _perScreen.clamp(minPer, total.toDouble());
-                _perScreen = (_perScreen / s).clamp(minPer, total.toDouble());
+                final perBefore = _perScreen.clamp(minPer, maxPer);
+                _perScreen = (_perScreen / s).clamp(minPer, maxPer);
                 if (d.pointerCount >= 2) {
                   // Keep the candle under the fingers under the fingers: only the bars to the RIGHT of the
                   // focal point may change, in proportion to their share of the plot. (A focal point at the right
@@ -1513,6 +1546,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
             child: CustomPaint(
             size: Size.infinite,
             painter: _CandlePainter(
+              dpr: MediaQuery.devicePixelRatioOf(context),
               candles: window,
               winStart: start,
               trailingGap: trailingGap,
@@ -1927,6 +1961,7 @@ class _Occupied {
 
 class _CandlePainter extends CustomPainter {
   _CandlePainter({
+    required this.dpr,
     required this.candles,
     required this.winStart,
     required this.trailingGap,
@@ -1978,6 +2013,7 @@ class _CandlePainter extends CustomPainter {
 
   final List<Candle> candles;
   final int winStart; // index in the full series of candles[0]
+  final double dpr; // device pixels per logical pixel
   final double slotW; // candle slot width in px (fractional; same for every bar)
   final double xShift; // px offset of candles[0]'s slot from the left edge
   final int totalBars; // length of the full series (labels are anchored to the global bar index)
@@ -2198,13 +2234,18 @@ class _CandlePainter extends CustomPainter {
       canvas.drawPath(upPath, barPaint..color = barUp);
       canvas.drawPath(downPath, barPaint..color = barDown);
     } else {
-      // MT5: the body keeps growing with the zoom (70% of the bar's slot), so a pinch never looks like it stops.
-      final bodyW = (slot * 0.7).clamp(1.0, 60.0);
-      final wickPaint = Paint()..strokeWidth = kWickStroke;
-      final bodyPaint = Paint()..style = PaintingStyle.fill;
+      // MT5: the body keeps growing with the zoom, in whole device pixels, with a clear gap to the next candle
+      // (see candleWidthsPx). The edges sit on pixels, so the gap is never blurred away.
+      final w = candleWidthsPx(slot * dpr, dpr);
+      final bodyW = w.body / dpr;
+      final wickPaint = Paint()..strokeWidth = w.wick / dpr;
+      final bodyPaint = Paint()
+        ..style = PaintingStyle.fill
+        ..isAntiAlias = false;
       for (var i = 0; i < candles.length; i++) {
         final k = candles[i];
-        final cx = slot * i + slot / 2;
+        final left = ((slot * i + slot / 2 + xShift) * dpr - w.body / 2).round() / dpr - xShift;
+        final cx = left + bodyW / 2;
         final isUp = k.c >= k.o;
         final color = isUp ? up : down;
         // Wick (high–low shadow): thinner and cleaner. Bodies are untouched.
@@ -2212,7 +2253,7 @@ class _CandlePainter extends CustomPainter {
         // Body.
         final top = y(isUp ? k.c : k.o);
         final bot = y(isUp ? k.o : k.c);
-        final rect = Rect.fromLTRB(cx - bodyW / 2, top, cx + bodyW / 2, bot == top ? top + 1 : bot);
+        final rect = Rect.fromLTRB(left, top, left + bodyW, bot == top ? top + 1 : math.max(bot, top + 1 / dpr));
         canvas.drawRect(rect, bodyPaint..color = color);
       }
     }
@@ -2789,6 +2830,7 @@ class _CandlePainter extends CustomPainter {
   bool shouldRepaint(covariant _CandlePainter old) =>
       old.candles != candles ||
       old.winStart != winStart ||
+      old.dpr != dpr ||
       old.slotW != slotW ||
       old.xShift != xShift ||
       old.totalBars != totalBars ||

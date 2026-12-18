@@ -13,6 +13,9 @@ import '../session/sessions.dart';
 import '../widgets/account_panel.dart';
 import '../widgets/manage_accounts.dart';
 
+/// One size for a position's "buy 0.80" and its live P/L, so the two always match.
+const double kPositionTextSize = 16;
+
 /// MT5-style account summary + open positions. Header shows floating P/L (blue
 /// in profit, red in loss); rows show Balance / Equity / Credit / Margin / Free
 /// margin; an accounts strip switches the active account; open trades list below
@@ -902,7 +905,7 @@ class _TradeTile extends StatelessWidget {
                 ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16),
+                style: const TextStyle(fontSize: kPositionTextSize),
               ),
               Text(cur != null ? '${price(p.openPrice, p.digits)} → ${price(cur!, p.digits)}' : price(p.openPrice, p.digits),
                   maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: hint, fontFeatures: tab)),
@@ -910,7 +913,7 @@ class _TradeTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           // MT5: a larger, medium-weight figure, and no chevron.
-          Text(mt5Money(pl), style: TextStyle(fontSize: 14, color: plColor, fontWeight: FontWeight.w600, fontFeatures: tab)),
+          Text(mt5Money(pl), style: TextStyle(fontSize: kPositionTextSize, color: plColor, fontWeight: FontWeight.w600, fontFeatures: tab)),
         ]),
       ),
     );
