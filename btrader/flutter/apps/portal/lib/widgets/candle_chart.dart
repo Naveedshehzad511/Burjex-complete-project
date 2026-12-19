@@ -115,6 +115,9 @@ const double kWickStroke = 0.7;
 const double kMinBarsOnScreen = 10.5;
 const double kMinSlotW = 0.875;
 
+/// MT5 magnet: how close (px) a drawing point must come to a bar's open / high / low / close to snap onto it.
+const double _kMagnetPx = 12;
+
 /// Body and wick width, in device pixels, of a candle whose slot is [slotPx] wide, as MT5 draws them: the body
 /// is at most 2/3 of the slot, in whole pixels, so there is always a clear gap to the next candle. Body and wick
 /// are both odd or both even, which keeps the wick exactly in the middle.
@@ -713,6 +716,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
   // deliberately never touched by the body pan/pinch gesture, so "zoom the
   // price scale" and "pan the price scale" (`_vShift`) can never fight.
   double _priceZoom = 1;
+  Offset? _doubleTapAt; // where the second tap of a double tap went down
 
   // Which axis (if any) the CURRENT single-finger drag is zooming, decided
   // once in onScaleStart from where the finger went down. Kept separate from
@@ -980,8 +984,24 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
         if (pos.dx < 0 || pos.dx >= _chartW) return;
         if (pos.dy < metrics.priceTop || pos.dy > metrics.priceTop + metrics.priceH) return;
         final r = chartRange(window, widget.levels, extra: overlayExtra, vShift: _vShift, priceZoom: _priceZoom);
-        final price = r.hi - (pos.dy - metrics.priceTop) / metrics.priceH * (r.hi - r.lo);
-        widget.onAnchor!(DrawingAnchor(snapTimeAtX(window, pos.dx, xShift, slotPx), price));
+        var price = r.hi - (pos.dy - metrics.priceTop) / metrics.priceH * (r.hi - r.lo);
+        final t = snapTimeAtX(window, pos.dx, xShift, slotPx);
+        // Magnet (MT5): a tap close to the bar's open / high / low / close lands exactly on it.
+        if (widget.activeTool != DrawingType.verticalLine && (r.hi - r.lo) > 0) {
+          for (final k in window) {
+            if (k.t != t) continue;
+            var best = _kMagnetPx;
+            for (final v in [k.o, k.h, k.l, k.c]) {
+              final d = ((r.hi - v) / (r.hi - r.lo) * metrics.priceH + metrics.priceTop - pos.dy).abs();
+              if (d < best) {
+                best = d;
+                price = v;
+              }
+            }
+            break;
+          }
+        }
+        widget.onAnchor!(DrawingAnchor(t, price));
       }
 
       void zoom(double factor) => setState(() {
@@ -1019,6 +1039,26 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
         if (window.isEmpty) return null;
         final dx = pos.dx.clamp(0.0, _chartW - 0.01).toDouble();
         return DrawingAnchor(timeAtX(dx), priceAtY(pos.dy));
+      }
+
+      // MT5 magnet: a point within a few pixels of its bar's open / high / low / close snaps onto that price, so a
+      // line drawn by finger touches the high or low exactly. Further away the finger's own price is kept.
+      DrawingAnchor magnet(DrawingAnchor a) {
+        for (final k in window) {
+          if (k.t != a.t) continue;
+          final y = pyForPrice(a.price);
+          var best = _kMagnetPx;
+          double? snapped;
+          for (final v in [k.o, k.h, k.l, k.c]) {
+            final d = (pyForPrice(v) - y).abs();
+            if (d < best) {
+              best = d;
+              snapped = v;
+            }
+          }
+          return snapped == null ? a : DrawingAnchor(a.t, snapped);
+        }
+        return a;
       }
 
       DrawingObject? selected() {
@@ -1288,7 +1328,8 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
             final armed = widget.activeTool;
             if (armed != null && d.pointerCount == 1 && armed.anchorCount >= 2 && widget.onCreateDrawing != null) {
               final from = _downPos ?? d.localFocalPoint;
-              final a = _justClosedRadial ? null : anchorAtPx(from);
+              final a0 = _justClosedRadial ? null : anchorAtPx(from);
+              final a = a0 == null ? null : magnet(a0);
               if (a != null) {
                 setState(() {
                   _createAnchors = [a, a];
@@ -1384,7 +1425,8 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               return; // the finger left over after a pinch: the zoom is done, nothing moves
             }
             if (_createAnchors != null) {
-              final a = anchorAtPx(d.localFocalPoint);
+              final a0 = anchorAtPx(d.localFocalPoint);
+              final a = a0 == null ? null : magnet(a0);
               final tool = widget.activeTool;
               if (a != null) {
                 // Tools with more than two points get the rest placed from this drag (MT5 does the same).
@@ -1434,7 +1476,9 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               // A horizontal line slides only in price, a vertical line only in time.
               final t = sel.type == DrawingType.horizontalLine ? sel.anchors.first.t : timeAtX(p.dx);
               final pr = sel.type == DrawingType.verticalLine ? sel.anchors.first.price : priceAtY(p.dy);
-              setState(() => _dragAnchor = DrawingAnchor(t, pr));
+              final free = DrawingAnchor(t, pr);
+              final snapOk = sel.type != DrawingType.horizontalLine && !sel.type.timeOnly;
+              setState(() => _dragAnchor = snapOk ? magnet(free) : free);
               return;
             }
             if (_axisDrag == _AxisDrag.price) {
@@ -1604,7 +1648,23 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
           onSecondaryTapUp: (d) => drawingActionsAt(d.localPosition),
           // iOS (the glass chart menu): no double-tap Auto fit, so a tap opens the menu at once instead of
           // waiting ~300 ms to rule out a second tap. Android / web keep it.
-          onDoubleTap: widget.onOpenChartMenu != null ? null : _resetView,
+          onDoubleTapDown: widget.onOpenChartMenu != null ? null : (d) => _doubleTapAt = d.localPosition,
+          // MT5: a double tap on the price scale gives the price axis back its auto fit (the time zoom stays);
+          // anywhere else it resets the whole view, as before.
+          onDoubleTap: widget.onOpenChartMenu != null
+              ? null
+              : () {
+                  final at = _doubleTapAt;
+                  _doubleTapAt = null;
+                  if (at != null && at.dx >= _chartW) {
+                    setState(() {
+                      _priceZoom = 1;
+                      _vShift = 0;
+                    });
+                  } else {
+                    _resetView();
+                  }
+                },
           child: Listener(
             behavior: HitTestBehavior.translucent,
             onPointerDown: (e) {
@@ -1658,6 +1718,19 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               dragIndex: _dragAnchorIndex,
               dragAnchor: _dragAnchor,
               cross: _cross,
+              // Precision guide while a point is being placed or dragged: dashed lines to both axes with the price
+              // and time on them (MT5 shows the same while you draw).
+              guide: () {
+                DrawingAnchor? g;
+                if (_createAnchors != null && _createAnchors!.length >= 2) {
+                  g = _createAnchors![1];
+                } else if (_dragAnchor != null) {
+                  g = _dragAnchor;
+                }
+                if (g == null) return null;
+                return Offset(pxForTime(g.t), pyForPrice(g.price));
+              }(),
+              guideTime: _createAnchors != null && _createAnchors!.length >= 2 ? _createAnchors![1].t : _dragAnchor?.t,
               vShift: _vShift,
               priceZoom: _priceZoom,
               dragLevelKey: _dragLevelKey,
@@ -2076,6 +2149,8 @@ class _CandlePainter extends CustomPainter {
     required this.dragIndex,
     required this.dragAnchor,
     required this.cross,
+    this.guide,
+    this.guideTime,
     required this.vShift,
     required this.priceZoom,
     required this.dragLevelKey,
@@ -2138,6 +2213,8 @@ class _CandlePainter extends CustomPainter {
   final int? dragIndex;
   final DrawingAnchor? dragAnchor;
   final Offset? cross;
+  final Offset? guide; // the point being placed / dragged, in pixels
+  final int? guideTime; // its time (epoch seconds), for the time-axis tag
   final double vShift;
   final double priceZoom;
   final String? dragLevelKey;
@@ -2403,6 +2480,32 @@ class _CandlePainter extends CustomPainter {
       _paintOscPane(canvas, oscillators[pi], paneTop, m.paneH, chartW, slot);
     }
 
+    // Placement guide (not while the crosshair already shows its own lines).
+    final g = guide;
+    if (g != null && cross == null) {
+      final gp = Paint()
+        ..color = onSurface.withValues(alpha: 0.55)
+        ..strokeWidth = 0.7;
+      final gx = g.dx.clamp(0, chartW).toDouble();
+      final gy = g.dy.clamp(priceTop, priceTop + chartH).toDouble();
+      _dash(canvas, Offset(gx, padV), Offset(gx, size.height - timeAxisH), gp);
+      _dash(canvas, Offset(0, gy), Offset(chartW, gy), gp);
+      _tag(canvas, chartW, gy, (hi - (gy - priceTop) / chartH * range).toStringAsFixed(digits), onSurface);
+      if (guideTime != null) {
+        final tp = TextPainter(
+          textDirection: TextDirection.ltr,
+          text: TextSpan(
+            text: chartTimeLabel(DateTime.fromMillisecondsSinceEpoch(guideTime! * 1000), tf),
+            style: TextStyle(fontFamily: kAppFontFamily, color: surface, fontSize: 10, fontWeight: FontWeight.w600),
+          ),
+        )..layout();
+        final left = (gx - tp.width / 2 - 4).clamp(0.0, math.max(0.0, chartW - tp.width - 8)).toDouble();
+        final box = Rect.fromLTWH(left, size.height - timeAxisH + 2, tp.width + 8, tp.height + 4);
+        canvas.drawRRect(RRect.fromRectAndRadius(box, const Radius.circular(3)), Paint()..color = onSurface);
+        tp.paint(canvas, Offset(left + 4, box.top + 2));
+      }
+    }
+
     // Crosshair.
     if (cross != null) {
       final cx = cross!.dx.clamp(0, chartW).toDouble();
@@ -2524,8 +2627,9 @@ class _CandlePainter extends CustomPainter {
           ..strokeWidth = 1.5;
         for (final a in anchors) {
           final o = Offset(_xForTime(a.t, slot), y(a.price));
-          canvas.drawCircle(o, 5, fill);
-          canvas.drawCircle(o, 5, ring);
+          // Big enough to see under a finger (MT5's handles are about this size).
+          canvas.drawCircle(o, 7, fill);
+          canvas.drawCircle(o, 7, ring);
         }
       }
     }
@@ -3011,6 +3115,7 @@ class _CandlePainter extends CustomPainter {
       old.trailingGap != trailingGap ||
       old.futureSlots != futureSlots ||
       old.cross != cross ||
+      old.guide != guide ||
       old.type != type ||
       old.periodSeparators != periodSeparators ||
       old.countdown != countdown ||
