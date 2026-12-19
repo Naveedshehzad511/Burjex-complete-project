@@ -27,24 +27,6 @@ String _categoryLabel(String c) {
   }
 }
 
-/// The icon shown for a category on a card (the name stays as the icon's tooltip / accessibility label).
-IconData _categoryIcon(String c) {
-  switch (c) {
-    case 'COMMODITIES':
-      return Icons.diamond_outlined;
-    case 'CRYPTO':
-      return Icons.currency_bitcoin;
-    case 'INDICES':
-      return Icons.show_chart;
-    case 'STOCKS':
-      return Icons.candlestick_chart_outlined;
-    case 'FOREX':
-      return Icons.currency_exchange;
-    default:
-      return Icons.category_outlined;
-  }
-}
-
 /// "Top Gainers" / "Top Losers" on Home: a horizontally swipeable row of up to five cards (the strongest mover of
 /// each of Commodities, Crypto, Indices, Stocks and Forex, then the next strongest). It loads on its own, apart from the
 /// rest of the screen, and says so when it is loading, stale, empty or cannot be reached.
@@ -171,54 +153,71 @@ class _MoverCard extends StatelessWidget {
     final color = up ? (dark ? const Color(0xFF2ECC71) : const Color(0xFF16A34A)) : tc.loss;
     final hint = Theme.of(context).hintColor;
     final pct = '${up ? '+' : ''}${mover.changePct.toStringAsFixed(2)}%';
+    // A white card: a round badge (the symbol's first letters, coloured by category) and the symbol, the price large,
+    // the day's change underneath in green or red.
+    final badge = _badgeColor(mover.category, mover.symbol);
+    final letters = mover.symbol.replaceAll(RegExp(r'[^A-Za-z]'), '');
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: EdgeInsets.fromLTRB(14 * scale, 12, 14 * scale, 12),
       decoration: BoxDecoration(
-        color: Color.alphaBlend(color.withValues(alpha: 0.07), Theme.of(context).colorScheme.surface),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.45)),
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 6, offset: Offset(0, 1))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-          decoration: BoxDecoration(color: color.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(8)),
-          child: Tooltip(
+        Row(children: [
+          Tooltip(
             message: _categoryLabel(mover.category),
-            child: Icon(_categoryIcon(mover.category), size: 15 * scale, color: color, semanticLabel: _categoryLabel(mover.category)),
+            child: Container(
+              width: 30 * scale,
+              height: 30 * scale,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: badge, shape: BoxShape.circle),
+              child: Padding(
+                padding: const EdgeInsets.all(3),
+                child: FittedBox(
+                  child: Text(letters.length >= 3 ? letters.substring(0, 3).toUpperCase() : (letters.isEmpty ? '•' : letters.toUpperCase()),
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
+                ),
+              ),
+            ),
           ),
-        ),
-        const SizedBox(height: 10),
+          const SizedBox(width: 8),
+          Expanded(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(mover.symbol, maxLines: 1, style: TextStyle(fontSize: 14.5 * scale, fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ]),
+        const SizedBox(height: 4),
+        Text(mover.name.isEmpty ? ' ' : mover.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11 * scale, color: hint)),
+        const SizedBox(height: 8),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(mover.symbol, maxLines: 1, style: TextStyle(fontSize: 14.5 * scale, fontWeight: FontWeight.w800)),
+          child: Text(mover.price.toStringAsFixed(mover.digits), maxLines: 1, style: TextStyle(fontSize: 17 * scale, fontWeight: FontWeight.w800)),
         ),
         const SizedBox(height: 2),
-        Text(mover.name.isEmpty ? ' ' : mover.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11 * scale, color: hint)),
-        const SizedBox(height: 10),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(mover.price.toStringAsFixed(mover.digits), maxLines: 1, style: TextStyle(fontSize: 13 * scale, fontWeight: FontWeight.w600)),
-        ),
-        const SizedBox(height: 8),
-        // Shrinks rather than overflows on a narrow screen or a large text size.
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            decoration: BoxDecoration(color: color.withValues(alpha: 0.22), borderRadius: BorderRadius.circular(20)),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(up ? Icons.trending_up : Icons.trending_down, size: 14 * scale, color: color),
-              const SizedBox(width: 4),
-              Text(pct, maxLines: 1, style: TextStyle(fontSize: 12 * scale, fontWeight: FontWeight.w800, color: color)),
-            ]),
-          ),
+          child: Text('${up ? '▲' : '▼'} $pct', maxLines: 1, style: TextStyle(fontSize: 12.5 * scale, fontWeight: FontWeight.w800, color: color)),
         ),
       ]),
     );
   }
+}
+
+/// Badge colour of a mover: gold for metals, orange for crypto, a fixed colour per symbol otherwise.
+Color _badgeColor(String category, String symbol) {
+  final c = category.toUpperCase();
+  final s = symbol.toUpperCase();
+  if (s.startsWith('XAU') || s.startsWith('XAG') || c.contains('METAL') || c == 'COMMODITIES') return const Color(0xFFB8860B);
+  if (c.contains('CRYPTO') || s.startsWith('BTC') || s.startsWith('ETH')) return const Color(0xFFE8850C);
+  const palette = [Color(0xFF1E40AF), Color(0xFF0F766E), Color(0xFF7C3AED), Color(0xFFBE185D), Color(0xFF0369A1), Color(0xFF15803D)];
+  return palette[s.codeUnits.fold<int>(0, (a, b) => a + b) % palette.length];
 }
 
 /// Placeholder cards while the first answer is on its way (the rest of Home is already usable).

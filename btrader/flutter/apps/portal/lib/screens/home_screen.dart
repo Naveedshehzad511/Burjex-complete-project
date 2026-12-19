@@ -22,7 +22,6 @@ import '../widgets/portal_ui.dart';
 
 const _kHideBalanceKey = 'bx_hide_balance';
 const _kHomeTabKey = 'bx_home_tab';
-const _kGreen = Color(0xFF22C55E);
 
 /// Dashboard. Built only from the CRM's own account list, so signing into another
 /// client's account through Trade → "+" can never change what is shown here.
@@ -54,6 +53,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       ref.invalidate(crmDashboardProvider);
       _refreshKycIfPending();
       ref.read(moversProvider.notifier).refresh(); // Top Gainers / Losers ride the same beat
+      ref.invalidate(_tradingLeverageProvider); // a leverage changed on the trading side shows on the card
     });
     // Home is rebuilt every time the user comes back from another tab, and its dashboard is kept from before: what is
     // shown is as old as the last time Home was on screen. Fetch once on arrival. Silent: the dashboard below keeps
@@ -168,9 +168,11 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           padding: EdgeInsets.only(left: sw < 400 ? 6 : 8),
           child: Material(
             color: Theme.of(context).colorScheme.surface,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: Theme.of(context).dividerColor)),
+            shape: const CircleBorder(),
+            elevation: 1,
+            shadowColor: Colors.black26,
             child: InkWell(
-              borderRadius: BorderRadius.circular(12),
+              customBorder: const CircleBorder(),
               onTap: onTap,
               child: Tooltip(message: tip, child: SizedBox(width: btn, height: btn, child: Icon(i, size: btn * 0.5))),
             ),
@@ -195,12 +197,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
               Row(children: [
+                // "Welcome back" + the client's name (from the CRM dashboard); "Dashboard" until the name is known.
                 Expanded(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text('Dashboard', maxLines: 1, style: TextStyle(fontSize: titleSize, fontWeight: FontWeight.w800, height: 1.1)),
-                  ),
+                  child: Builder(builder: (context) {
+                    final name = dash.valueOrNull?.userName.trim() ?? '';
+                    return Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      if (name.isNotEmpty)
+                        Text('Welcome back', maxLines: 1, style: TextStyle(fontSize: 13.5, color: Theme.of(context).hintColor, fontWeight: FontWeight.w500)),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(name.isEmpty ? 'Dashboard' : name,
+                            maxLines: 1, style: TextStyle(fontSize: titleSize, fontWeight: FontWeight.w800, height: 1.1, letterSpacing: -0.4)),
+                      ),
+                    ]);
+                  }),
                 ),
                 iconBtn(Icons.person_outline, () => context.push('/profile'), 'Profile'),
                 iconBtn(Icons.menu, () => _scaffold.currentState?.openDrawer(), 'Menu'),
@@ -247,19 +258,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         : _LiveSwap(t.id, accounts[i].equity, accounts[i].equity - accounts[i].balance); // the CRM row is
                     break;
                   }
+                  // The account the slider is on (its actions sit in the panel under the card).
+                  final current = accounts.isEmpty
+                      ? null
+                      : accounts.firstWhere((a) => a.login == _selected[_demo], orElse: () => accounts.first);
                   return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     if (ref.watch(crmDashboardOfflineProvider)) const _OfflineBanner(),
-                    _PerformanceCard(demo: _demo, metrics: metrics, hidden: _hidden, onToggleHidden: _toggleHidden, liveSwap: liveSwap),
-                    if (profile != null && !profile.kycApproved) ...[const SizedBox(height: 10), _KycNotice(profile.kycStatus)],
+                    _ModeSwitch(demo: _demo, onChanged: _setDemo),
+                    const SizedBox(height: 14),
+                    _TotalLine(demo: _demo, metrics: metrics, hidden: _hidden, onToggleHidden: _toggleHidden, liveSwap: liveSwap),
                     const ViewingOtherAccountNotice(),
-                    const SizedBox(height: 22),
-                    Row(children: [
-                      const Expanded(child: Text('Account List', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800))),
-                      _ModeCard(label: 'Real', selected: !_demo, onTap: () => _setDemo(false)),
-                      const SizedBox(width: 8),
-                      _ModeCard(label: 'Demo', selected: _demo, onTap: () => _setDemo(true)),
-                    ]),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     if (accounts.isEmpty)
                       InfoCard(
                         child: Column(children: [
@@ -272,19 +281,29 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                           ),
                         ]),
                       )
-                    else
+                    else ...[
                       // Real / Demo each slide through their own accounts; the card on screen is the selected one.
-                      _AccountSlider(
-                        key: ValueKey(_demo),
-                        accounts: accounts,
-                        selected: _selected[_demo],
-                        onSelected: (login) => _selected[_demo] = login,
-                        cardBuilder: (a) => _AccountCard(
-                          account: a,
-                          hidden: _hidden,
-                          onPick: d.accounts.length > 1 ? () => _pickAccount(d.accounts) : null,
+                      // With more than one account, the next cards peek out behind it like a wallet.
+                      _WalletStack(
+                        layers: accounts.length > 1 ? (accounts.length > 2 ? 2 : 1) : 0,
+                        demo: _demo,
+                        child: _AccountSlider(
+                          key: ValueKey(_demo),
+                          accounts: accounts,
+                          selected: _selected[_demo],
+                          // The action panel follows the card on screen.
+                          onSelected: (login) => setState(() => _selected[_demo] = login),
+                          cardBuilder: (a) => _WalletCard(
+                            account: a,
+                            hidden: _hidden,
+                            onPick: d.accounts.length > 1 ? () => _pickAccount(d.accounts) : null,
+                          ),
                         ),
                       ),
+                      const SizedBox(height: 14),
+                      _ActionPanel(account: current!),
+                    ],
+                    if (profile != null && !profile.kycApproved) ...[const SizedBox(height: 12), _KycBanner(profile.kycStatus)],
                   ]);
                 },
               ),
@@ -331,126 +350,6 @@ double _accountEquity(WidgetRef ref, CrmAccount a) {
   return f != null && f.accountId == t.id ? f.equity : t.liveEquity;
 }
 
-/// The single large account card: mode, Open Account, balance (+ eye), performance.
-class _PerformanceCard extends StatelessWidget {
-  const _PerformanceCard({required this.demo, required this.metrics, required this.hidden, required this.onToggleHidden, this.liveSwap});
-  final bool demo;
-  final CrmMetrics metrics;
-  final bool hidden;
-  final VoidCallback onToggleHidden;
-
-  /// The account (one of those summed in [metrics]) whose figures are carried to the latest tick.
-  final _LiveSwap? liveSwap;
-
-  String _money(double v) => hidden ? '••••••' : v.toStringAsFixed(2);
-
-  @override
-  Widget build(BuildContext context) {
-    final pct = metrics.performancePct;
-    final up = (pct ?? 0) >= 0;
-    final perfColor = up ? _kGreen : const Color(0xFFFF6B6B);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF071A33), kNavy, Color(0xFF0B3F73)]),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [BoxShadow(color: Color(0x33002D58), blurRadius: 24, offset: Offset(0, 10))],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
-            child: Text(demo ? 'Demo Account' : 'Real Account', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 0.2)),
-          ),
-          const SizedBox(width: 8),
-          const Spacer(),
-          InkWell(
-            borderRadius: BorderRadius.circular(14),
-            onTap: () => context.push('/open-account?type=${demo ? 'demo' : 'real'}'),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
-              ),
-              child: const Text('+ Open Account', maxLines: 1, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12.5)),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 16),
-        Row(children: [
-          Text('TOTAL BALANCE', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1)),
-          const SizedBox(width: 6),
-          InkWell(
-            onTap: onToggleHidden,
-            customBorder: const CircleBorder(),
-            child: Padding(
-              padding: const EdgeInsets.all(4),
-              child: Icon(hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 19, color: Colors.white.withValues(alpha: 0.85)),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 6),
-        Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: Text(_money(_net(metrics.balance, metrics.pendingWithdraw)), style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w800, letterSpacing: -0.5, height: 1.1)),
-            ),
-          ),
-          const SizedBox(width: 8),
-          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text('USD', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 15))),
-        ]),
-        if (metrics.pendingWithdraw > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: Text('${_pendingLabel()} ${_money(metrics.pendingWithdraw)}', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12.5)),
-          ),
-        const SizedBox(height: 12),
-        // Performance indicator — open PnL as a share of balance, drawn as a green
-        // meter. Real data only: it is empty when there is no balance to compare to.
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(
-              color: perfColor.withValues(alpha: 0.18),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: perfColor.withValues(alpha: 0.4)),
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(up ? Icons.trending_up : Icons.trending_down, size: 15, color: perfColor),
-              const SizedBox(width: 5),
-              Text(
-                hidden ? '•••' : (pct == null ? '—' : '${up ? '+' : ''}${pct.toStringAsFixed(2)}%'),
-                style: TextStyle(color: perfColor, fontWeight: FontWeight.w800, fontSize: 12.5),
-              ),
-            ]),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                minHeight: 6,
-                value: hidden || pct == null ? 0 : (pct.abs() / 5).clamp(0.04, 1.0),
-                backgroundColor: Colors.white.withValues(alpha: 0.12),
-                valueColor: AlwaysStoppedAnimation(perfColor),
-              ),
-            ),
-          ),
-        ]),
-        const SizedBox(height: 16),
-        Container(height: 1, color: Colors.white.withValues(alpha: 0.12)),
-        const SizedBox(height: 14),
-        _LiveStatsRow(metrics: metrics, hidden: hidden, liveSwap: liveSwap),
-      ]),
-    );
-  }
-}
-
 /// What the card's sums currently hold for the active account, to be replaced by its live figures.
 class _LiveSwap {
   const _LiveSwap(this.accountId, this.equity, this.floating);
@@ -458,113 +357,6 @@ class _LiveSwap {
   final double equity, floating;
 }
 
-/// Equity / Margin / Open PnL of the card. The summed figures come from the engine's snapshots; for the active
-/// account the floating P/L is replaced by the live one (the same figure the Trade tab shows), so equity and open PnL
-/// move with every price change and match the Trade tab. Only this row watches the live figures.
-class _LiveStatsRow extends ConsumerWidget {
-  const _LiveStatsRow({required this.metrics, required this.hidden, required this.liveSwap});
-  final CrmMetrics metrics;
-  final bool hidden;
-  final _LiveSwap? liveSwap;
-
-  String _money(double v) => hidden ? '••••••' : v.toStringAsFixed(2);
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final swap = liveSwap;
-    final f = swap == null ? null : ref.watch(activeLiveFiguresProvider);
-    final live = f != null && swap != null && f.accountId == swap.accountId;
-    // The account's old share of the sums out, its live figures in.
-    final equity = live ? metrics.equity - swap.equity + f.equity : metrics.equity;
-    final openPnl = live ? metrics.openPnl - swap.floating + f.floating : metrics.openPnl;
-    return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      _Stat('Equity', _money(equity)),
-      _StatDivider(),
-      _Stat('Margin', _money(metrics.margin)),
-      _StatDivider(),
-      _Stat('Open PnL', _money(openPnl)),
-    ]);
-  }
-}
-
-class _Stat extends StatelessWidget {
-  const _Stat(this.label, this.value);
-  final String label;
-  final String value;
-  @override
-  Widget build(BuildContext context) => Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(label, maxLines: 1, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12, fontWeight: FontWeight.w600)),
-          ),
-          const SizedBox(height: 3),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
-          ),
-        ]),
-      );
-}
-
-class _StatDivider extends StatelessWidget {
-  @override
-  Widget build(BuildContext context) =>
-      Container(width: 1, height: 44, margin: const EdgeInsets.symmetric(horizontal: 10), color: Colors.white.withValues(alpha: 0.12));
-}
-
-/// Understated KYC reminder — visible, but no longer a red banner over the page.
-class _KycNotice extends StatelessWidget {
-  const _KycNotice(this.status);
-  final String status;
-
-  /// What the CRM's KYC status means for the client (PENDING / REJECTED / EXPIRED; anything else is "pending").
-  String get _message {
-    if (hideFunding) {
-      // iPhone / iPad: there are no withdrawals in the app, so they are not what KYC unlocks here.
-      switch (status.toUpperCase()) {
-        case 'REJECTED':
-          return 'KYC was rejected — resubmit your documents.';
-        case 'EXPIRED':
-          return 'KYC has expired — renew it.';
-        default:
-          return 'KYC is pending — complete your verification.';
-      }
-    }
-    switch (status.toUpperCase()) {
-      case 'REJECTED':
-        return 'KYC was rejected — resubmit your documents to unlock withdrawals.';
-      case 'EXPIRED':
-        return 'KYC has expired — renew it to unlock withdrawals.';
-      default:
-        return 'KYC is pending — complete it to unlock withdrawals.';
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => context.push('/kyc'),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-          child: Row(children: [
-            const Icon(Icons.info_outline, size: 16, color: Color(0xFFB7791F)),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(_message,
-                  style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor, fontWeight: FontWeight.w500)),
-            ),
-            Text('Verify', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
-            Icon(Icons.chevron_right, size: 16, color: Theme.of(context).colorScheme.primary),
-          ]),
-        ),
-      );
-}
-
-/// Real / Demo selector. Both are the same navy card; the selected one is solid
-/// with a bright edge, the other is toned down — same function, same colour.
 /// Shown (instead of a spinner) while the very first dashboard load is in flight.
 class _HomeSkeleton extends StatefulWidget {
   const _HomeSkeleton();
@@ -646,34 +438,6 @@ class _OfflineCard extends StatelessWidget {
           const SizedBox(height: 12),
           OutlinedButton.icon(onPressed: onRetry, icon: const Icon(Icons.refresh, size: 18), label: const Text('Retry')),
         ]),
-      );
-}
-
-class _ModeCard extends StatelessWidget {
-  const _ModeCard({required this.label, required this.selected, required this.onTap});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        selected: selected,
-        child: InkWell(
-          borderRadius: BorderRadius.circular(12),
-          onTap: onTap,
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 150),
-            width: 58,
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            decoration: BoxDecoration(
-              color: selected ? kNavy : kNavy.withValues(alpha: 0.55),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: selected ? const Color(0xFF6FA8E8) : Colors.transparent, width: 1.6),
-            ),
-            alignment: Alignment.center,
-            child: Text(label, style: TextStyle(color: Colors.white, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, fontSize: 12.5)),
-          ),
-        ),
       );
 }
 
@@ -781,12 +545,194 @@ class _AccountSliderState extends State<_AccountSlider> {
   }
 }
 
-/// One trading account, laid out like the client's reference, compact: account chip + status + Real/Demo, then
-/// Balance / Equity / Leverage in one row, then the actions - Deposit (down arrow) and Withdraw (up arrow) on the
-/// first row, Manage and Trade on the second. Only values the CRM returns are shown. Amounts follow Home's
-/// hide / show button (the card has none of its own).
-class _AccountCard extends ConsumerWidget {
-  const _AccountCard({required this.account, required this.hidden, this.onPick});
+void _noop() {}
+
+/// The amount held for a withdrawal request (made on the website): "On hold" on the iPhone / iPad app, which has no
+/// withdrawals ([hideFunding]).
+String _pendingLabel() => hideFunding ? 'On hold' : 'Pending withdrawal';
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Wallet-style dashboard pieces
+// ─────────────────────────────────────────────────────────────────────────────
+
+const _kGold = Color(0xFFD4A93A);
+
+/// Leverage as the trading side holds it, by account number. An administrator can change an account's leverage on
+/// the trading side (Trading Admin); the CRM's copy only follows when the change was made in the CRM. Home re-reads
+/// this list on its 12 s beat, so a changed leverage shows on the card without leaving the screen. Kept separate from
+/// [accountsProvider] on purpose: re-reading that one would reset the account the Trade tab is on.
+final _tradingLeverageProvider = FutureProvider.autoDispose<Map<String, int>>((ref) async {
+  ref.watch(authControllerProvider);
+  final api = ref.watch(apiClientProvider);
+  final list = await api.get('/accounts/me') as List;
+  return {
+    for (final e in list.cast<Map<String, dynamic>>())
+      if (e['login'] != null && e['leverage'] != null) '${e['login']}': int.tryParse('${e['leverage']}') ?? 0,
+  }..removeWhere((_, v) => v <= 0);
+});
+
+/// The leverage shown for a CRM account: the trading side's when it knows the account, else the CRM's.
+int _leverageOf(WidgetRef ref, CrmAccount a) => ref.watch(_tradingLeverageProvider).valueOrNull?[a.login] ?? a.leverage;
+
+/// Open P/L of one account card. The active account's moves with every price (as on the Trade tab); any other
+/// account's is its last engine snapshot, or what the CRM's equity and balance imply when the trading side has none.
+double _accountFloating(WidgetRef ref, CrmAccount a) {
+  final t = _tradingByLogin(ref, a.login);
+  if (t == null) return a.equity - a.balance;
+  if (t.id != ref.watch(activeAccountIdProvider)) return t.floatingPL;
+  final f = ref.watch(activeLiveFiguresProvider);
+  return f != null && f.accountId == t.id ? f.floating : t.floatingPL;
+}
+
+String _signed(double v) => '${v > 0 ? '+' : ''}${v.toStringAsFixed(2)}';
+
+/// Full-width Real / Demo switch.
+class _ModeSwitch extends StatelessWidget {
+  const _ModeSwitch({required this.demo, required this.onChanged});
+  final bool demo;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    Widget seg(String label, bool value) {
+      final on = demo == value;
+      return Expanded(
+        child: Semantics(
+          button: true,
+          selected: on,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => onChanged(value),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 160),
+              padding: const EdgeInsets.symmetric(vertical: 10),
+              decoration: BoxDecoration(
+                color: on ? (dark ? const Color(0xFF26364D) : Colors.white) : Colors.transparent,
+                borderRadius: BorderRadius.circular(11),
+                boxShadow: on ? const [BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1))] : null,
+              ),
+              alignment: Alignment.center,
+              child: Text(label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
+                    color: on ? null : Theme.of(context).hintColor,
+                  )),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(color: dark ? const Color(0xFF131C29) : const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(14)),
+      child: Row(children: [seg('Real', false), seg('Demo', true)]),
+    );
+  }
+}
+
+/// "All real accounts  12,540.75  ▲ +320.75": the category's balance (less what is held for withdrawals) and its open
+/// P/L, with the hide / show button and "+ Open Account". The active account's P/L is carried to the latest tick.
+class _TotalLine extends ConsumerWidget {
+  const _TotalLine({required this.demo, required this.metrics, required this.hidden, required this.onToggleHidden, required this.liveSwap});
+  final bool demo;
+  final CrmMetrics metrics;
+  final bool hidden;
+  final VoidCallback onToggleHidden;
+  final _LiveSwap? liveSwap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final swap = liveSwap;
+    final f = swap == null ? null : ref.watch(activeLiveFiguresProvider);
+    final live = f != null && swap != null && f.accountId == swap.accountId;
+    final openPnl = live ? metrics.openPnl - swap.floating + f.floating : metrics.openPnl;
+    final up = openPnl >= 0;
+    final pnlColor = openPnl == 0 ? Theme.of(context).hintColor : (up ? const Color(0xFF16A34A) : const Color(0xFFDC2626));
+    final hint = Theme.of(context).hintColor;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Text(demo ? 'All demo accounts' : 'All real accounts', style: TextStyle(fontSize: 13, color: hint, fontWeight: FontWeight.w600)),
+        InkWell(
+          onTap: onToggleHidden,
+          customBorder: const CircleBorder(),
+          child: Padding(
+            padding: const EdgeInsets.all(5),
+            child: Icon(hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 17, color: hint),
+          ),
+        ),
+        const Spacer(),
+        InkWell(
+          borderRadius: BorderRadius.circular(10),
+          onTap: () => context.push('/open-account?type=${demo ? 'demo' : 'real'}'),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Text('+ Open Account', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
+          ),
+        ),
+      ]),
+      Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+        Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(hidden ? '••••••' : '\$${money(_net(metrics.balance, metrics.pendingWithdraw))}',
+                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+          ),
+        ),
+        const SizedBox(width: 10),
+        if (!hidden)
+          Text('${up ? '▲' : '▼'} ${_signed(openPnl)}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pnlColor)),
+      ]),
+      if (metrics.pendingWithdraw > 0)
+        Text('${_pendingLabel()} ${hidden ? '••••' : money(metrics.pendingWithdraw)}', style: TextStyle(fontSize: 12, color: hint)),
+    ]);
+  }
+}
+
+/// Cards peeking out behind the slider, like a wallet: [layers] of them (0 = a single account, nothing behind).
+class _WalletStack extends StatelessWidget {
+  const _WalletStack({required this.layers, required this.demo, required this.child});
+  final int layers;
+  final bool demo;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (layers == 0) return child;
+    const step = 14.0;
+    final colors = demo
+        ? const [Color(0xFF0B6A8F), Color(0xFF14397A)]
+        : const [Color(0xFF6D28D9), Color(0xFFB8892B)];
+    return Padding(
+      padding: EdgeInsets.only(top: step * layers),
+      child: Stack(clipBehavior: Clip.none, children: [
+        for (var i = layers; i >= 1; i--)
+          Positioned(
+            left: 14.0 * i,
+            right: 14.0 * i,
+            top: -step * i,
+            height: 60,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [colors[layers - i], Color.lerp(colors[layers - i], Colors.white, 0.18)!]),
+                borderRadius: BorderRadius.circular(24),
+              ),
+            ),
+          ),
+        child,
+      ]),
+    );
+  }
+}
+
+/// One trading account as a bank card: chip, number, plan; the balance large; Equity, Open P/L, Margin and Leverage
+/// along the bottom. Every figure is live: balance and equity follow the engine, the active account's P/L follows the
+/// ticks, and leverage is the trading side's own. Amounts follow Home's hide / show button.
+class _WalletCard extends ConsumerWidget {
+  const _WalletCard({required this.account, required this.hidden, this.onPick});
   final CrmAccount account;
   final bool hidden;
 
@@ -797,190 +743,243 @@ class _AccountCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final a = account;
     final live = a.status.toUpperCase() == 'ACTIVE' && a.tradingEnabled;
-    String v(double x) => hidden ? '••••' : x.toStringAsFixed(2);
-    final whiteFaint = Colors.white.withValues(alpha: 0.75);
+    final t = _tradingByLogin(ref, a.login);
+    final pending = _pendingOf(ref, a);
+    final floating = _accountFloating(ref, a);
+    String v(double x) => hidden ? '••••' : money(x);
+    final faint = Colors.white.withValues(alpha: 0.7);
 
-    // One equal-width third: a small label with its value directly below, thin divider before the 2nd and 3rd.
-    // Label and value shrink rather than wrap or clip.
-    Widget statColumn(String label, String value, {bool divider = false}) => Expanded(
-          child: Container(
-            padding: EdgeInsets.only(left: divider ? 10 : 0),
-            decoration: divider ? BoxDecoration(border: Border(left: BorderSide(color: Colors.white.withValues(alpha: 0.18)))) : null,
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(label, maxLines: 1, style: TextStyle(color: whiteFaint, fontSize: 11.5, fontWeight: FontWeight.w600)),
-              ),
-              const SizedBox(height: 3),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(value, maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, height: 1.1)),
-              ),
-            ]),
-          ),
+    Widget stat(String label, String value, {Color? color}) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(label, maxLines: 1, style: TextStyle(color: faint, fontSize: 11.5, fontWeight: FontWeight.w600))),
+            const SizedBox(height: 2),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value, maxLines: 1, style: TextStyle(color: color ?? Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+            ),
+          ]),
         );
-    Widget action(String label, IconData icon, VoidCallback? onTap, {required bool primary}) =>
-        Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 4), child: _CardAction(label: label, icon: icon, onTap: onTap, primary: primary)));
-    // "Manage" is the old 3-dot menu (trading password / investor password / leverage) on a button. It is the same
-    // button as the others (identical size and style); the menu opens on tap through the wrapper.
-    final manage = Expanded(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4),
-        child: AccountMenuButton(
-          account: a,
-          child: const IgnorePointer(child: SizedBox(width: double.infinity, child: _CardAction(label: 'Manage', icon: Icons.tune, onTap: _noop, primary: false))),
-        ),
-      ),
-    );
-    final trade = action(
-      'Trade',
-      Icons.show_chart,
-      live
-          ? () async {
-              // Open this account for trading (credentials come from the CRM), then go to Trade.
-              unawaited(ref.read(tradingSessionProvider.notifier).openOwn(a.login));
-              context.go('/trade');
-            }
-          : null,
-      primary: true,
-    );
 
     return MediaQuery.withClampedTextScaling(
-      // A large system font must not break the card: text may grow a little, not enough to overflow.
       minScaleFactor: 1.0,
       maxScaleFactor: 1.12,
       child: Container(
         width: double.infinity,
-        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: a.isDemo ? const [Color(0xFF1B2A6B), Color(0xFF14397A), Color(0xFF0B6A8F)] : const [Color(0xFF071A33), kNavy, Color(0xFF0B5FA8)],
+            colors: a.isDemo ? const [Color(0xFF2A1F5C), Color(0xFF4C1D95), Color(0xFF7C3AED)] : const [Color(0xFF00152E), kNavy, Color(0xFF0B5FA8)],
           ),
+          // No shadow: the slider clips its pages, which would cut a shadow into a box around the card.
           borderRadius: BorderRadius.circular(24),
-          boxShadow: const [BoxShadow(color: Color(0x33002D58), blurRadius: 18, offset: Offset(0, 6))],
         ),
-        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-          LayoutBuilder(builder: (context, box) {
-            // The green dot says "active"; the words "Account active" only appear on a wide card, so the account
-            // chip never has to shrink for them. A blocked account gets its words on their own line below.
-            final showWords = live && box.maxWidth >= 400;
-            return Row(children: [
-              // Chip + status take whatever the Real / Demo badge leaves; the chip keeps its room first.
-              Expanded(
-                child: Row(children: [
-                  Flexible(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(20),
-                      onTap: onPick,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                        decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(20)),
-                        child: Row(mainAxisSize: MainAxisSize.min, children: [
-                          Flexible(
-                            child: Text('${a.plan.toUpperCase()} • #${a.login}',
-                                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w800)),
-                          ),
-                          if (onPick != null) const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.white),
-                        ]),
-                      ),
-                    ),
+        child: Stack(children: [
+          // Soft rings, as on a card.
+          Positioned(right: -90, top: -120, child: _ring(260, 0.07)),
+          Positioned(right: -40, bottom: -130, child: _ring(200, 0.05)),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Container(
+                  width: 34,
+                  height: 25,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    gradient: const LinearGradient(colors: [Color(0xFFF7E19A), Color(0xFFC9A646)]),
                   ),
-                  const SizedBox(width: 8),
-                  Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: live ? const Color(0xFF34D399) : const Color(0xFFF5A524))),
-                  if (showWords) ...[
-                    const SizedBox(width: 5),
-                    Text('Account active', maxLines: 1, style: TextStyle(color: whiteFaint, fontSize: 12, fontWeight: FontWeight.w600)),
-                  ],
-                ]),
-              ),
-              const SizedBox(width: 8),
-              // Real or Demo, from the account itself.
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18)),
-                child: Text(a.isDemo ? 'Demo' : 'Real', maxLines: 1, style: const TextStyle(color: kNavy, fontSize: 13, fontWeight: FontWeight.w800)),
-              ),
-            ]);
-          }),
-          // A blocked account says why (the dot above is orange).
-          if (!live) ...[
-            const SizedBox(height: 6),
-            Text(a.status.toUpperCase() == 'ACTIVE' ? 'Trading disabled' : 'Account ${a.status.toLowerCase()}',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFF5A524), fontSize: 12, fontWeight: FontWeight.w700)),
-          ],
-          const SizedBox(height: 12),
-          // Balance, Equity and Leverage: one row, three equal columns, label above value.
-          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            statColumn('Balance', v(_net(a.balance, _pendingOf(ref, a)))),
-            statColumn('Equity', v(_accountEquity(ref, a)), divider: true),
-            statColumn('Leverage', '1:${a.leverage}', divider: true),
-          ]),
-          if (_pendingOf(ref, a) > 0)
-            Padding(
-              padding: const EdgeInsets.only(top: 6),
-              child: Text('${_pendingLabel()} ${v(_pendingOf(ref, a))}', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 12)),
-            ),
-          const SizedBox(height: 12),
-          if (!a.isDemo && !hideFunding) ...[
-            Row(children: [
-              action('Deposit', Icons.arrow_downward, a.depositEnabled ? () => context.push('/deposit?account=${a.login}') : null, primary: true),
-              action('Withdraw', Icons.arrow_upward, a.withdrawEnabled ? () => context.push('/withdraw') : null, primary: false),
+                ),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: onPick,
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      Flexible(child: Text('#${a.login}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800))),
+                      if (onPick != null) const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.white),
+                    ]),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(width: 8, height: 8, decoration: BoxDecoration(shape: BoxShape.circle, color: live ? const Color(0xFF34D399) : const Color(0xFFF5A524))),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
+                  child: Text(a.plan.isEmpty ? (a.isDemo ? 'DEMO' : 'REAL') : a.plan.toUpperCase(),
+                      maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                ),
+              ]),
+              if (!live) ...[
+                const SizedBox(height: 6),
+                Text(a.status.toUpperCase() == 'ACTIVE' ? 'Trading disabled' : 'Account ${a.status.toLowerCase()}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFF5A524), fontSize: 12, fontWeight: FontWeight.w700)),
+              ],
+              const SizedBox(height: 16),
+              Text('BALANCE', style: TextStyle(color: faint, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+              Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(v(_net(a.balance, pending)), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Text(a.currency, style: TextStyle(color: faint, fontSize: 14, fontWeight: FontWeight.w600)),
+              ]),
+              if (pending > 0) Text('${_pendingLabel()} ${v(pending)}', style: TextStyle(color: faint, fontSize: 12)),
+              const SizedBox(height: 14),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                stat('Equity', v(_accountEquity(ref, a))),
+                stat('Open P/L', hidden ? '••••' : _signed(floating),
+                    color: hidden || floating == 0 ? null : (floating > 0 ? const Color(0xFF4ADE80) : const Color(0xFFFCA5A5))),
+                stat('Margin', t == null ? '—' : v(t.margin)),
+                stat('Leverage', '1:${_leverageOf(ref, a)}'),
+              ]),
             ]),
-            const SizedBox(height: 8),
-            Row(children: [manage, trade]),
-          ] else
-            Row(children: [manage, trade]),
+          ),
         ]),
       ),
     );
   }
+
+  static Widget _ring(double size, double alpha) => Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: alpha)),
+      );
 }
 
-void _noop() {}
+/// Deposit, Withdraw, Manage and Trade for the card on screen. Trade signs that account in for trading (the
+/// CRM supplies its credentials) and opens the Trade tab. Deposit / Withdraw are real-account only and off on the
+/// iPhone / iPad app ([hideFunding]); a switched-off action fades rather than disappearing.
+class _ActionPanel extends ConsumerWidget {
+  const _ActionPanel({required this.account});
+  final CrmAccount account;
 
-/// The amount held for a withdrawal request (made on the website): "On hold" on the iPhone / iPad app, which has no
-/// withdrawals ([hideFunding]).
-String _pendingLabel() => hideFunding ? 'On hold' : 'Pending withdrawal';
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final a = account;
+    final live = a.status.toUpperCase() == 'ACTIVE' && a.tradingEnabled;
+    final funding = !a.isDemo && !hideFunding;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final soft = dark ? const Color(0xFF1E3A5F) : const Color(0xFFE0ECFA);
+    final softFg = dark ? const Color(0xFF93C5FD) : const Color(0xFF0B5FA8);
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 6, offset: Offset(0, 1))],
+      ),
+      child: Row(children: [
+        if (funding) ...[
+          _RoundAction(label: 'Deposit', icon: Icons.arrow_downward, bg: kNavy, fg: Colors.white,
+              onTap: a.depositEnabled ? () => context.push('/deposit?account=${a.login}') : null),
+          _RoundAction(label: 'Withdraw', icon: Icons.arrow_upward, bg: soft, fg: softFg,
+              onTap: a.withdrawEnabled ? () => context.push('/withdraw') : null),
+        ],
+        Expanded(
+          child: AccountMenuButton(
+            account: a,
+            child: IgnorePointer(
+              child: _RoundAction(label: 'Manage', icon: Icons.settings_outlined, bg: soft, fg: softFg, onTap: _noop, expand: false),
+            ),
+          ),
+        ),
+        _RoundAction(
+          label: 'Trade',
+          icon: Icons.trending_up,
+          bg: const Color(0xFF16A34A),
+          fg: Colors.white,
+          onTap: live
+              ? () async {
+                  // Open this account for trading (credentials come from the CRM), then go to Trade.
+                  unawaited(ref.read(tradingSessionProvider.notifier).openOwn(a.login));
+                  context.go('/trade');
+                }
+              : null,
+        ),
+      ]),
+    );
+  }
+}
 
-/// One action pill of the account card. Same height, shape and type for every action, so they always line up: a
-/// primary action is solid white, a secondary one translucent; a disabled one fades instead of disappearing.
-class _CardAction extends StatelessWidget {
-  const _CardAction({required this.label, required this.icon, required this.onTap, required this.primary});
+class _RoundAction extends StatelessWidget {
+  const _RoundAction({required this.label, required this.icon, required this.bg, required this.fg, required this.onTap, this.expand = true});
   final String label;
   final IconData icon;
+  final Color bg, fg;
   final VoidCallback? onTap;
-  final bool primary;
+  final bool expand;
 
   @override
   Widget build(BuildContext context) {
     final enabled = onTap != null;
-    final bg = !enabled ? Colors.white.withValues(alpha: 0.12) : (primary ? Colors.white : Colors.white.withValues(alpha: 0.16));
-    final fg = !enabled ? Colors.white.withValues(alpha: 0.4) : (primary ? kNavy : Colors.white);
-    return Material(
-      color: bg,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
+    final body = Opacity(
+      opacity: enabled ? 1 : 0.4,
       child: InkWell(
+        borderRadius: BorderRadius.circular(16),
         onTap: onTap,
-        child: SizedBox(
-          height: 42,
-          child: Center(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 18, color: fg),
-                  const SizedBox(width: 6),
-                  Text(label, maxLines: 1, style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 14)),
-                ]),
-              ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(width: 46, height: 46, decoration: BoxDecoration(color: bg, shape: BoxShape.circle), child: Icon(icon, size: 21, color: fg)),
+            const SizedBox(height: 7),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
+          ]),
+        ),
+      ),
+    );
+    return expand ? Expanded(child: body) : body;
+  }
+}
+
+/// KYC reminder: a navy strip with a gold Verify button, under the account actions.
+class _KycBanner extends StatelessWidget {
+  const _KycBanner(this.status);
+  final String status;
+
+  (String, String) get _text {
+    final s = status.toUpperCase();
+    final unlock = hideFunding ? '' : ' to unlock withdrawals';
+    if (s == 'REJECTED') return ('KYC was rejected', 'Resubmit your documents$unlock');
+    if (s == 'EXPIRED') return ('KYC has expired', 'Renew your verification$unlock');
+    return ('Verify your identity', hideFunding ? 'Complete your verification' : 'Complete KYC$unlock');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final (title, sub) = _text;
+    return Material(
+      color: kNavy,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => context.push('/kyc'),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+          child: Row(children: [
+            const Icon(Icons.badge_outlined, color: Colors.white, size: 24),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(title, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                const SizedBox(height: 2),
+                Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12)),
+              ]),
             ),
-          ),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(color: _kGold, borderRadius: BorderRadius.circular(10)),
+              child: const Text('Verify', style: TextStyle(color: Color(0xFF1F1300), fontWeight: FontWeight.w800, fontSize: 13)),
+            ),
+          ]),
         ),
       ),
     );
