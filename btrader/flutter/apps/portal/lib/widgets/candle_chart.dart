@@ -2452,14 +2452,14 @@ class _CandlePainter extends CustomPainter {
     if (askPx != null) {
       final askY = y(askPx);
       if (askY >= priceTop && askY <= priceTop + chartH) {
-        _hline(canvas, askY, chartW, ask, width: 0.8);
+        _hline(canvas, askY, chartW, ask, width: 0.65);
         _quoteTag(canvas, chartW, askY, askPx.toStringAsFixed(digits), ask);
       }
     }
     final bidPx = livePrice ?? candles.last.c;
     final bidY = y(bidPx);
     if (bidY >= priceTop && bidY <= priceTop + chartH) {
-      _hline(canvas, bidY, chartW, bid, width: 0.8);
+      _hline(canvas, bidY, chartW, bid, width: 0.65);
       _quoteTag(canvas, chartW, bidY, bidPx.toStringAsFixed(digits), bid);
       final cd = countdown;
       if (cd != null) {
