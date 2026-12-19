@@ -712,7 +712,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
           return;
         }
         SoundService.instance.orderPlaced('${res['orderId'] ?? ''}', res['positionId']?.toString());
-        ToastHost.show('${e.typeLabel} placed',
+        if (ref.read(chartSettingsProvider).tradeNotifications) ToastHost.show('${e.typeLabel} placed',
             '${e.volume!.toStringAsFixed(2)} @ ${e.entry}',
             accent: e.isBuy ? tc.buy : tc.sell);
       } else if (e.isPosition) {
@@ -722,7 +722,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
         SoundService.instance.orderModified(position: true);
         // Confirmed by the server: the line moves to exactly this price now, not after a refetch.
         ref.read(openPositionsProvider.notifier).applyConfirmedLevels(e.id!, sl: e.sl, tp: e.tp);
-        ToastHost.show(
+        if (ref.read(chartSettingsProvider).tradeNotifications) ToastHost.show(
             'Position updated', 'SL ${e.sl ?? '—'}  ·  TP ${e.tp ?? '—'}',
             accent: tc.profit);
       } else {
@@ -735,7 +735,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             'volume': e.volume,
         });
         SoundService.instance.orderModified();
-        ToastHost.show('Order updated',
+        if (ref.read(chartSettingsProvider).tradeNotifications) ToastHost.show('Order updated',
             '@ ${e.entry}  ·  ${e.volume?.toStringAsFixed(2)} lots',
             accent: tc.profit);
       }
@@ -832,7 +832,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       await ref.read(apiClientProvider).delete('/orders/${e.id}');
       SoundService.instance.orderCancelled();
       ref.read(pendingOrdersProvider.notifier).removeLocal(e.id!);
-      ToastHost.show('Order cancelled', e.typeLabel, accent: tc.profit);
+      if (ref.read(chartSettingsProvider).tradeNotifications) ToastHost.show('Order cancelled', e.typeLabel, accent: tc.profit);
       if (mounted) setState(() => _edit = null);
     } catch (err) {
       final msg = _errMessage(err);
@@ -1346,6 +1346,9 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
         chartTradeProvider.select((s) => s.volume), (_, v) => _syncVolField(v));
     // The two Chart Settings options that act on this screen.
     final periodSeparators = ref.watch(chartSettingsProvider.select((s) => s.periodSeparators));
+    final showGrid = ref.watch(chartSettingsProvider.select((s) => s.showGrid));
+    final askLine = ref.watch(chartSettingsProvider.select((s) => s.askLine));
+    final countdown = ref.watch(chartSettingsProvider.select((s) => s.countdown));
     // Chart Settings > Trading panel at the bottom: the SELL / BUY panel goes under the chart, directly above the
     // bottom navigation, instead of under the toolbar. Whether the panel shows at all is the toolbar's Buy / Sell
     // toggle, as ever.
@@ -1804,9 +1807,11 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                     crosshairMode: _crosshair,
                     livePrice: livePrice,
                     liveBucket: forming?.bucket,
-                    askPrice: quote?.ask,
+                    askPrice: askLine ? quote?.ask : null,
                     type: _type,
                     periodSeparators: periodSeparators,
+                    showGrid: showGrid,
+                    countdown: countdown,
                     closedFrame: bottomPanel || !trade.panelVisible,
                     palette: palette,
                     freeMovement: freeMove,
@@ -1987,9 +1992,11 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                   viewKey: win.symbol,
                   livePrice: livePrice2,
                   liveBucket: forming2?.bucket,
-                  askPrice: quote2?.ask,
+                  askPrice: askLine ? quote2?.ask : null,
                   type: _type,
                     periodSeparators: periodSeparators,
+                    showGrid: showGrid,
+                    countdown: countdown,
                     closedFrame: bottomPanel || !trade.panelVisible,
                     palette: palette,
                     freeMovement: freeMove,

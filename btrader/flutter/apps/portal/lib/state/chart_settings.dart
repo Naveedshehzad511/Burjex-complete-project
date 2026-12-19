@@ -16,6 +16,10 @@ class ChartSettingsState {
     this.profitLoss = true,
     this.tradeHistory = false,
     this.tradingPanelAtBottom = false,
+    this.showGrid = true,
+    this.askLine = true,
+    this.countdown = false,
+    this.tradeNotifications = true,
   });
 
   final ChartLineType lineType;
@@ -34,6 +38,19 @@ class ChartSettingsState {
   /// still the chart's own Buy / Sell toggle.
   final bool tradingPanelAtBottom;
 
+  /// Show grid (MT5): the chart's grid lines.
+  final bool showGrid;
+
+  /// Ask price line (MT5): the dashed Ask line and its tag on the price scale (the Bid line always shows).
+  final bool askLine;
+
+  /// Countdown to bar close (MT5): the time left in the forming bar, beside the Bid line.
+  final bool countdown;
+
+  /// Trade notifications (MT5): the short "placed / updated / cancelled" cards after a trade done from the chart.
+  /// Errors and rejections are always shown.
+  final bool tradeNotifications;
+
   ChartSettingsState copyWith({
     ChartLineType? lineType,
     bool? periodSeparators,
@@ -44,6 +61,10 @@ class ChartSettingsState {
     bool? profitLoss,
     bool? tradeHistory,
     bool? tradingPanelAtBottom,
+    bool? showGrid,
+    bool? askLine,
+    bool? countdown,
+    bool? tradeNotifications,
   }) =>
       ChartSettingsState(
         lineType: lineType ?? this.lineType,
@@ -55,6 +76,10 @@ class ChartSettingsState {
         profitLoss: profitLoss ?? this.profitLoss,
         tradeHistory: tradeHistory ?? this.tradeHistory,
         tradingPanelAtBottom: tradingPanelAtBottom ?? this.tradingPanelAtBottom,
+        showGrid: showGrid ?? this.showGrid,
+        askLine: askLine ?? this.askLine,
+        countdown: countdown ?? this.countdown,
+        tradeNotifications: tradeNotifications ?? this.tradeNotifications,
       );
 }
 
@@ -73,6 +98,10 @@ class ChartSettingsController extends StateNotifier<ChartSettingsState> {
   static const kProfitLoss = '${_p}profit_loss';
   static const kTradeHistory = '${_p}trade_history';
   static const kPanelBottom = '${_p}panel_bottom';
+  static const kGrid = '${_p}grid';
+  static const kAskLine = '${_p}ask_line';
+  static const kCountdown = '${_p}countdown';
+  static const kTradeNotifications = '${_p}trade_notifications';
 
   Future<void> _restore() async {
     try {
@@ -94,6 +123,10 @@ class ChartSettingsController extends StateNotifier<ChartSettingsState> {
         profitLoss: p.getBool(kProfitLoss) ?? d.profitLoss,
         tradeHistory: p.getBool(kTradeHistory) ?? d.tradeHistory,
         tradingPanelAtBottom: p.getBool(kPanelBottom) ?? d.tradingPanelAtBottom,
+        showGrid: p.getBool(kGrid) ?? d.showGrid,
+        askLine: p.getBool(kAskLine) ?? d.askLine,
+        countdown: p.getBool(kCountdown) ?? d.countdown,
+        tradeNotifications: p.getBool(kTradeNotifications) ?? d.tradeNotifications,
       );
     } catch (_) {/* defaults are fine */}
   }
@@ -147,6 +180,26 @@ class ChartSettingsController extends StateNotifier<ChartSettingsState> {
   void setTradingPanelAtBottom(bool v) {
     state = state.copyWith(tradingPanelAtBottom: v);
     _save((p) => p.setBool(kPanelBottom, v));
+  }
+
+  void setShowGrid(bool v) {
+    state = state.copyWith(showGrid: v);
+    _save((p) => p.setBool(kGrid, v));
+  }
+
+  void setAskLine(bool v) {
+    state = state.copyWith(askLine: v);
+    _save((p) => p.setBool(kAskLine, v));
+  }
+
+  void setCountdown(bool v) {
+    state = state.copyWith(countdown: v);
+    _save((p) => p.setBool(kCountdown, v));
+  }
+
+  void setTradeNotifications(bool v) {
+    state = state.copyWith(tradeNotifications: v);
+    _save((p) => p.setBool(kTradeNotifications, v));
   }
 }
 

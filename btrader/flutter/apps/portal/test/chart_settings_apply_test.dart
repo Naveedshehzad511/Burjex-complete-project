@@ -252,7 +252,7 @@ void main() {
         nav.push(MaterialPageRoute<void>(builder: (_) => const ChartSettingsScreen()));
         await t.pumpAndSettle();
         final tile = find.byKey(const ValueKey('cs-panel-bottom'));
-        await t.ensureVisible(tile);
+        await t.scrollUntilVisible(tile, 200, scrollable: find.byType(Scrollable).last);
         await t.pump();
         await t.tap(tile);
         await settle();

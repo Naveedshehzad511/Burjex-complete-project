@@ -36,8 +36,9 @@ void main() {
     expect(find.text('Line chart'), findsOneWidget); // subtitle
 
     for (final k in [
-      'cs-trade-positions', 'cs-trade-orders', 'cs-trade-history', 'cs-profit-loss', 'cs-sl-tp',
-      'cs-period-separators', 'cs-panel-bottom', 'cs-free-movement', 'cs-colors',
+      'cs-trade-positions', 'cs-trade-orders', 'cs-trade-history', 'cs-grid', 'cs-profit-loss', 'cs-sl-tp',
+      'cs-period-separators', 'cs-ask-line', 'cs-trade-notifications', 'cs-panel-bottom', 'cs-countdown',
+      'cs-free-movement', 'cs-colors',
     ]) {
       await tester.scrollUntilVisible(find.byKey(ValueKey(k)), 200,
           scrollable: find.byType(Scrollable).first);
@@ -76,7 +77,7 @@ void main() {
     await tester.pump();
     expect(find.text('One Click Trading'), findsNothing);
     final tile = find.byKey(const ValueKey('cs-panel-bottom'));
-    await tester.ensureVisible(tile);
+    await tester.scrollUntilVisible(tile, 200, scrollable: find.byType(Scrollable).first);
     await tester.pump();
     expect(find.text('Trading panel at the bottom'), findsOneWidget);
     expect(c.read(chartSettingsProvider).tradingPanelAtBottom, isFalse);

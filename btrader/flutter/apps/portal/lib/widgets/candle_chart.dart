@@ -279,6 +279,8 @@ class CandleChart extends StatefulWidget {
     this.askPrice,
     this.type = ChartType.candles,
     this.periodSeparators = false,
+    this.showGrid = true,
+    this.countdown = false,
     this.closedFrame = false,
     this.trades = const [],
     this.onTradeTap,
@@ -336,6 +338,12 @@ class CandleChart extends StatefulWidget {
 
   /// MT5 "Show period separators": dashed vertical lines at the higher-timeframe borders (see [periodSeparatorKey]).
   final bool periodSeparators;
+
+  /// MT5 "Show grid".
+  final bool showGrid;
+
+  /// MT5 "Countdown to bar close": the time left in the forming bar, beside the Bid line.
+  final bool countdown;
 
   /// MT5 box: the top frame line stops at the price axis (┐), like the bottom one (┘), instead of running on
   /// across the price labels. Used when the toolbar is directly above the chart (trading panel at the bottom).
@@ -740,6 +748,37 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
     final saved = PageStorage.maybeOf(context)?.readState(context, identifier: _kZoomKey);
     if (saved is double && saved > 0) _perScreen = saved;
     chartZoomRequests.addListener(_onZoomRequest);
+    _syncCountdownTimer();
+  }
+
+  /// Ticks once a second while "Countdown to bar close" is on, so the time left counts down between quotes.
+  Timer? _countdownTimer;
+
+  void _syncCountdownTimer() {
+    if (widget.countdown) {
+      _countdownTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      _countdownTimer?.cancel();
+      _countdownTimer = null;
+    }
+  }
+
+  /// The time left in the forming bar ("04:12", "1:04:12", "2d 03:10"), or null when the last bar on the chart is
+  /// not the current one (market closed, feed paused) or the setting is off.
+  String? _countdownText() {
+    if (!widget.countdown || widget.candles.isEmpty) return null;
+    final now = serverNowMs() ~/ 1000;
+    final off = serverUtcOffsetSec;
+    if (widget.candles.last.t != widget.tf.bucketStart(now, brokerOffsetSec: off)) return null;
+    final left = widget.tf.nextBucketStart(now, brokerOffsetSec: off) - now;
+    if (left <= 0) return null;
+    String two(int v) => v.toString().padLeft(2, '0');
+    final d = left ~/ 86400, h = (left % 86400) ~/ 3600, m = (left % 3600) ~/ 60, sec = left % 60;
+    if (d > 0) return '${d}d ${two(h)}:${two(m)}';
+    if (h > 0) return '$h:${two(m)}:${two(sec)}';
+    return '${two(m)}:${two(sec)}';
   }
 
   // deactivate, not dispose: ancestors (the storage bucket) can still be looked up here.
@@ -752,6 +791,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
   @override
   void dispose() {
     chartZoomRequests.removeListener(_onZoomRequest);
+    _countdownTimer?.cancel();
     _settleTimer?.cancel();
     _motion.dispose();
     _radialGuard?.cancel();
@@ -761,6 +801,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
   @override
   void didUpdateWidget(covariant CandleChart old) {
     super.didUpdateWidget(old);
+    if (old.countdown != widget.countdown) _syncCountdownTimer();
     // Auto-scale: any vertical shift made while Free chart movement was on is dropped, the scale fits the bars again.
     if (!widget.freeMovement && _vShift != 0) _vShift = 0;
     if (old.tf != widget.tf || old.viewKey != widget.viewKey) {
@@ -1560,6 +1601,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               askPrice: widget.askPrice,
               type: widget.type,
               periodSeparators: widget.periodSeparators,
+              countdown: _countdownText(),
               closedFrame: widget.closedFrame,
               trades: widget.trades,
               prevT: start > 0 ? widget.candles[start - 1].t : null,
@@ -1588,7 +1630,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               grid: widget.palette[ChartColorKey.grid] ??
                   chartDefaultColor(ChartColorKey.grid, Theme.of(context).brightness) ??
                   const Color(0xFF363A45), // dark chart
-              drawGrid: true, // MT5: the grid is on by default; a scheme / the user only changes its colour
+              drawGrid: widget.showGrid, // MT5 "Show grid" (on by default)
               // Default foreground (client colour) on a light chart; a dark chart keeps the hint grey.
               text: widget.palette[ChartColorKey.foreground] ??
                   chartDefaultColor(ChartColorKey.foreground, Theme.of(context).brightness) ??
@@ -1975,6 +2017,7 @@ class _CandlePainter extends CustomPainter {
     required this.askPrice,
     required this.type,
     this.periodSeparators = false,
+    this.countdown,
     this.closedFrame = false,
     this.trades = const [],
     this.prevT,
@@ -2026,6 +2069,8 @@ class _CandlePainter extends CustomPainter {
   final ChartType type;
 
   /// MT5 "Show period separators": dashed vertical lines at the higher-timeframe borders (see [periodSeparatorKey]).
+  /// Time left in the forming bar, drawn just above the Bid line at the right edge of the chart; null = none.
+  final String? countdown;
   final bool periodSeparators;
 
   /// MT5 box: the top frame line stops at the price axis (┐), like the bottom one (┘), instead of running on
@@ -2285,6 +2330,13 @@ class _CandlePainter extends CustomPainter {
     if (bidY >= priceTop && bidY <= priceTop + chartH) {
       _hline(canvas, bidY, chartW, bid, dashed: true, width: 0.5); // MT5-thin (was 1)
       _tag(canvas, chartW, bidY, bidPx.toStringAsFixed(digits), bid, bold: true);
+      final cd = countdown;
+      if (cd != null) {
+        final t = _TextCache.get(cd, _kPriceFont, bid, FontWeight.w700);
+        // Above the line, or below it when the line is at the very top of the chart.
+        final above = bidY - t.height - 3 >= priceTop;
+        t.paint(canvas, Offset(chartW - t.width - 4, above ? bidY - t.height - 3 : bidY + 3));
+      }
     }
     final askPx = askPrice;
     if (askPx != null) {
@@ -2839,6 +2891,7 @@ class _CandlePainter extends CustomPainter {
       old.cross != cross ||
       old.type != type ||
       old.periodSeparators != periodSeparators ||
+      old.countdown != countdown ||
       old.closedFrame != closedFrame ||
       old.trades != trades ||
       old.up != up ||
