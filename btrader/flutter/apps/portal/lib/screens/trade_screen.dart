@@ -337,9 +337,9 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
         ),
         // No open positions: "Trade", as MT5. With positions: their floating P/L.
         title: posList.isEmpty
-            ? const Text('Trade', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600))
+            ? const Text('Trade', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500))
             : Text('${mt5Money(fpl)} ${acc?.currency ?? 'USD'}',
-                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: plColor, fontFeatures: const [FontFeature.tabularFigures()])),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: plColor, fontFeatures: const [FontFeature.tabularFigures()])),
         actions: [
           PopupMenuButton<_Sort>(
             key: const ValueKey('trade-sort'),
@@ -401,7 +401,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
             constraints: const BoxConstraints(minHeight: 34),
             child: Row(children: [
-              Text('Positions', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85))),
+              Text('Positions', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85))),
               const Spacer(),
               // MT5's "..." on the Positions bar - Close all lives in this menu.
               // valueOrNull keeps the last list while a background refetch runs, so the
@@ -699,7 +699,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
         padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
         constraints: const BoxConstraints(minHeight: 34),
         child: Row(children: [
-          Text('Orders', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85))),
+          Text('Orders', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85))),
           const Spacer(),
           if (!readonly)
             PopupMenuButton<String>(
@@ -736,9 +736,9 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: symbolName(o.symbol), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      TextSpan(text: symbolName(o.symbol), style: const TextStyle(fontWeight: FontWeight.w700)),
                       const TextSpan(text: ' '),
-                      TextSpan(text: o.kindLabel, style: TextStyle(color: o.side == 'BUY' ? tc.buy : tc.sell, fontWeight: FontWeight.w600)),
+                      TextSpan(text: o.kindLabel, style: TextStyle(color: o.side == 'BUY' ? tc.buy : tc.sell, fontWeight: FontWeight.w400)),
                     ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -769,14 +769,37 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
   Color _barColor(BuildContext context) => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06);
 
   // MT5 summary row: label left, bold value right-aligned, no leader dots, compact.
-  Widget _row(String k, String v, {Color? color}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 1.5),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
-          Expanded(child: Text('$k:', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, height: 1.2, fontWeight: FontWeight.w600))),
-          const SizedBox(width: 8),
-          Text(v, style: TextStyle(fontSize: 16, height: 1.2, fontWeight: FontWeight.w800, color: color, fontFeatures: const [FontFeature.tabularFigures()])),
-        ]),
-      );
+  // MT5 Android: "Balance: ........ 100 000.00" - a regular-weight label, a dotted leader, the figure in medium.
+  Widget _row(String k, String v, {Color? color}) => Builder(builder: (context) {
+        final on = Theme.of(context).colorScheme.onSurface;
+        return Padding(
+          padding: const EdgeInsets.symmetric(vertical: 2),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
+            Flexible(
+                child: Text('$k:',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w400, color: on.withValues(alpha: 0.72)))),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(6, 0, 6, 5),
+                child: CustomPaint(size: const Size.fromHeight(1.5), painter: _DotLeader(on.withValues(alpha: 0.35))),
+              ),
+            ),
+            Flexible(
+              flex: 2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(v,
+                    maxLines: 1,
+                    style: TextStyle(
+                        fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w500, color: color ?? on, fontFeatures: const [FontFeature.tabularFigures()])),
+              ),
+            ),
+          ]),
+        );
+      });
 
   Future<void> _modify(BuildContext context, WidgetRef ref, Position p, Future<void> Function() refresh) async {
     final sl = TextEditingController(text: p.slPrice?.toString() ?? '');
@@ -924,12 +947,12 @@ class _TradeTile extends StatelessWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text.rich(
                 TextSpan(children: [
-                  TextSpan(text: display, style: const TextStyle(fontWeight: FontWeight.w800)),
+                  TextSpan(text: display, style: const TextStyle(fontWeight: FontWeight.w700)),
                   // MT5: "XAUUSD.s buy 0.3" — a space, not a comma.
                   const TextSpan(text: ' '),
                   TextSpan(
                       text: '${p.side.toLowerCase()} ${p.volume.toStringAsFixed(2)}',
-                      style: TextStyle(color: p.side == 'BUY' ? tc.buy : tc.sell, fontWeight: FontWeight.w600)),
+                      style: TextStyle(color: p.side == 'BUY' ? tc.buy : tc.sell, fontWeight: FontWeight.w400)),
                 ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
@@ -941,9 +964,26 @@ class _TradeTile extends StatelessWidget {
           ),
           const SizedBox(width: 8),
           // MT5: a larger, medium-weight figure, and no chevron.
-          Text(mt5Money(pl), style: TextStyle(fontSize: kPositionTextSize, color: plColor, fontWeight: FontWeight.w600, fontFeatures: tab)),
+          Text(mt5Money(pl), style: TextStyle(fontSize: kPositionTextSize, color: plColor, fontWeight: FontWeight.w500, fontFeatures: tab)),
         ]),
       ),
     );
   }
+}
+
+/// MT5's dotted leader between a summary label and its figure.
+class _DotLeader extends CustomPainter {
+  _DotLeader(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = color;
+    for (var x = 0.0; x < size.width; x += 4) {
+      canvas.drawCircle(Offset(x + 0.75, size.height / 2), 0.75, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DotLeader old) => old.color != color;
 }
