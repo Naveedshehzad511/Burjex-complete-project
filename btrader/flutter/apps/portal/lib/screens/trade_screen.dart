@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:btrader_core/btrader_core.dart';
 
+import '../widgets/margin_warning.dart';
 import '../widgets/ios_glass.dart';
 import '../widgets/state_views.dart';
 import '../nav.dart';
@@ -393,6 +394,14 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 _row('Free Margin', mt5Money(freeMarginV)),
                 _row('Margin Level (%)', mt5Money(marginLevelV)),
               ]),
+            ),
+          if (acc != null)
+            MarginWarningBanner(
+              margin: marginV,
+              marginLevel: marginLevelV,
+              callLevel: acc.marginCallLevel,
+              stopOutLevel: acc.stopOutLevel,
+              accountLogin: acc.login,
             ),
           const SizedBox(height: 6),
           // ── Positions ──
