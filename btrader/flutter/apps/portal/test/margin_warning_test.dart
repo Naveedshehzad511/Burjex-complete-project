@@ -52,4 +52,26 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     }
   });
+
+  testWidgets('the ✕ closes the warning; it comes back when the risk gets worse or after recovering', (t) async {
+    final banner = find.byKey(const ValueKey('margin-warning'));
+    await _pump(t, 120);
+    expect(banner, findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('margin-warning-close')));
+    await t.pump();
+    expect(banner, findsNothing, reason: 'closed by the client');
+
+    await _pump(t, 115);
+    expect(banner, findsNothing, reason: 'still near: stays closed while the level moves');
+
+    await _pump(t, 95);
+    expect(banner, findsOneWidget, reason: 'margin call is worse than what was closed');
+    await t.tap(find.byKey(const ValueKey('margin-warning-close')));
+    await t.pump();
+    expect(banner, findsNothing);
+
+    await _pump(t, 400);
+    await _pump(t, 140);
+    expect(banner, findsOneWidget, reason: 'recovered and dropped again: a new warning');
+  });
 }

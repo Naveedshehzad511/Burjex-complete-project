@@ -578,16 +578,6 @@ final _tradingLeverageProvider = FutureProvider.autoDispose<Map<String, int>>((r
 /// The leverage shown for a CRM account: the trading side's when it knows the account, else the CRM's.
 int _leverageOf(WidgetRef ref, CrmAccount a) => ref.watch(_tradingLeverageProvider).valueOrNull?[a.login] ?? a.leverage;
 
-/// Open P/L of one account card. The active account's moves with every price (as on the Trade tab); any other
-/// account's is its last engine snapshot, or what the CRM's equity and balance imply when the trading side has none.
-double _accountFloating(WidgetRef ref, CrmAccount a) {
-  final t = _tradingByLogin(ref, a.login);
-  if (t == null) return a.equity - a.balance;
-  if (t.id != ref.watch(activeAccountIdProvider)) return t.floatingPL;
-  final f = ref.watch(activeLiveFiguresProvider);
-  return f != null && f.accountId == t.id ? f.floating : t.floatingPL;
-}
-
 String _signed(double v) => '${v > 0 ? '+' : ''}${v.toStringAsFixed(2)}';
 
 /// Full-width Real / Demo switch.
@@ -674,7 +664,7 @@ class _TotalLine extends ConsumerWidget {
     final hint = Theme.of(context).hintColor;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
-        Text(demo ? 'All demo accounts' : 'All real accounts', style: TextStyle(fontSize: 13, color: hint, fontWeight: FontWeight.w600)),
+        Text('Total Balance', style: TextStyle(fontSize: 13, color: hint, fontWeight: FontWeight.w600)),
         InkWell(
           onTap: onToggleHidden,
           customBorder: const CircleBorder(),
@@ -684,12 +674,20 @@ class _TotalLine extends ConsumerWidget {
           ),
         ),
         const Spacer(),
-        InkWell(
+        // A light shadow round "+ Open Account" so it reads as a button.
+        Material(
+          key: const ValueKey('home-open-account'),
+          color: Theme.of(context).colorScheme.surface,
+          elevation: 2,
+          shadowColor: Colors.black.withValues(alpha: 0.35),
           borderRadius: BorderRadius.circular(10),
-          onTap: () => context.push('/open-account?type=${demo ? 'demo' : 'real'}'),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-            child: Text('+ Open Account', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => context.push('/open-account?type=${demo ? 'demo' : 'real'}'),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              child: Text('+ Open Account', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
+            ),
           ),
         ),
       ]),
@@ -748,7 +746,7 @@ class _WalletStack extends StatelessWidget {
   }
 }
 
-/// One trading account as a bank card: chip, number, plan; the balance large; Equity, Open P/L, Margin and Leverage
+/// One trading account as a bank card: chip, number, plan; the balance large; Equity, Margin and Leverage
 /// along the bottom. Every figure is live: balance and equity follow the engine, the active account's P/L follows the
 /// ticks, and leverage is the trading side's own. Amounts follow Home's hide / show button.
 class _WalletCard extends ConsumerWidget {
@@ -765,7 +763,6 @@ class _WalletCard extends ConsumerWidget {
     final live = a.status.toUpperCase() == 'ACTIVE' && a.tradingEnabled;
     final t = _tradingByLogin(ref, a.login);
     final pending = _pendingOf(ref, a);
-    final floating = _accountFloating(ref, a);
     String v(double x) => hidden ? '••••' : money(x);
     final faint = Colors.white.withValues(alpha: 0.7);
 
@@ -845,7 +842,7 @@ class _WalletCard extends ConsumerWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text(v(_net(a.balance, pending)), style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800, letterSpacing: -0.8)),
+                    child: Text(v(_net(a.balance, pending)), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -855,8 +852,6 @@ class _WalletCard extends ConsumerWidget {
               const SizedBox(height: 14),
               Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 stat('Equity', v(_accountEquity(ref, a))),
-                stat('Open P/L', hidden ? '••••' : _signed(floating),
-                    color: hidden || floating == 0 ? null : (floating > 0 ? const Color(0xFF4ADE80) : const Color(0xFFFCA5A5))),
                 stat('Margin', t == null ? '—' : v(t.margin)),
                 stat('Leverage', '1:${_leverageOf(ref, a)}'),
               ]),

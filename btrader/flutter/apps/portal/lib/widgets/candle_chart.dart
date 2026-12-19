@@ -497,6 +497,9 @@ const double _kMaxHeadroomFraction = 0.6;
 const double _kTimeFont = 12; // MT5 size (was 10)
 /// Price-scale labels and the price tags on it, MT5 size (was 9 / 9.5).
 const double _kPriceFont = 13; // was 12, a little smaller than MT5 on iPhone
+/// The coloured price boxes on the axis (live Bid / Ask, positions, pending orders, SL / TP): a little smaller than
+/// the axis figures so a box sits neatly on its line.
+const double _kTagFont = 11.5;
 
 /// Laid-out text, reused across frames. The price ladder, time labels and Bid/Ask tags are the same
 /// few strings frame after frame while panning (a label stays glued to its bar; the ladder only
@@ -2080,9 +2083,9 @@ class _LevelsPainter extends CustomPainter {
   }
 
   void _tag(Canvas c, double chartW, double yy, String txt, Color color) {
-    final t = _TextCache.get(txt, _kPriceFont, Colors.white, FontWeight.w700);
-    // The pill fits the text (+2 px each side), centred on the price.
-    final rect = Rect.fromLTWH(chartW + 1, yy - t.height / 2 - 2, axisW - 2, t.height + 4);
+    final t = _TextCache.get(txt, _kTagFont, Colors.white, FontWeight.w600);
+    // The pill fits the text (+1.5 px above and below), centred on the price.
+    final rect = Rect.fromLTWH(chartW + 1, yy - t.height / 2 - 1.5, axisW - 2, t.height + 3);
     c.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(3)), Paint()..color = color);
     t.paint(c, Offset(chartW + 5, yy - t.height / 2));
   }
@@ -3100,8 +3103,8 @@ class _CandlePainter extends CustomPainter {
   }
 
   void _tag(Canvas c, double chartW, double yy, String txt, Color color, {bool bold = false}) {
-    final t = _TextCache.get(txt, _kPriceFont, Colors.white, bold ? FontWeight.w800 : FontWeight.w700);
-    final rect = Rect.fromLTWH(chartW + 1, yy - t.height / 2 - 2, axisW - 2, t.height + 4);
+    final t = _TextCache.get(txt, _kTagFont, Colors.white, bold ? FontWeight.w700 : FontWeight.w600);
+    final rect = Rect.fromLTWH(chartW + 1, yy - t.height / 2 - 1.5, axisW - 2, t.height + 3);
     c.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(3)), Paint()..color = color);
     t.paint(c, Offset(chartW + 5, yy - t.height / 2));
   }
@@ -3109,8 +3112,8 @@ class _CandlePainter extends CustomPainter {
   /// MT5-style live quote box on the price axis: flat, square, filled with the line colour,
   /// white regular-weight price, spanning the whole axis width.
   void _quoteTag(Canvas c, double chartW, double yy, String txt, Color color) {
-    final t = _TextCache.get(txt, _kPriceFont, Colors.white, FontWeight.w500);
-    final rect = Rect.fromLTWH(chartW, yy - t.height / 2 - 2, axisW, t.height + 4);
+    final t = _TextCache.get(txt, _kTagFont, Colors.white, FontWeight.w500);
+    final rect = Rect.fromLTWH(chartW, yy - t.height / 2 - 1.5, axisW, t.height + 3);
     c.drawRect(rect, Paint()..color = color);
     t.paint(c, Offset(chartW + 4, yy - t.height / 2));
   }

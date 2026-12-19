@@ -426,7 +426,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
           if (!flat) Container(
             color: _barColor(context),
             padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-            constraints: const BoxConstraints(minHeight: 34),
+            constraints: const BoxConstraints(minHeight: 28),
             child: Row(children: [
               Text('Positions', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85))),
               const Spacer(),
@@ -533,6 +533,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 if (iosGlass) {
                   return IconButton(
                     tooltip: 'Positions menu',
+                    style: IconButton.styleFrom(minimumSize: const Size(40, 28), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                     icon: Icon(Icons.more_horiz, color: Theme.of(context).hintColor),
                     onPressed: () => showGlassMenu(
                       context,
@@ -549,6 +550,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
 
                 return PopupMenuButton<String>(
                         tooltip: 'Positions menu',
+                        style: IconButton.styleFrom(minimumSize: const Size(40, 28), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
                         icon: Icon(Icons.more_horiz, color: Theme.of(context).hintColor),
                         onSelected: onBulk,
                         itemBuilder: (_) => [
@@ -724,13 +726,14 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
       Container(
         color: _barColor(context),
         padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-        constraints: const BoxConstraints(minHeight: 34),
+        constraints: const BoxConstraints(minHeight: 28),
         child: Row(children: [
           Text('Orders', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85))),
           const Spacer(),
           if (!readonly)
             PopupMenuButton<String>(
               tooltip: 'Orders menu',
+              style: IconButton.styleFrom(minimumSize: const Size(40, 28), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
               icon: Icon(Icons.more_horiz, color: hint),
               onSelected: (v) {
                 switch (v) {

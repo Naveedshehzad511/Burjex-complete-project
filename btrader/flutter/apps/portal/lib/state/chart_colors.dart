@@ -68,7 +68,7 @@ const kDefaultChartColors = <ChartColorKey, Color>{
   ChartColorKey.bidLine: Color(0xFF26A69A),
   ChartColorKey.askLine: Color(0xFFEF5350),
   ChartColorKey.slLine: Color(0xFFC7362E),
-  ChartColorKey.tpLine: Color(0xFFC7362E),
+  ChartColorKey.tpLine: Color(0xFF1E9E4A), // TP green (line, label and price box), SL stays red
 };
 
 /// The default colour of [k], or null where the theme's own colour stays the default.

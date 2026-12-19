@@ -19,7 +19,11 @@ MarginRisk marginRisk({required double margin, required double marginLevel, requ
 
 /// Banner on the Trade screen while the margin level is near or below the margin call. Information only: it moves
 /// no money and closes nothing (closing stays in the Positions menu, with its own confirmation).
-class MarginWarningBanner extends StatelessWidget {
+///
+/// The client can close it with the ✕ in its corner. It stays closed while the Trade screen is open, but comes
+/// back when the risk gets worse (near -> margin call), when the account changes, once the level has recovered
+/// and drops again, and the next time the Trade screen is opened.
+class MarginWarningBanner extends StatefulWidget {
   const MarginWarningBanner({
     super.key,
     required this.margin,
@@ -36,9 +40,32 @@ class MarginWarningBanner extends StatelessWidget {
   final String? accountLogin;
 
   @override
+  State<MarginWarningBanner> createState() => _MarginWarningBannerState();
+}
+
+class _MarginWarningBannerState extends State<MarginWarningBanner> {
+  /// The account and risk the client closed the banner for; null = not closed.
+  (String?, MarginRisk)? _dismissed;
+
+  MarginRisk get _risk => marginRisk(margin: widget.margin, marginLevel: widget.marginLevel, callLevel: widget.callLevel);
+
+  @override
+  void didUpdateWidget(covariant MarginWarningBanner old) {
+    super.didUpdateWidget(old);
+    final d = _dismissed;
+    if (d == null) return;
+    final risk = _risk;
+    // Recovered, a different account, or a worse risk than the one closed: show it again next time.
+    if (risk == MarginRisk.none || d.$1 != widget.accountLogin || risk.index > d.$2.index) _dismissed = null;
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final risk = marginRisk(margin: margin, marginLevel: marginLevel, callLevel: callLevel);
+    final marginLevel = widget.marginLevel, callLevel = widget.callLevel;
+    final stopOutLevel = widget.stopOutLevel, accountLogin = widget.accountLogin;
+    final risk = _risk;
     if (risk == MarginRisk.none) return const SizedBox.shrink();
+    if (_dismissed != null) return const SizedBox.shrink();
     final call = risk == MarginRisk.call;
     final fg = call ? const Color(0xFFB42318) : const Color(0xFFB45309);
     final bg = call ? const Color(0x1AE5484D) : const Color(0x1FF5B301);
@@ -51,7 +78,7 @@ class MarginWarningBanner extends StatelessWidget {
     return Container(
       key: const ValueKey('margin-warning'),
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 2),
-      padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+      padding: const EdgeInsets.fromLTRB(12, 10, 2, 10),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: border)),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Icon(Icons.warning_amber_rounded, color: fg, size: 20),
@@ -74,6 +101,21 @@ class MarginWarningBanner extends StatelessWidget {
               ),
             ],
           ]),
+        ),
+        // ✕: close the warning (it returns if the risk gets worse - see the class comment).
+        SizedBox(
+          width: 32,
+          height: 28,
+          child: IconButton(
+            key: const ValueKey('margin-warning-close'),
+            tooltip: 'Close',
+            padding: EdgeInsets.zero,
+            iconSize: 18,
+            visualDensity: VisualDensity.compact,
+            color: fg,
+            icon: const Icon(Icons.close),
+            onPressed: () => setState(() => _dismissed = (accountLogin, risk)),
+          ),
         ),
       ]),
     );
