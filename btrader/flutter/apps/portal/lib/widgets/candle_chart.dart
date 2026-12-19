@@ -8,6 +8,7 @@ import 'package:btrader_core/btrader_core.dart';
 
 import '../state/chart_colors.dart';
 import '../state/trade_history.dart';
+import 'drawing_geometry.dart';
 import 'drawing_style.dart';
 import 'radial_chart_menu.dart';
 
@@ -1067,6 +1068,26 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               if ((p.dy - pyForPrice(a.price + lv * (b.price - a.price))).abs() < 7) return true;
             }
             return false;
+          default:
+            if (d.type.isSign || d.type == DrawingType.text) {
+              final o = Offset(pxForTime(d.anchors.first.t), pyForPrice(d.anchors.first.price));
+              final w = d.type == DrawingType.text ? math.max(24.0, (d.text ?? '').length * 7.5) : 22.0;
+              return Rect.fromLTWH(o.dx - (d.type == DrawingType.text ? 6 : w / 2), o.dy - 16, w + 12, 30).contains(p);
+            }
+            final src = (d.type == DrawingType.regressionChannel || d.type == DrawingType.stdDevChannel) && d.anchors.length >= 2
+                ? regressionAnchors(widget.candles, d.anchors[0].t, d.anchors[1].t, stdDev: d.type == DrawingType.stdDevChannel)
+                : d.anchors;
+            final shape = drawingShape(d.type, [for (final a in src) Offset(pxForTime(a.t), pyForPrice(a.price))], _chartW,
+                metrics.priceTop, (_) => '');
+            if (shape == null) return false;
+            for (final (a, b) in shape.segs) {
+              if (distToSeg(p, a, b) < 9) return true;
+            }
+            for (final (c, r, _, _) in shape.arcs) {
+              if (((p - c).distance - r).abs() < 8) return true;
+            }
+            if (shape.fill != null && shape.fill!.contains(p)) return true;
+            return false;
         }
       }
 
@@ -1364,9 +1385,19 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
             }
             if (_createAnchors != null) {
               final a = anchorAtPx(d.localFocalPoint);
+              final tool = widget.activeTool;
               if (a != null) {
+                // Tools with more than two points get the rest placed from this drag (MT5 does the same).
+                final from = _createFromPx;
+                final extra = tool == null || from == null || tool.anchorCount <= 2
+                    ? const <Offset>[]
+                    : seedAnchorPixels(tool, from, d.localFocalPoint).skip(2);
                 setState(() {
-                  _createAnchors = [_createAnchors!.first, a];
+                  _createAnchors = [
+                    _createAnchors!.first,
+                    a,
+                    for (final o in extra) DrawingAnchor(timeAtXFree(o.dx), priceAtYFree(o.dy)),
+                  ];
                   _createToPx = d.localFocalPoint;
                 });
               }
@@ -1501,8 +1532,17 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               });
               // A drag that went (almost) nowhere is not a drawing: keep the tool armed.
               final dragged = from != null && to != null && (to - from).distance >= 6;
-              if (tool != null && dragged && (pts.first.t != pts.last.t || pts.first.price != pts.last.price)) {
-                widget.onCreateDrawing?.call(tool, pts);
+              if (tool != null && dragged && pts.length >= 2 && (pts[0].t != pts[1].t || pts[0].price != pts[1].price)) {
+                // The finger may lift before the first move event of a many-point tool: fill the rest in now.
+                var full = pts;
+                if (pts.length < tool.anchorCount) {
+                  full = [
+                    pts[0],
+                    pts[1],
+                    for (final o in seedAnchorPixels(tool, from, to).skip(2)) DrawingAnchor(timeAtXFree(o.dx), priceAtYFree(o.dy)),
+                  ];
+                }
+                widget.onCreateDrawing?.call(tool, full);
               }
               return;
             }
@@ -1589,6 +1629,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
             painter: _CandlePainter(
               dpr: MediaQuery.devicePixelRatioOf(context),
               candles: window,
+              allCandles: widget.candles,
               winStart: start,
               trailingGap: trailingGap,
               slotW: slotPx,
@@ -1687,6 +1728,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
                 outerRadius: outerR,
                 innerRadius: innerR,
                 activeTool: widget.activeTool,
+                showObjects: widget.onOpenObjects != null,
                 onSelectTool: (t) {
                   _closeRadial();
                   widget.onSelectTool?.call(t);
@@ -2005,6 +2047,7 @@ class _CandlePainter extends CustomPainter {
   _CandlePainter({
     required this.dpr,
     required this.candles,
+    required this.allCandles,
     required this.winStart,
     required this.trailingGap,
     required this.slotW,
@@ -2055,6 +2098,7 @@ class _CandlePainter extends CustomPainter {
   });
 
   final List<Candle> candles;
+  final List<Candle> allCandles; // the whole series (regression channels read bars off-screen too)
   final int winStart; // index in the full series of candles[0]
   final double dpr; // device pixels per logical pixel
   final double slotW; // candle slot width in px (fractional; same for every bar)
@@ -2470,7 +2514,7 @@ class _CandlePainter extends CustomPainter {
       }
       if (d.id == selectedId && moveAnchors != null) anchors = moveAnchors!;
       _paintOneDrawing(canvas, d.type, anchors, Color(d.colorArgb), chartW, slot, y,
-          style: d.lineStyle, width: d.width, fill: d.fill);
+          style: d.lineStyle, width: d.width, fill: d.fill, text: d.text, priceTop: priceTop);
       // Selection handles.
       if (d.id == selectedId) {
         final fill = Paint()..color = Color(d.colorArgb);
@@ -2488,7 +2532,7 @@ class _CandlePainter extends CustomPainter {
     // Placement preview: the anchors tapped so far as small rings.
     if (!background && pendingAnchors.isNotEmpty) {
       final c = Color(previewType?.defaultColor ?? (pendingAnchors.length < 2 ? 0xFFFFB74D : 0xFF42A5F5));
-      _paintOneDrawing(canvas, previewType ?? DrawingType.trendline, pendingAnchors, c, chartW, slot, y);
+      _paintOneDrawing(canvas, previewType ?? DrawingType.trendline, pendingAnchors, c, chartW, slot, y, priceTop: priceTop);
       for (final a in pendingAnchors) {
         canvas.drawCircle(Offset(_xForTime(a.t, slot), y(a.price)), 4,
             Paint()..color = c..style = PaintingStyle.stroke..strokeWidth = 1.5);
@@ -2498,7 +2542,7 @@ class _CandlePainter extends CustomPainter {
   }
 
   void _paintOneDrawing(Canvas canvas, DrawingType type, List<DrawingAnchor> anchors, Color color, double chartW, double slot, double Function(double) y,
-      {DrawingLineStyle style = DrawingLineStyle.solid, int width = 1, bool fill = true}) {
+      {DrawingLineStyle style = DrawingLineStyle.solid, int width = 1, bool fill = true, String? text, double priceTop = 0}) {
     if (anchors.isEmpty) return;
     final stroke = Paint()
       ..color = color
@@ -2594,7 +2638,70 @@ class _CandlePainter extends CustomPainter {
         canvas.drawLine(Offset(xa, y(a.price)), Offset(xb, y(b.price)),
             Paint()..color = color.withValues(alpha: 0.5)..strokeWidth = 1);
         break;
+      case DrawingType.text:
+        final o = Offset(_xForTime(anchors.first.t, slot), y(anchors.first.price));
+        final tp = TextPainter(
+          textDirection: TextDirection.ltr,
+          text: TextSpan(
+            text: (text == null || text.isEmpty) ? 'Text' : text,
+            style: TextStyle(fontFamily: kAppFontFamily, color: color, fontSize: 10.0 + width.clamp(1, 5) * 2, fontWeight: FontWeight.w600),
+          ),
+        )..layout(maxWidth: math.max(40, chartW - o.dx));
+        tp.paint(canvas, o - Offset(0, tp.height / 2));
+        break;
+      default:
+        if (type.isSign) {
+          final o = Offset(_xForTime(anchors.first.t, slot), y(anchors.first.price));
+          final icon = switch (type) {
+            DrawingType.arrowUp => Icons.arrow_upward_rounded,
+            DrawingType.arrowDown => Icons.arrow_downward_rounded,
+            DrawingType.thumbsUp => Icons.thumb_up_alt_rounded,
+            DrawingType.thumbsDown => Icons.thumb_down_alt_rounded,
+            DrawingType.checkSign => Icons.check_rounded,
+            _ => Icons.block_rounded,
+          };
+          final tp = TextPainter(
+            textDirection: TextDirection.ltr,
+            text: TextSpan(
+              text: String.fromCharCode(icon.codePoint),
+              style: TextStyle(fontSize: 14.0 + width.clamp(1, 5) * 3, fontFamily: icon.fontFamily, package: icon.fontPackage, color: color),
+            ),
+          )..layout();
+          // An up arrow sits under its price (pointing at it), a down arrow above it; the others are centred.
+          final dy = type == DrawingType.arrowUp ? 0.0 : (type == DrawingType.arrowDown ? -tp.height : -tp.height / 2);
+          tp.paint(canvas, o + Offset(-tp.width / 2, dy));
+          break;
+        }
+        final src = (type == DrawingType.regressionChannel || type == DrawingType.stdDevChannel) && anchors.length >= 2
+            ? regressionAnchors(allCandles, anchors[0].t, anchors[1].t, stdDev: type == DrawingType.stdDevChannel)
+            : anchors;
+        final pts = [for (final a in (src.isEmpty ? anchors : src)) Offset(_xForTime(a.t, slot), y(a.price))];
+        final shape = drawingShape(type, pts, chartW, priceTop, (py) => _priceAtPx(py, y).toStringAsFixed(digits));
+        if (shape == null) break;
+        if (fill && shape.fill != null) canvas.drawPath(shape.fill!, Paint()..color = color.withValues(alpha: 0.10));
+        for (final (a, b) in shape.segs) {
+          line(a, b);
+        }
+        for (final (c, r, start, sweep) in shape.arcs) {
+          path(Path()..addArc(Rect.fromCircle(center: c, radius: r), start, sweep));
+        }
+        if (shape.labels.isNotEmpty) {
+          final tpL = TextPainter(textDirection: TextDirection.ltr);
+          for (final (at, txt) in shape.labels) {
+            tpL.text = TextSpan(text: txt, style: TextStyle(fontFamily: kAppFontFamily, color: color, fontSize: 8.5));
+            tpL.layout();
+            tpL.paint(canvas, at);
+          }
+        }
+        break;
     }
+  }
+
+  /// The price at pixel [py], from the painter's price→y map (it is linear, so two samples fix it).
+  static double _priceAtPx(double py, double Function(double) y) {
+    final y0 = y(0), y1 = y(1);
+    if (y1 == y0) return 0;
+    return (py - y0) / (y1 - y0);
   }
 
   /// [p] cut into dashes (MT5 "dash") or dots (MT5 "dot"), scaled with the line width.

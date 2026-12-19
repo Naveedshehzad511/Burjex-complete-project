@@ -117,6 +117,12 @@ class ChartDrawingsController extends StateNotifier<List<DrawingObject>> {
     return newId;
   }
 
+  /// MT5 Objects list eye: hide or show one drawing (kept and saved either way).
+  void setHidden(String id, bool hidden) {
+    state = [for (final d in state) d.id == id ? d.copyWith(hidden: hidden) : d];
+    _persist();
+  }
+
   void updateColor(String id, int colorArgb) {
     state = [for (final d in state) d.id == id ? d.copyWith(colorArgb: colorArgb) : d];
     _persist();

@@ -150,6 +150,7 @@ class _DrawingPropertiesScreen extends StatefulWidget {
 class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
   late DrawingObject _d = widget.initial;
   late final _name = TextEditingController(text: widget.initial.displayName);
+  late final _text = TextEditingController(text: widget.initial.text ?? '');
   late final List<TextEditingController> _prices = [
     for (final a in widget.initial.anchors) TextEditingController(text: a.price.toStringAsFixed(widget.digits)),
   ];
@@ -157,6 +158,7 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
   @override
   void dispose() {
     _name.dispose();
+    _text.dispose();
     for (final c in _prices) {
       c.dispose();
     }
@@ -193,10 +195,12 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
         DrawingAnchor(_d.anchors[i].t, double.tryParse(_prices[i].text.trim()) ?? _d.anchors[i].price),
     ];
     final n = _name.text.trim();
-    final out = _d.copyWith(anchors: anchors, name: n == widget.initial.displayName && widget.initial.name == null ? null : n);
+    final txt = _text.text.trim();
+    final out = _d.copyWith(anchors: anchors, text: _d.type == DrawingType.text && txt.isNotEmpty ? txt : null, name: n == widget.initial.displayName && widget.initial.name == null ? null : n);
     Navigator.of(context).pop(n.isEmpty ? DrawingObject(
       id: out.id, symbol: out.symbol, type: out.type, anchors: out.anchors, colorArgb: out.colorArgb,
       lineStyle: out.lineStyle, width: out.width, fill: out.fill, background: out.background, timeframes: out.timeframes,
+      hidden: out.hidden, text: out.text,
     ) : out);
   }
 
@@ -263,6 +267,21 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
                 ),
               ),
             ),
+            if (_d.type == DrawingType.text)
+              ListTile(
+                title: const Text('Text'),
+                trailing: SizedBox(
+                  width: 190,
+                  child: TextField(
+                    key: const ValueKey('drawing-props-text'),
+                    controller: _text,
+                    maxLength: 60,
+                    textAlign: TextAlign.end,
+                    decoration: const InputDecoration(isDense: true, border: InputBorder.none, counterText: ''),
+                    style: TextStyle(color: cs.primary),
+                  ),
+                ),
+              ),
             if (_d.supportsFill)
               SwitchListTile(
                 key: const ValueKey('drawing-props-fill'),
@@ -288,7 +307,7 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
                   else
                     Text('Point ${i + 1}', style: TextStyle(color: hint)),
                   const SizedBox(width: 8),
-                  if (_d.type != DrawingType.verticalLine)
+                  if (!_d.type.timeOnly)
                     Flexible(
                       flex: 2,
                       child: TextField(

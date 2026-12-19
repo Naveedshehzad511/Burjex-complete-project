@@ -1055,6 +1055,10 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
   void _onAnchor(DrawingAnchor a) {
     final tool = _activeTool;
     if (tool == null) return;
+    if (tool == DrawingType.text) {
+      _placeText(a, _symbol, () => setState(() => _activeTool = null));
+      return;
+    }
     final next = [..._pendingAnchors, a];
     if (next.length >= tool.anchorCount) {
       ref.read(chartDrawingsProvider.notifier).add(DrawingObject(
@@ -1089,6 +1093,43 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     });
   }
 
+  /// MT5 Text object: ask for the words, then place them at [a]. An empty answer places nothing.
+  Future<void> _placeText(DrawingAnchor a, String symbol, VoidCallback disarm) async {
+    final ctl = TextEditingController();
+    final txt = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Text'),
+        content: TextField(
+          key: const ValueKey('drawing-text-input'),
+          controller: ctl,
+          autofocus: true,
+          maxLength: 60,
+          decoration: const InputDecoration(hintText: 'Type the text'),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+              key: const ValueKey('drawing-text-ok'), onPressed: () => Navigator.pop(ctx, ctl.text), child: const Text('OK')),
+        ],
+      ),
+    );
+    ctl.dispose();
+    if (!mounted) return;
+    disarm();
+    final t = txt?.trim() ?? '';
+    if (t.isEmpty) return;
+    ref.read(chartDrawingsProvider.notifier).add(DrawingObject(
+          id: 'text-${DateTime.now().microsecondsSinceEpoch}',
+          symbol: symbol,
+          type: DrawingType.text,
+          anchors: [a],
+          colorArgb: DrawingType.text.defaultColor,
+          text: t,
+        ));
+  }
+
   void _cancelDrawing() => setState(() {
         _activeTool = null;
         _pendingAnchors = [];
@@ -1100,6 +1141,10 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     final tool = _activeTool2;
     final win = _extraWindows.isEmpty ? null : _extraWindows.first;
     if (tool == null || win == null) return;
+    if (tool == DrawingType.text) {
+      _placeText(a, win.symbol, () => setState(() => _activeTool2 = null));
+      return;
+    }
     final next = [..._pendingAnchors2, a];
     if (next.length >= tool.anchorCount) {
       ref.read(chartDrawingsProvider.notifier).add(DrawingObject(

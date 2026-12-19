@@ -28,7 +28,11 @@ class RadialChartMenu extends StatelessWidget {
     required this.onIndicators,
     required this.onDismiss,
     this.onSettings,
+    this.showObjects = false,
   });
+
+  /// An "Objects" segment after the tools: the full MT5 object list (every tool, plus hide / show / delete).
+  final bool showObjects;
 
   final Offset center;
   final double outerRadius;
@@ -76,6 +80,7 @@ class RadialChartMenu extends StatelessWidget {
           onSurface: cs.onSurface,
           divider: Theme.of(context).dividerColor,
           showSettings: onSettings != null,
+          showObjects: showObjects,
         ),
       ),
     );
@@ -94,10 +99,12 @@ class RadialChartMenu extends StatelessWidget {
     final upDeg = (((canvasAngle + math.pi / 2) % (2 * math.pi)) * 180 / math.pi);
 
     if (dist >= innerRadius) {
-      final n = tools.length + (onSettings != null ? 1 : 0);
+      final n = tools.length + (showObjects ? 1 : 0) + (onSettings != null ? 1 : 0);
       final seg = 360.0 / n;
       final idx = (upDeg / seg).floor().clamp(0, n - 1);
-      if (idx == tools.length) {
+      if (showObjects && idx == tools.length) {
+        onObjects();
+      } else if (idx >= tools.length) {
         onSettings!();
       } else {
         onSelectTool(tools[idx]);
@@ -143,6 +150,29 @@ IconData radialToolIcon(DrawingType t) => switch (t) {
       DrawingType.rectangle => Icons.crop_square,
       DrawingType.ellipse => Icons.panorama_fish_eye,
       DrawingType.fibRetracement => Icons.stacked_line_chart,
+      DrawingType.cycleLines => Icons.view_week_outlined,
+      DrawingType.equidistantChannel => Icons.dehaze,
+      DrawingType.regressionChannel => Icons.ssid_chart,
+      DrawingType.stdDevChannel => Icons.area_chart_outlined,
+      DrawingType.pitchfork => Icons.call_split,
+      DrawingType.gannLine => Icons.north_east,
+      DrawingType.gannFan => Icons.filter_tilt_shift,
+      DrawingType.gannGrid => Icons.grid_4x4,
+      DrawingType.fibTimeZones => Icons.view_column_outlined,
+      DrawingType.fibFan => Icons.wifi_tethering,
+      DrawingType.fibArcs => Icons.radar,
+      DrawingType.fibChannel => Icons.format_line_spacing,
+      DrawingType.fibExpansion => Icons.unfold_more,
+      DrawingType.elliottImpulse => Icons.show_chart,
+      DrawingType.elliottCorrection => Icons.timeline,
+      DrawingType.triangle => Icons.change_history,
+      DrawingType.text => Icons.text_fields,
+      DrawingType.arrowUp => Icons.arrow_upward,
+      DrawingType.arrowDown => Icons.arrow_downward,
+      DrawingType.thumbsUp => Icons.thumb_up_alt_outlined,
+      DrawingType.thumbsDown => Icons.thumb_down_alt_outlined,
+      DrawingType.checkSign => Icons.check,
+      DrawingType.stopSign => Icons.block,
     };
 
 class _RadialMenuPainter extends CustomPainter {
@@ -158,9 +188,10 @@ class _RadialMenuPainter extends CustomPainter {
     required this.onSurface,
     required this.divider,
     this.showSettings = false,
+    this.showObjects = false,
   });
 
-  final bool showSettings;
+  final bool showSettings, showObjects;
   final Offset center;
   final double outerRadius, innerRadius;
   final List<DrawingType> tools;
@@ -194,15 +225,16 @@ class _RadialMenuPainter extends CustomPainter {
     // A soft backdrop so the ring clearly floats above the candles.
     canvas.drawRect(Offset.zero & size, Paint()..color = Colors.black.withValues(alpha: 0.30));
 
-    final n = tools.length + (showSettings ? 1 : 0);
+    final n = tools.length + (showObjects ? 1 : 0) + (showSettings ? 1 : 0);
     final seg = 360.0 / n;
 
     // Outer ring background.
     canvas.drawCircle(center, outerRadius, Paint()..color = ringColor.withValues(alpha: 0.97));
 
     for (var i = 0; i < n; i++) {
-      final isSettings = i == tools.length; // the Settings segment after the tools
-      final tool = isSettings ? null : tools[i];
+      final isObjects = showObjects && i == tools.length; // the Objects segment right after the tools
+      final isSettings = !isObjects && i >= tools.length; // Settings last
+      final tool = (isSettings || isObjects) ? null : tools[i];
       final startDeg = i * seg, endDeg = (i + 1) * seg;
       final isSel = tool != null && tool == active;
       if (isSel) {
@@ -222,10 +254,10 @@ class _RadialMenuPainter extends CustomPainter {
       final fg = isSel ? Colors.white : onSurface;
       // Icon, with a short name underneath when the ring is thick enough to fit it.
       final roomy = (outerRadius - innerRadius) > 52;
-      _paintIcon(canvas, tool == null ? Icons.tune : radialToolIcon(tool), pos - Offset(0, roomy ? 8 : 0), roomy ? 22 : 20, fg);
+      _paintIcon(canvas, isObjects ? Icons.category_outlined : (tool == null ? Icons.tune : radialToolIcon(tool)), pos - Offset(0, roomy ? 8 : 0), roomy ? 22 : 20, fg);
       if (roomy) {
         final tp = TextPainter(textDirection: TextDirection.ltr, textAlign: TextAlign.center);
-        tp.text = TextSpan(text: tool?.shortLabel ?? 'Settings', style: TextStyle(fontFamily: kAppFontFamily, fontSize: 9.5, fontWeight: isSel ? FontWeight.w800 : FontWeight.w600, color: fg));
+        tp.text = TextSpan(text: tool?.shortLabel ?? (isObjects ? 'Objects' : 'Settings'), style: TextStyle(fontFamily: kAppFontFamily, fontSize: 9.5, fontWeight: isSel ? FontWeight.w800 : FontWeight.w600, color: fg));
         tp.layout();
         tp.paint(canvas, pos + Offset(-tp.width / 2, 8));
       }
@@ -270,5 +302,6 @@ class _RadialMenuPainter extends CustomPainter {
       old.center != center ||
       old.outerRadius != outerRadius ||
       old.innerRadius != innerRadius ||
-      old.showSettings != showSettings;
+      old.showSettings != showSettings ||
+      old.showObjects != showObjects;
 }

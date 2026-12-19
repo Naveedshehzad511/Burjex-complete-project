@@ -1,8 +1,56 @@
-/// User-drawn chart objects (lines, ray, arrow, rectangle, ellipse, Fibonacci).
+/// User-drawn chart objects: MT5's lines, channels, Gann, Fibonacci, Elliott, shapes, arrows and text.
 /// Anchors are stored in chart space — (time, price) — not pixels, so a drawing
 /// stays pinned to the same bars/levels through pan, zoom and timeframe changes.
 
-enum DrawingType { horizontalLine, trendline, fibRetracement, verticalLine, ray, arrow, rectangle, ellipse }
+enum DrawingType {
+  horizontalLine,
+  trendline,
+  fibRetracement,
+  verticalLine,
+  ray,
+  arrow,
+  rectangle,
+  ellipse,
+  // MT5 objects added later. New values go at the END so saved drawings keep their names.
+  cycleLines,
+  equidistantChannel,
+  regressionChannel,
+  stdDevChannel,
+  pitchfork,
+  gannLine,
+  gannFan,
+  gannGrid,
+  fibTimeZones,
+  fibFan,
+  fibArcs,
+  fibChannel,
+  fibExpansion,
+  elliottImpulse,
+  elliottCorrection,
+  triangle,
+  text,
+  arrowUp,
+  arrowDown,
+  thumbsUp,
+  thumbsDown,
+  checkSign,
+  stopSign,
+}
+
+/// MT5's object groups, in the order its Objects list shows them.
+enum DrawingGroup { lines, channels, gann, fibonacci, elliott, shapes, arrows }
+
+extension DrawingGroupMeta on DrawingGroup {
+  String get label => switch (this) {
+        DrawingGroup.lines => 'Lines',
+        DrawingGroup.channels => 'Channels',
+        DrawingGroup.gann => 'Gann',
+        DrawingGroup.fibonacci => 'Fibonacci',
+        DrawingGroup.elliott => 'Elliott',
+        DrawingGroup.shapes => 'Shapes',
+        DrawingGroup.arrows => 'Arrows & text',
+      };
+}
 
 extension DrawingTypeMeta on DrawingType {
   String get label => switch (this) {
@@ -14,6 +62,29 @@ extension DrawingTypeMeta on DrawingType {
         DrawingType.arrow => 'Arrow',
         DrawingType.rectangle => 'Rectangle',
         DrawingType.ellipse => 'Ellipse',
+        DrawingType.cycleLines => 'Cycle lines',
+        DrawingType.equidistantChannel => 'Equidistant channel',
+        DrawingType.regressionChannel => 'Linear regression channel',
+        DrawingType.stdDevChannel => 'Standard deviation channel',
+        DrawingType.pitchfork => 'Andrews pitchfork',
+        DrawingType.gannLine => 'Gann line',
+        DrawingType.gannFan => 'Gann fan',
+        DrawingType.gannGrid => 'Gann grid',
+        DrawingType.fibTimeZones => 'Fib time zones',
+        DrawingType.fibFan => 'Fib fan',
+        DrawingType.fibArcs => 'Fib arcs',
+        DrawingType.fibChannel => 'Fib channel',
+        DrawingType.fibExpansion => 'Fib expansion',
+        DrawingType.elliottImpulse => 'Elliott impulse wave',
+        DrawingType.elliottCorrection => 'Elliott correction wave',
+        DrawingType.triangle => 'Triangle',
+        DrawingType.text => 'Text',
+        DrawingType.arrowUp => 'Arrow up',
+        DrawingType.arrowDown => 'Arrow down',
+        DrawingType.thumbsUp => 'Thumbs up',
+        DrawingType.thumbsDown => 'Thumbs down',
+        DrawingType.checkSign => 'Check sign',
+        DrawingType.stopSign => 'Stop sign',
       };
 
   String get shortLabel => switch (this) {
@@ -25,10 +96,102 @@ extension DrawingTypeMeta on DrawingType {
         DrawingType.arrow => 'Arrow',
         DrawingType.rectangle => 'Rect',
         DrawingType.ellipse => 'Ellipse',
+        DrawingType.cycleLines => 'Cycles',
+        DrawingType.equidistantChannel => 'Channel',
+        DrawingType.regressionChannel => 'Regression',
+        DrawingType.stdDevChannel => 'StdDev',
+        DrawingType.pitchfork => 'Pitchfork',
+        DrawingType.gannLine => 'Gann line',
+        DrawingType.gannFan => 'Gann fan',
+        DrawingType.gannGrid => 'Gann grid',
+        DrawingType.fibTimeZones => 'Fib time',
+        DrawingType.fibFan => 'Fib fan',
+        DrawingType.fibArcs => 'Fib arcs',
+        DrawingType.fibChannel => 'Fib channel',
+        DrawingType.fibExpansion => 'Fib exp.',
+        DrawingType.elliottImpulse => 'Impulse',
+        DrawingType.elliottCorrection => 'Correction',
+        DrawingType.triangle => 'Triangle',
+        DrawingType.text => 'Text',
+        DrawingType.arrowUp => 'Up',
+        DrawingType.arrowDown => 'Down',
+        DrawingType.thumbsUp => 'Thumbs up',
+        DrawingType.thumbsDown => 'Thumbs down',
+        DrawingType.checkSign => 'Check',
+        DrawingType.stopSign => 'Stop',
       };
 
-  /// Number of taps needed to define the object.
-  int get anchorCount => (this == DrawingType.horizontalLine || this == DrawingType.verticalLine) ? 1 : 2;
+  DrawingGroup get group => switch (this) {
+        DrawingType.horizontalLine ||
+        DrawingType.verticalLine ||
+        DrawingType.trendline ||
+        DrawingType.ray ||
+        DrawingType.arrow ||
+        DrawingType.cycleLines =>
+          DrawingGroup.lines,
+        DrawingType.equidistantChannel ||
+        DrawingType.regressionChannel ||
+        DrawingType.stdDevChannel ||
+        DrawingType.pitchfork =>
+          DrawingGroup.channels,
+        DrawingType.gannLine || DrawingType.gannFan || DrawingType.gannGrid => DrawingGroup.gann,
+        DrawingType.fibRetracement ||
+        DrawingType.fibTimeZones ||
+        DrawingType.fibFan ||
+        DrawingType.fibArcs ||
+        DrawingType.fibChannel ||
+        DrawingType.fibExpansion =>
+          DrawingGroup.fibonacci,
+        DrawingType.elliottImpulse || DrawingType.elliottCorrection => DrawingGroup.elliott,
+        DrawingType.rectangle || DrawingType.ellipse || DrawingType.triangle => DrawingGroup.shapes,
+        DrawingType.text ||
+        DrawingType.arrowUp ||
+        DrawingType.arrowDown ||
+        DrawingType.thumbsUp ||
+        DrawingType.thumbsDown ||
+        DrawingType.checkSign ||
+        DrawingType.stopSign =>
+          DrawingGroup.arrows,
+      };
+
+  /// Placed with one tap (no drag): lines through one point, text and the arrow signs.
+  bool get singlePoint =>
+      this == DrawingType.horizontalLine ||
+      this == DrawingType.verticalLine ||
+      this == DrawingType.text ||
+      isSign;
+
+  /// MT5's arrow / sign objects (one glyph at one point).
+  bool get isSign =>
+      this == DrawingType.arrowUp ||
+      this == DrawingType.arrowDown ||
+      this == DrawingType.thumbsUp ||
+      this == DrawingType.thumbsDown ||
+      this == DrawingType.checkSign ||
+      this == DrawingType.stopSign;
+
+  /// Number of anchor points the object has once placed. Two-point tools are drawn with one touch-drag; tools with
+  /// more points get the rest placed for them from that drag (as MT5 does) and each point can then be dragged.
+  int get anchorCount => switch (this) {
+        _ when singlePoint => 1,
+        DrawingType.pitchfork ||
+        DrawingType.equidistantChannel ||
+        DrawingType.fibChannel ||
+        DrawingType.fibExpansion ||
+        DrawingType.triangle ||
+        DrawingType.elliottCorrection =>
+          3,
+        DrawingType.elliottImpulse => 5,
+        _ => 2,
+      };
+
+  /// Anchors whose price does not matter (only the time is used): the line follows the bars.
+  bool get timeOnly =>
+      this == DrawingType.verticalLine ||
+      this == DrawingType.cycleLines ||
+      this == DrawingType.fibTimeZones ||
+      this == DrawingType.regressionChannel ||
+      this == DrawingType.stdDevChannel;
 
   int get defaultColor => switch (this) {
         DrawingType.horizontalLine => 0xFFFFB74D,
@@ -39,6 +202,23 @@ extension DrawingTypeMeta on DrawingType {
         DrawingType.arrow => 0xFFEF5350,
         DrawingType.rectangle => 0xFFAB47BC,
         DrawingType.ellipse => 0xFF26C6DA,
+        DrawingType.cycleLines => 0xFF90A4AE,
+        DrawingType.equidistantChannel => 0xFF42A5F5,
+        DrawingType.regressionChannel => 0xFF5C6BC0,
+        DrawingType.stdDevChannel => 0xFF7E57C2,
+        DrawingType.pitchfork => 0xFF26C6DA,
+        DrawingType.gannLine || DrawingType.gannFan || DrawingType.gannGrid => 0xFF66BB6A,
+        DrawingType.fibTimeZones ||
+        DrawingType.fibFan ||
+        DrawingType.fibArcs ||
+        DrawingType.fibChannel ||
+        DrawingType.fibExpansion =>
+          0xFF26A69A,
+        DrawingType.elliottImpulse || DrawingType.elliottCorrection => 0xFFFFCA28,
+        DrawingType.triangle => 0xFFFF7043,
+        DrawingType.text => 0xFF2196F3, // blue reads on the light and the dark chart
+        DrawingType.arrowUp || DrawingType.thumbsUp || DrawingType.checkSign => 0xFF26A69A,
+        DrawingType.arrowDown || DrawingType.thumbsDown || DrawingType.stopSign => 0xFFEF5350,
       };
 }
 
@@ -47,6 +227,16 @@ enum DrawingLineStyle { solid, dashed, dotted }
 
 /// Standard Fibonacci retracement levels (0 → 1).
 const List<double> kFibLevels = [0.0, 0.236, 0.382, 0.5, 0.618, 0.786, 1.0];
+
+/// MT5 default levels of the other Fibonacci objects.
+const List<int> kFibTimeZones = [0, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89];
+const List<double> kFibFanLevels = [0.382, 0.5, 0.618, 1.0];
+const List<double> kFibArcLevels = [0.382, 0.5, 0.618];
+const List<double> kFibChannelLevels = [0.0, 0.618, 1.0, 1.618, 2.618];
+const List<double> kFibExpansionLevels = [0.0, 0.618, 1.0, 1.618, 2.618];
+
+/// Gann fan rays as (time units, price units) of the 1x1 line set by the two anchors.
+const List<(int, int)> kGannFanRatios = [(1, 8), (1, 4), (1, 3), (1, 2), (1, 1), (2, 1), (3, 1), (4, 1), (8, 1)];
 
 /// A single (time, price) anchor point in chart space.
 class DrawingAnchor {
@@ -74,6 +264,8 @@ class DrawingObject {
   final bool background; // drawn under the candles
   final String? name; // user name; null = [displayName] default
   final Set<String>? timeframes; // Timeframe names it shows on; null = all
+  final bool hidden; // MT5 Objects list "eye": kept but not drawn
+  final String? text; // Text object's label
 
   const DrawingObject({
     required this.id,
@@ -87,9 +279,12 @@ class DrawingObject {
     this.background = false,
     this.name,
     this.timeframes,
+    this.hidden = false,
+    this.text,
   });
 
-  bool get supportsFill => type == DrawingType.rectangle || type == DrawingType.ellipse;
+  bool get supportsFill =>
+      type == DrawingType.rectangle || type == DrawingType.ellipse || type == DrawingType.triangle;
 
   /// MT5-style object name, e.g. "Rectangle 51738" (number taken from the unique id).
   String get displayName {
@@ -101,7 +296,7 @@ class DrawingObject {
   }
 
   /// Shown on the chart's timeframe [tfName] (a `Timeframe.name`)?
-  bool visibleOn(String tfName) => timeframes == null || timeframes!.contains(tfName);
+  bool visibleOn(String tfName) => !hidden && (timeframes == null || timeframes!.contains(tfName));
 
   DrawingObject copyWith({
     String? id,
@@ -114,6 +309,8 @@ class DrawingObject {
     String? name,
     Set<String>? timeframes,
     bool allTimeframes = false,
+    bool? hidden,
+    String? text,
   }) =>
       DrawingObject(
         id: id ?? this.id,
@@ -127,6 +324,8 @@ class DrawingObject {
         background: background ?? this.background,
         name: name ?? this.name,
         timeframes: allTimeframes ? null : (timeframes ?? this.timeframes),
+        hidden: hidden ?? this.hidden,
+        text: text ?? this.text,
       );
 
   /// Copy with anchor [index] replaced (used by drag-to-move).
@@ -148,10 +347,11 @@ class DrawingObject {
         return 'Fib ${anchors.first.price.toStringAsFixed(digits)} → ${anchors.last.price.toStringAsFixed(digits)}';
       case DrawingType.verticalLine:
         return 'Vertical line';
-      case DrawingType.ray:
-      case DrawingType.arrow:
-      case DrawingType.rectangle:
-      case DrawingType.ellipse:
+      case DrawingType.text:
+        return '"${text ?? ''}" @ ${anchors.first.price.toStringAsFixed(digits)}';
+      default:
+        if (type.timeOnly) return type.label;
+        if (anchors.length == 1) return '${type.label} @ ${anchors.first.price.toStringAsFixed(digits)}';
         return '${type.label} ${anchors.first.price.toStringAsFixed(digits)} → ${anchors.last.price.toStringAsFixed(digits)}';
     }
   }
@@ -168,6 +368,8 @@ class DrawingObject {
         'bg': background,
         if (name != null) 'name': name,
         if (timeframes != null) 'tfs': timeframes!.toList(),
+        if (hidden) 'hidden': true,
+        if (text != null) 'text': text,
       };
 
   factory DrawingObject.fromJson(Map<String, dynamic> j) => DrawingObject(
@@ -187,5 +389,7 @@ class DrawingObject {
         background: j['bg'] as bool? ?? false,
         name: j['name'] as String?,
         timeframes: (j['tfs'] as List?)?.map((e) => e as String).toSet(),
+        hidden: j['hidden'] as bool? ?? false,
+        text: j['text'] as String?,
       );
 }
