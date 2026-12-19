@@ -31,6 +31,26 @@ class TradeSymbol {
   final String? quoteCurrency;
   final bool enabled;
 
+  /// Margin spec, as the engine's `required_margin` uses it: notional x [marginRate] / leverage, or, when
+  /// [marginPercent] is set (> 0), notional x [marginPercent] with no leverage (crypto / metals).
+  final double marginRate;
+  final double? marginPercent;
+
+  /// The symbol's own pip size from its spec, when the server sent one.
+  final double? pipSizeSpec;
+
+  /// One pip in price units (0.0001 for EURUSD, 0.01 for USDJPY): the symbol's spec, else 10 points on
+  /// 3 / 5-digit prices and 1 point otherwise.
+  double get pipSize {
+    final s = pipSizeSpec;
+    if (s != null && s > 0) return s;
+    var p = 1.0;
+    for (var i = 0; i < digits; i++) {
+      p /= 10;
+    }
+    return digits == 3 || digits == 5 ? p * 10 : p;
+  }
+
   /// Admin-configured trading-session windows (day/open/close, UTC). Empty
   /// means "no explicit schedule" — [isSymbolTradableNow] then falls back to
   /// always-open for crypto and the standard forex week for everything else,
@@ -59,6 +79,9 @@ class TradeSymbol {
     this.quoteCurrency,
     required this.enabled,
     this.tradingSessions = const [],
+    this.marginRate = 1,
+    this.marginPercent,
+    this.pipSizeSpec,
   });
 
   static double _d(dynamic v) => v == null ? 0 : double.tryParse(v.toString()) ?? 0;
@@ -93,6 +116,9 @@ class TradeSymbol {
       quoteCurrency: j['quoteCurrency']?.toString(),
       enabled: j['enabled'] ?? true,
       tradingSessions: TradingSessionWindow.listFromJson(j['tradingSessions']),
+      marginRate: j['marginRate'] == null ? 1 : _d(j['marginRate']),
+      marginPercent: j['marginPercent'] == null ? null : _d(j['marginPercent']),
+      pipSizeSpec: _d(j['pipSize']) > 0 ? _d(j['pipSize']) : null,
     );
   }
 

@@ -31,6 +31,10 @@ class Account {
   /// True for a virtual (paper-trading) account — B-book only, real prices.
   final bool isDemo;
 
+  /// The account's own margin-call and stop-out margin levels (%), as the engine applies them.
+  final int marginCallLevel;
+  final int stopOutLevel;
+
   const Account({
     required this.id,
     required this.login,
@@ -51,6 +55,8 @@ class Account {
     this.ownerName,
     this.groupName,
     this.isDemo = false,
+    this.marginCallLevel = 100,
+    this.stopOutLevel = 50,
   });
 
   /// Append this account's group suffix to a canonical symbol for display.
@@ -79,7 +85,11 @@ class Account {
         ownerName: j['ownerName'] as String?,
         groupName: j['groupName'] as String?,
         isDemo: j['isDemo'] == true,
+        marginCallLevel: _i(j['marginCallLevel'], 100),
+        stopOutLevel: _i(j['stopOutLevel'], 50),
       );
+
+  static int _i(dynamic v, int fallback) => v is num ? v.round() : int.tryParse('${v ?? ''}') ?? fallback;
 
   /// Apply a live snapshot pushed over the WebSocket.
   Account withSnapshot(Map<String, dynamic> s) => Account(
@@ -93,6 +103,8 @@ class Account {
         ownerName: ownerName,
         groupName: groupName,
         isDemo: isDemo,
+        marginCallLevel: marginCallLevel,
+        stopOutLevel: stopOutLevel,
       );
 
   // Equity is definitionally balance + credit + floating P/L. The stored

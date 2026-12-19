@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:btrader_core/btrader_core.dart';
 
+import '../state/order_calc.dart';
 import '../state/order_submit.dart';
 import '../widgets/account_panel.dart';
 import '../widgets/big_figure_price.dart';
@@ -35,17 +36,33 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
   bool _oneClick = true;
   bool _busy = false;
 
+  /// How the size is chosen: plain lots, a % of the balance at risk, or a money amount at risk.
+  _SizeMode _sizeMode = _SizeMode.lots;
+  final _risk = TextEditingController(text: '1');
+
   @override
   void initState() {
     super.initState();
     // Keep the last symbol the user was looking at (shared with the chart)
     // instead of defaulting to EURUSD.
     _symbol = widget.symbol ?? ref.read(chartSymbolProvider);
+    // The risk figures follow what is typed.
+    for (final c in [_price, _sl, _tp, _risk]) {
+      c.addListener(_typed);
+    }
+  }
+
+  void _typed() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    for (final c in [_price, _sl, _tp, _risk]) {
+      c.removeListener(_typed);
+    }
     _volCtrl.dispose();
+    _risk.dispose();
     super.dispose();
   }
 
@@ -237,6 +254,8 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
           const SizedBox(width: 8),
           Expanded(child: TextField(controller: _tp, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Take profit'))),
         ]),
+        const SizedBox(height: 10),
+        _riskPanel(spec, q, pending),
         if (_type == OrderType.market)
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
@@ -254,7 +273,182 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
       ]),
     );
   }
+
+  /// Risk calculator: margin, pip value, money at SL / TP and Risk:Reward for the order as typed, and in a
+  /// "Risk %" / "Amount" mode the lot size whose stop-loss loss stays within that risk. Display only: it sets
+  /// the volume field, and the order is still sent only by the client's own BUY / SELL tap.
+  Widget _riskPanel(TradeSymbol? spec, Tick? q, bool pending) {
+    final theme = Theme.of(context);
+    final tc = theme.extension<TradeColors>()!;
+    final hint = theme.hintColor;
+    final acct = ref.watch(activeAccountProvider);
+    final quotes = ref.watch(quotesProvider);
+    final cur = acct?.currency ?? 'USD';
+    double? fx;
+    if (spec != null && acct != null) {
+      fx = quoteToAccountFactor(spec.symbol, acct.currency, quotes) ??
+          ((spec.quoteCurrency ?? '').toUpperCase() == acct.currency.toUpperCase() ? 1.0 : null);
+    }
+    final sl = double.tryParse(_sl.text.trim());
+    final tp = double.tryParse(_tp.text.trim());
+    // Entry: the typed price for a pending order, else the side's live price. The side is the one the stop loss
+    // protects (below the price = BUY); without a stop loss the figures use the ask.
+    String? side;
+    double? entry;
+    if (pending) {
+      entry = double.tryParse(_price.text.trim());
+      if (entry != null && sl != null && sl != entry) side = sl < entry ? 'BUY' : 'SELL';
+    } else if (q != null) {
+      if (sl != null) side = sideForStopLoss(sl: sl, bid: q.bid, ask: q.ask);
+      entry = side == 'SELL' ? q.bid : q.ask;
+    }
+    if (side == null && sl == null && tp != null && entry != null) side = tp > entry ? 'BUY' : 'SELL';
+
+    // Risk modes: the lots come from the risk and the stop loss.
+    String? riskNote;
+    double vol = _volume;
+    if (_sizeMode != _SizeMode.lots) {
+      final typed = double.tryParse(_risk.text.trim());
+      final riskMoney = typed == null
+          ? null
+          : _sizeMode == _SizeMode.riskPct
+              ? (acct == null ? null : acct.balance * typed / 100)
+              : typed;
+      if (riskMoney == null || riskMoney <= 0) {
+        riskNote = _sizeMode == _SizeMode.riskPct ? 'Enter the % of your balance to risk.' : 'Enter the amount to risk.';
+      } else if (sl == null || side == null) {
+        riskNote = 'Set a stop loss — the lot size is worked out from it.';
+      } else if (spec == null || fx == null || entry == null) {
+        riskNote = 'Waiting for the price…';
+      } else {
+        final r = lotsForRisk(
+          risk: riskMoney,
+          entry: entry,
+          sl: sl,
+          contractSize: spec.contractSize,
+          fx: fx,
+          minLot: spec.minLot,
+          maxLot: spec.maxLot,
+          lotStep: spec.lotStep,
+        );
+        if (r != null) {
+          vol = r.lots;
+          if (r.belowMinimum) riskNote = 'Below the minimum lot — ${r.lots.toStringAsFixed(2)} risks more than ${money(riskMoney)} $cur.';
+          if ((vol - _volume).abs() > 1e-9) {
+            // Fill the volume field with the result (after this frame; the order still waits for a tap).
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted && _sizeMode != _SizeMode.lots) _setVolume(vol, spec);
+            });
+          }
+        }
+      }
+    }
+
+    double? margin, pip, atSl, atTp, rr;
+    if (spec != null && fx != null && entry != null && acct != null) {
+      margin = orderMargin(
+          volume: vol,
+          price: entry,
+          contractSize: spec.contractSize,
+          marginRate: spec.marginRate,
+          marginPercent: spec.marginPercent,
+          leverage: acct.leverage,
+          fx: fx);
+      pip = pipValue(volume: vol, contractSize: spec.contractSize, pipSize: spec.pipSize, fx: fx);
+      if (side != null) {
+        if (sl != null) atSl = moneyAt(side: side, volume: vol, entry: entry, price: sl, contractSize: spec.contractSize, fx: fx);
+        if (tp != null) atTp = moneyAt(side: side, volume: vol, entry: entry, price: tp, contractSize: spec.contractSize, fx: fx);
+      }
+      rr = rewardToRisk(entry: entry, sl: sl, tp: tp);
+    }
+
+    Widget fig(String k, String v, {Color? color, Key? key}) => Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(k, style: TextStyle(fontSize: 11, color: hint)),
+            const SizedBox(height: 2),
+            FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(v, key: key, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: color))),
+          ]),
+        );
+    String m(double? v) => v == null ? '—' : '${money(v)} $cur';
+    String signed(double? v) => v == null ? '—' : '${v >= 0 ? '+' : '-'}${money(v.abs())}';
+
+    return Container(
+      key: const ValueKey('risk-panel'),
+      padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: theme.dividerColor.withValues(alpha: 0.4)),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Wrap(spacing: 0, runSpacing: 4, children: [
+          for (final (mode, label) in [(_SizeMode.lots, 'Lots'), (_SizeMode.riskPct, 'Risk %'), (_SizeMode.amount, 'Amount')])
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: ChoiceChip(
+                key: ValueKey('size-${mode.name}'),
+                label: Text(label),
+                visualDensity: VisualDensity.compact,
+                selected: _sizeMode == mode,
+                onSelected: (_) => setState(() {
+                  _sizeMode = mode;
+                  if (mode == _SizeMode.riskPct) _risk.text = '1';
+                  if (mode == _SizeMode.amount) _risk.text = acct == null ? '' : (acct.balance * 0.01).toStringAsFixed(0);
+                }),
+              ),
+            ),
+        ]),
+        if (_sizeMode != _SizeMode.lots)
+          TextField(
+            key: const ValueKey('risk-input'),
+            controller: _risk,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            decoration: InputDecoration(
+              isDense: true,
+              labelText: _sizeMode == _SizeMode.riskPct ? 'Risk (% of balance)' : 'Risk amount',
+              suffixText: _sizeMode == _SizeMode.riskPct ? '%' : cur,
+            ),
+          ),
+        if (_sizeMode == _SizeMode.riskPct && acct != null && double.tryParse(_risk.text.trim()) != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text('= ${money(acct.balance * double.parse(_risk.text.trim()) / 100)} $cur of your balance',
+                style: TextStyle(fontSize: 11.5, color: hint)),
+          ),
+        const SizedBox(height: 10),
+        Row(children: [
+          fig('Volume', vol.toStringAsFixed(2), key: const ValueKey('risk-volume')),
+          fig('Margin', margin == null ? '—' : '≈ ${m(margin)}', key: const ValueKey('risk-margin')),
+          fig('Pip value', m(pip), key: const ValueKey('risk-pip')),
+          fig('Risk : Reward', rr == null ? '—' : '1 : ${rr.toStringAsFixed(rr >= 10 ? 0 : 1)}',
+              color: rr == null ? null : (rr >= 1 ? tc.profit : tc.loss)),
+        ]),
+        if (atSl != null || atTp != null) ...[
+          const SizedBox(height: 8),
+          Row(children: [
+            fig('At stop loss', signed(atSl), color: atSl == null ? null : (atSl < 0 ? tc.loss : tc.profit), key: const ValueKey('risk-at-sl')),
+            fig('At take profit', signed(atTp), color: atTp == null ? null : (atTp < 0 ? tc.loss : tc.profit), key: const ValueKey('risk-at-tp')),
+          ]),
+        ],
+        if (riskNote != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(riskNote, key: const ValueKey('risk-note'), style: TextStyle(fontSize: 12, color: hint)),
+          ),
+        if (spec != null && acct != null && fx == null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text('No conversion rate to $cur for this symbol yet.', style: TextStyle(fontSize: 12, color: hint)),
+          ),
+      ]),
+    );
+  }
 }
+
+enum _SizeMode { lots, riskPct, amount }
 
 class _PriceTile extends StatelessWidget {
   const _PriceTile({required this.label, required this.value, required this.digits, required this.color});
