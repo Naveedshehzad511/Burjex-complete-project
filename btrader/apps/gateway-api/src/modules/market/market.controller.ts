@@ -5,6 +5,8 @@ import { CurrentTenant, CurrentUser } from '../../common/decorators';
 import { CandlesService } from './candles.service';
 import { QuotesService } from './quotes.service';
 import { MoversService } from './movers.service';
+import { MarketInfoService } from './market-info.service';
+import { isNewsMarket } from './market-info.logic';
 import { Timeframe } from './feed.types';
 
 /**
@@ -22,6 +24,7 @@ export class MarketController {
     private readonly candles: CandlesService,
     private readonly quotes: QuotesService,
     private readonly movers: MoversService,
+    private readonly info: MarketInfoService,
   ) {}
 
   @Get('clock')
@@ -59,6 +62,27 @@ export class MarketController {
     const tenantId = t?.id || (await this.quotes.getDefaultTenantId());
     const isAdmin = u?.role === 'SUPER_ADMIN' || u?.role === 'TENANT_ADMIN' || u?.role === 'TENANT_STAFF';
     return this.movers.movers(tenantId, accountId, isAdmin ? undefined : u?.id);
+  }
+
+  @Get('news')
+  @ApiOperation({
+    summary:
+      'Home "News & Events" headlines: TradingView stories read by the server once an hour and served from that copy ' +
+      '(the app never waits on TradingView). Empty items = no copy yet; the app then shows TradingView\'s widget.',
+  })
+  @ApiQuery({ name: 'market', required: false, enum: ['all', 'forex', 'crypto', 'stocks'] })
+  getNews(@Query('market') market?: string) {
+    return this.info.newsFor(isNewsMarket(market) ? market : 'all');
+  }
+
+  @Get('calendar')
+  @ApiOperation({
+    summary:
+      'Home economic calendar (Forex majors, Medium and High impact, yesterday to a week ahead): read from TradingView ' +
+      'once an hour and served from that copy.',
+  })
+  getCalendar() {
+    return this.info.calendarFeed();
   }
 
   @Get('candles')

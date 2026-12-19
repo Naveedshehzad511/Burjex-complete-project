@@ -4,11 +4,12 @@ import { MarketController } from './market.controller';
 import { CandlesService } from './candles.service';
 import { QuotesService } from './quotes.service';
 import { MoversService } from './movers.service';
+import { MarketInfoService } from './market-info.service';
 import { SymbolsModule } from '../symbols/symbols.module';
 
 @Module({
   imports: [JwtModule.register({}), SymbolsModule],
   controllers: [MarketController],
-  providers: [CandlesService, QuotesService, MoversService],
+  providers: [CandlesService, QuotesService, MoversService, MarketInfoService],
 })
 export class MarketModule {}

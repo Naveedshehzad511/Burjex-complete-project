@@ -12,10 +12,9 @@ import '../session/sessions.dart';
 import '../state/live_figures.dart';
 import '../state/movers.dart';
 import '../widgets/account_actions.dart';
-import '../widgets/economic_calendar.dart';
+import '../widgets/market_info.dart';
 import '../widgets/manage_accounts.dart';
 import '../widgets/market_movers.dart';
-import '../widgets/market_news.dart';
 import '../widgets/portal_drawer.dart';
 import '../state/crypto_policy.dart';
 import '../widgets/portal_ui.dart';
@@ -311,8 +310,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               // wait for it. (Order: account list, Top Gainers, Top Losers, Major News / Events calendar, Market news.)
               const MoversSection(side: MoversSide.gainers),
               const MoversSection(side: MoversSide.losers),
-              const EconomicCalendarSection(),
-              const MarketNewsSection(),
+              // Drawn by the app from the platform's own hourly copy; each falls back to TradingView's widget
+              // only when there is no copy at all.
+              const CalendarFeedSection(),
+              const NewsFeedSection(),
             ],
           ),
         ),
@@ -592,43 +593,59 @@ class _ModeSwitch extends StatelessWidget {
   final bool demo;
   final ValueChanged<bool> onChanged;
 
+  // A slim, left-aligned pill: the chosen side is a soft tint with a small status dot (green for Real, violet for Demo).
+  static const _realDot = Color(0xFF16A34A);
+  static const _demoDot = Color(0xFF7C3AED);
+
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    final border = dark ? const Color(0xFF2A3A52) : const Color(0xFFDDE3EC);
     Widget seg(String label, bool value) {
       final on = demo == value;
-      return Expanded(
-        child: Semantics(
-          button: true,
-          selected: on,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => onChanged(value),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              padding: const EdgeInsets.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                color: on ? (dark ? const Color(0xFF26364D) : Colors.white) : Colors.transparent,
-                borderRadius: BorderRadius.circular(11),
-                boxShadow: on ? const [BoxShadow(color: Color(0x14000000), blurRadius: 4, offset: Offset(0, 1))] : null,
-              ),
-              alignment: Alignment.center,
-              child: Text(label,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: on ? FontWeight.w800 : FontWeight.w600,
-                    color: on ? null : Theme.of(context).hintColor,
-                  )),
+      final dot = value ? _demoDot : _realDot;
+      return Semantics(
+        button: true,
+        selected: on,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () => onChanged(value),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            decoration: BoxDecoration(
+              color: on ? dot.withValues(alpha: dark ? 0.22 : 0.10) : Colors.transparent,
+              borderRadius: BorderRadius.circular(999),
             ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              if (on) ...[
+                Container(width: 6, height: 6, decoration: BoxDecoration(color: dot, shape: BoxShape.circle)),
+                const SizedBox(width: 6),
+              ],
+              Text(label,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    letterSpacing: 0.2,
+                    fontWeight: on ? FontWeight.w700 : FontWeight.w500,
+                    color: on ? (dark ? Colors.white : dot) : theme.hintColor,
+                  )),
+            ]),
           ),
         ),
       );
     }
 
-    return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(color: dark ? const Color(0xFF131C29) : const Color(0xFFE2E8F0), borderRadius: BorderRadius.circular(14)),
-      child: Row(children: [seg('Real', false), seg('Demo', true)]),
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Container(
+        padding: const EdgeInsets.all(2),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: border),
+        ),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [seg('Real', false), seg('Demo', true)]),
+      ),
     );
   }
 }

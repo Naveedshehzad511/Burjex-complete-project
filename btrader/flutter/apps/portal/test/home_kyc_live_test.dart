@@ -34,8 +34,9 @@ class _Api extends ApiClient {
   Future<dynamic> get(String path, {Map<String, dynamic>? query}) async => <dynamic>[];
 }
 
-const _pending = 'KYC is pending — complete it to unlock withdrawals.';
-const _rejected = 'KYC was rejected — resubmit your documents to unlock withdrawals.';
+// The navy KYC strip on Home: its second line names what to do.
+const _pending = 'Complete KYC to unlock withdrawals';
+const _rejected = 'Resubmit your documents to unlock withdrawals';
 
 Future<(ProviderContainer, _Adapter)> _mount(WidgetTester t) async {
   SharedPreferences.setMockInitialValues({kCrmTokenKey: 'crm-token'});
