@@ -2446,25 +2446,27 @@ class _CandlePainter extends CustomPainter {
     // candles); Ask is the same live quote's ask leg. Colour-coded like the
     // SELL / BUY panels so the two read apart at a glance, with the gap
     // between them tracking the real spread live.
+    // MT5 Android look: thin SOLID lines, flat square price boxes with regular-weight text,
+    // Ask painted first so the Bid box sits on top of it when the spread is tight.
+    final askPx = askPrice;
+    if (askPx != null) {
+      final askY = y(askPx);
+      if (askY >= priceTop && askY <= priceTop + chartH) {
+        _hline(canvas, askY, chartW, ask, width: 0.8);
+        _quoteTag(canvas, chartW, askY, askPx.toStringAsFixed(digits), ask);
+      }
+    }
     final bidPx = livePrice ?? candles.last.c;
     final bidY = y(bidPx);
     if (bidY >= priceTop && bidY <= priceTop + chartH) {
-      _hline(canvas, bidY, chartW, bid, dashed: true, width: 0.5); // MT5-thin (was 1)
-      _tag(canvas, chartW, bidY, bidPx.toStringAsFixed(digits), bid, bold: true);
+      _hline(canvas, bidY, chartW, bid, width: 0.8);
+      _quoteTag(canvas, chartW, bidY, bidPx.toStringAsFixed(digits), bid);
       final cd = countdown;
       if (cd != null) {
         final t = _TextCache.get(cd, _kPriceFont, bid, FontWeight.w700);
         // Above the line, or below it when the line is at the very top of the chart.
         final above = bidY - t.height - 3 >= priceTop;
         t.paint(canvas, Offset(chartW - t.width - 4, above ? bidY - t.height - 3 : bidY + 3));
-      }
-    }
-    final askPx = askPrice;
-    if (askPx != null) {
-      final askY = y(askPx);
-      if (askY >= priceTop && askY <= priceTop + chartH) {
-        _hline(canvas, askY, chartW, ask, dashed: true, width: 0.5);
-        _tag(canvas, chartW, askY, askPx.toStringAsFixed(digits), ask, bold: true);
       }
     }
 
@@ -3102,6 +3104,15 @@ class _CandlePainter extends CustomPainter {
     final rect = Rect.fromLTWH(chartW + 1, yy - t.height / 2 - 2, axisW - 2, t.height + 4);
     c.drawRRect(RRect.fromRectAndRadius(rect, const Radius.circular(3)), Paint()..color = color);
     t.paint(c, Offset(chartW + 5, yy - t.height / 2));
+  }
+
+  /// MT5-style live quote box on the price axis: flat, square, filled with the line colour,
+  /// white regular-weight price, spanning the whole axis width.
+  void _quoteTag(Canvas c, double chartW, double yy, String txt, Color color) {
+    final t = _TextCache.get(txt, _kPriceFont, Colors.white, FontWeight.w500);
+    final rect = Rect.fromLTWH(chartW, yy - t.height / 2 - 2, axisW, t.height + 4);
+    c.drawRect(rect, Paint()..color = color);
+    t.paint(c, Offset(chartW + 4, yy - t.height / 2));
   }
 
   @override
