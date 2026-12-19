@@ -1,3 +1,4 @@
+import '../widgets/symbol_icon.dart';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -315,6 +316,8 @@ class _QuoteRow extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // The symbol's icon: both flags of a pair, a metal coin, the coin's logo, oil, an index's country.
+          Padding(padding: const EdgeInsets.only(top: 10, right: 10), child: SymbolIcon(display, klass: symbol.klass, size: 34)),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tick == null ? '' : pct(changePct),

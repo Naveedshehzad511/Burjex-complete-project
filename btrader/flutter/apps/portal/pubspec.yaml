@@ -53,3 +53,5 @@ flutter:
   assets:
     - assets/sounds/
     - assets/branding/
+    - assets/symbols/flags/
+    - assets/symbols/crypto/

@@ -1,3 +1,4 @@
+import 'symbol_icon.dart';
 import 'package:btrader_core/btrader_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -153,10 +154,7 @@ class _MoverCard extends StatelessWidget {
     final color = up ? (dark ? const Color(0xFF2ECC71) : const Color(0xFF16A34A)) : tc.loss;
     final hint = Theme.of(context).hintColor;
     final pct = '${up ? '+' : ''}${mover.changePct.toStringAsFixed(2)}%';
-    // A white card: a round badge (the symbol's first letters, coloured by category) and the symbol, the price large,
-    // the day's change underneath in green or red.
-    final badge = _badgeColor(mover.category, mover.symbol);
-    final letters = mover.symbol.replaceAll(RegExp(r'[^A-Za-z]'), '');
+    // A white card: the symbol's icon (as on Quotes) and the symbol, the price large, the day's change underneath.
     return Container(
       padding: EdgeInsets.fromLTRB(14 * scale, 12, 14 * scale, 12),
       decoration: BoxDecoration(
@@ -168,19 +166,7 @@ class _MoverCard extends StatelessWidget {
         Row(children: [
           Tooltip(
             message: _categoryLabel(mover.category),
-            child: Container(
-              width: 30 * scale,
-              height: 30 * scale,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(color: badge, shape: BoxShape.circle),
-              child: Padding(
-                padding: const EdgeInsets.all(3),
-                child: FittedBox(
-                  child: Text(letters.length >= 3 ? letters.substring(0, 3).toUpperCase() : (letters.isEmpty ? '•' : letters.toUpperCase()),
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 11)),
-                ),
-              ),
-            ),
+            child: SymbolIcon(mover.symbol, klass: mover.category, size: 30 * scale),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -208,16 +194,6 @@ class _MoverCard extends StatelessWidget {
       ]),
     );
   }
-}
-
-/// Badge colour of a mover: gold for metals, orange for crypto, a fixed colour per symbol otherwise.
-Color _badgeColor(String category, String symbol) {
-  final c = category.toUpperCase();
-  final s = symbol.toUpperCase();
-  if (s.startsWith('XAU') || s.startsWith('XAG') || c.contains('METAL') || c == 'COMMODITIES') return const Color(0xFFB8860B);
-  if (c.contains('CRYPTO') || s.startsWith('BTC') || s.startsWith('ETH')) return const Color(0xFFE8850C);
-  const palette = [Color(0xFF1E40AF), Color(0xFF0F766E), Color(0xFF7C3AED), Color(0xFFBE185D), Color(0xFF0369A1), Color(0xFF15803D)];
-  return palette[s.codeUnits.fold<int>(0, (a, b) => a + b) % palette.length];
 }
 
 /// Placeholder cards while the first answer is on its way (the rest of Home is already usable).
