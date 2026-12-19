@@ -526,7 +526,7 @@ class _TextCache {
     _trim();
     return _m[key] = TextPainter(
       textDirection: TextDirection.ltr,
-      text: TextSpan(text: text, style: TextStyle(fontFamily: kClientFontFamily, color: color, fontSize: size, fontWeight: weight)),
+      text: TextSpan(text: text, style: TextStyle(fontFamily: kAppFontFamily, color: color, fontSize: size, fontWeight: weight)),
     )..layout();
   }
 
@@ -2045,7 +2045,7 @@ class _LevelsPainter extends CustomPainter {
       final labelText = lv.labelFor?.call(price) ?? lv.label;
       if (lv.boxed) {
         if (labels.tryTake(yy - 8, yy + 8)) {
-          final lt = _TextCache.rich('b|$labelText', () => TextSpan(text: ' $labelText ', style: const TextStyle(fontFamily: kClientFontFamily, color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700)));
+          final lt = _TextCache.rich('b|$labelText', () => TextSpan(text: ' $labelText ', style: const TextStyle(fontFamily: kAppFontFamily, color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700)));
           final rr = Rect.fromLTWH(2, yy - 8, lt.width, 16);
           canvas.drawRRect(RRect.fromRectAndRadius(rr, const Radius.circular(3)), Paint()..color = lv.color);
           lt.paint(canvas, Offset(2, yy - 6));
@@ -2053,7 +2053,7 @@ class _LevelsPainter extends CustomPainter {
       } else if (labels.tryTake(yy - labelH - 1, yy)) {
         // Inline MT5 label: coloured text sitting just above its own line, no box. A soft halo in the
         // chart background keeps the text readable over candles.
-        final labelStyle = TextStyle(fontFamily: kClientFontFamily, color: lv.textColor ?? lv.color, fontSize: 11, fontWeight: FontWeight.w600, shadows: [Shadow(color: surface, blurRadius: 3), Shadow(color: surface, blurRadius: 3)]);
+        final labelStyle = TextStyle(fontFamily: kAppFontFamily, color: lv.textColor ?? lv.color, fontSize: 11, fontWeight: FontWeight.w600, shadows: [Shadow(color: surface, blurRadius: 3), Shadow(color: surface, blurRadius: 3)]);
         final split = lv.plColor == null ? -1 : labelText.lastIndexOf(', ');
         final it = _TextCache.rich(
           'i|${lv.color.toARGB32()}|${lv.textColor?.toARGB32()}|${surface.toARGB32()}|${lv.plColor?.toARGB32()}|$split|$labelText',
@@ -2498,7 +2498,7 @@ class _CandlePainter extends CustomPainter {
           textDirection: TextDirection.ltr,
           text: TextSpan(
             text: chartTimeLabel(DateTime.fromMillisecondsSinceEpoch(guideTime! * 1000), tf),
-            style: TextStyle(fontFamily: kClientFontFamily, color: surface, fontSize: 10, fontWeight: FontWeight.w600),
+            style: TextStyle(fontFamily: kAppFontFamily, color: surface, fontSize: 10, fontWeight: FontWeight.w600),
           ),
         )..layout();
         final left = (gx - tp.width / 2 - 4).clamp(0.0, math.max(0.0, chartW - tp.width - 8)).toDouble();
@@ -2527,7 +2527,7 @@ class _CandlePainter extends CustomPainter {
           '${chartTimeLabel(k.date, tf)}';
       final ip = TextPainter(
         textDirection: TextDirection.ltr,
-        text: TextSpan(text: info, style: TextStyle(fontFamily: kClientFontFamily, color: onSurface, fontSize: 10, height: 1.3)),
+        text: TextSpan(text: info, style: TextStyle(fontFamily: kAppFontFamily, color: onSurface, fontSize: 10, height: 1.3)),
       )..layout();
       // Below the symbol caption (top-left), so the two never overlap.
       final box = Rect.fromLTWH(6, 66, ip.width + 12, ip.height + 8);
@@ -2735,7 +2735,7 @@ class _CandlePainter extends CustomPainter {
           canvas.drawPath(style == DrawingLineStyle.solid ? lpath : _dashPath(lpath, style, lp.strokeWidth), lp);
           tpF.text = TextSpan(
             text: '${(lv * 100).toStringAsFixed(1)}  ${p.toStringAsFixed(digits)}',
-            style: TextStyle(fontFamily: kClientFontFamily, color: color, fontSize: 8.5),
+            style: TextStyle(fontFamily: kAppFontFamily, color: color, fontSize: 8.5),
           );
           tpF.layout();
           tpF.paint(canvas, Offset(left + 2, yy - 10));
@@ -2750,7 +2750,7 @@ class _CandlePainter extends CustomPainter {
           textDirection: TextDirection.ltr,
           text: TextSpan(
             text: (text == null || text.isEmpty) ? 'Text' : text,
-            style: TextStyle(fontFamily: kClientFontFamily, color: color, fontSize: 10.0 + width.clamp(1, 5) * 2, fontWeight: FontWeight.w600),
+            style: TextStyle(fontFamily: kAppFontFamily, color: color, fontSize: 10.0 + width.clamp(1, 5) * 2, fontWeight: FontWeight.w600),
           ),
         )..layout(maxWidth: math.max(40, chartW - o.dx));
         tp.paint(canvas, o - Offset(0, tp.height / 2));
@@ -2794,7 +2794,7 @@ class _CandlePainter extends CustomPainter {
         if (shape.labels.isNotEmpty) {
           final tpL = TextPainter(textDirection: TextDirection.ltr);
           for (final (at, txt) in shape.labels) {
-            tpL.text = TextSpan(text: txt, style: TextStyle(fontFamily: kClientFontFamily, color: color, fontSize: 8.5));
+            tpL.text = TextSpan(text: txt, style: TextStyle(fontFamily: kAppFontFamily, color: color, fontSize: 8.5));
             tpL.layout();
             tpL.paint(canvas, at);
           }
@@ -2888,7 +2888,7 @@ class _CandlePainter extends CustomPainter {
       _hlineFaint(canvas, gy, chartW, text);
       final gt = TextPainter(
         textDirection: TextDirection.ltr,
-        text: TextSpan(text: g.toStringAsFixed(0), style: TextStyle(fontFamily: kClientFontFamily, color: text, fontSize: 8)),
+        text: TextSpan(text: g.toStringAsFixed(0), style: TextStyle(fontFamily: kAppFontFamily, color: text, fontSize: 8)),
       )..layout();
       gt.paint(canvas, Offset(chartW + 2, gy - 5));
     }
@@ -2953,14 +2953,14 @@ class _CandlePainter extends CustomPainter {
     // Pane header label.
     final ht = TextPainter(
       textDirection: TextDirection.ltr,
-      text: TextSpan(text: ind.label.isEmpty ? ind.type.shortName : ind.label, style: TextStyle(fontFamily: kClientFontFamily, color: text, fontSize: 9.5, fontWeight: FontWeight.w600)),
+      text: TextSpan(text: ind.label.isEmpty ? ind.type.shortName : ind.label, style: TextStyle(fontFamily: kAppFontFamily, color: text, fontSize: 9.5, fontWeight: FontWeight.w600)),
     )..layout();
     ht.paint(canvas, Offset(4, top + 2));
 
     // Right-axis: hi / lo (fixed-range panes also show the midpoint).
     final tp = TextPainter(textDirection: TextDirection.ltr);
     void axisLabel(double v, double atY) {
-      tp.text = TextSpan(text: _oscNum(v), style: TextStyle(fontFamily: kClientFontFamily, color: text, fontSize: 8));
+      tp.text = TextSpan(text: _oscNum(v), style: TextStyle(fontFamily: kAppFontFamily, color: text, fontSize: 8));
       tp.layout();
       tp.paint(canvas, Offset(chartW + 4, atY - 4));
     }

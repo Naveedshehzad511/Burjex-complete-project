@@ -713,8 +713,7 @@ class _DetailRow extends StatelessWidget {
                 text: shown,
                 style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    // Account numbers and wallet addresses: the app font with even-width digits.
-                    fontFeatures: mono ? const [FontFeature.tabularFigures()] : null,
+                    fontFamily: mono ? 'monospace' : null,
                     fontSize: mono ? 12.5 : null)),
           ])),
         ),

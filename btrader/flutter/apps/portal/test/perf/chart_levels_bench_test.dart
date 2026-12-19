@@ -47,7 +47,7 @@ List<ChartLevel> levels(int trades, double spread) {
 
 Widget host(Widget chart) => MaterialApp(
       key: UniqueKey(),
-      theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
+      theme: AppTheme.dark(Branding.fallback),
       home: Scaffold(body: SizedBox(width: 420, height: 700, child: chart)),
     );
 

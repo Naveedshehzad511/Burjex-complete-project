@@ -51,15 +51,10 @@ class TradeColors extends ThemeExtension<TradeColors> {
 /// a canvas (TextPainter) does not inherit the theme and must name it itself.
 const String kAppFontFamily = 'packages/btrader_core/Roboto';
 
-/// The client app's font: Open Sans (Steve Matteson), the variable build bundled in this package (pubspec.yaml).
-/// The staff apps keep [kAppFontFamily]; the client app passes this to [AppTheme.light] / [AppTheme.dark] and names
-/// it on text it paints itself.
-const String kClientFontFamily = 'packages/btrader_core/OpenSans';
-
 /// Builds light and dark Material 3 themes seeded from the tenant's brand color,
 /// so every broker brand gets its own look with one source of truth.
 class AppTheme {
-  static ThemeData _base(Brightness b, Branding brand, String fontFamily) {
+  static ThemeData _base(Brightness b, Branding brand) {
     final isDark = b == Brightness.dark;
     final bg = isDark ? const Color(0xFF0B0F17) : const Color(0xFFFFFFFF);
     final onBg = isDark ? const Color(0xFFE6E9F0) : const Color(0xFF11141A);
@@ -81,7 +76,7 @@ class AppTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: bg,
       dividerColor: divider,
-      fontFamily: fontFamily,
+      fontFamily: kAppFontFamily,
       extensions: <ThemeExtension<dynamic>>[
         TradeColors(
           // Unified scheme: BLUE = positive, RED = negative (everywhere).
@@ -119,6 +114,6 @@ class AppTheme {
     );
   }
 
-  static ThemeData light(Branding brand, {String fontFamily = kAppFontFamily}) => _base(Brightness.light, brand, fontFamily);
-  static ThemeData dark(Branding brand, {String fontFamily = kAppFontFamily}) => _base(Brightness.dark, brand, fontFamily);
+  static ThemeData light(Branding brand) => _base(Brightness.light, brand);
+  static ThemeData dark(Branding brand) => _base(Brightness.dark, brand);
 }

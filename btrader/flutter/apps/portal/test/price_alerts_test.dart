@@ -88,7 +88,7 @@ Future<(_Api, ProviderContainer)> _pump(WidgetTester t, Widget home,
   c.read(quotesProvider.notifier).set(const Tick(symbol: 'EURUSD', bid: 1.1, ask: 1.1002, ts: 0));
   await t.pumpWidget(UncontrolledProviderScope(
     container: c,
-    child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: home),
+    child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: home),
   ));
   for (var i = 0; i < 6; i++) {
     await t.pump(const Duration(milliseconds: 100));

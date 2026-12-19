@@ -23,7 +23,7 @@ Future<void> _open(WidgetTester t, Size size, {bool dark = true, List<Override> 
   await t.pumpWidget(ProviderScope(
     overrides: overrides,
     child: MaterialApp(
-      theme: dark ? AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily) : AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily),
+      theme: dark ? AppTheme.dark(Branding.fallback) : AppTheme.light(Branding.fallback),
       home: Scaffold(
         key: _key,
         drawer: const PortalDrawer(),
@@ -37,11 +37,12 @@ Future<void> _open(WidgetTester t, Size size, {bool dark = true, List<Override> 
 }
 
 /// The test runner's default font (Ahem) draws every glyph as a full-width square, which says
-/// nothing about whether a label fits. Load the Open Sans the app bundles so widths are honest.
+/// nothing about whether a label fits. Load the Roboto the app bundles (every weight) so widths are honest.
 Future<void> _loadRoboto() async {
-  final loader = FontLoader(kClientFontFamily)
-    ..addFont(rootBundle.load('packages/btrader_core/fonts/OpenSans-Variable.ttf'))
-    ..addFont(rootBundle.load('packages/btrader_core/fonts/OpenSans-Italic-Variable.ttf'));
+  final loader = FontLoader(kAppFontFamily);
+  for (final f in ['Regular', 'Medium', 'SemiBold', 'Bold', 'ExtraBold']) {
+    loader.addFont(rootBundle.load('packages/btrader_core/fonts/Roboto-$f.ttf'));
+  }
   await loader.load();
 }
 
@@ -74,7 +75,7 @@ void main() {
     expect(PortalDrawer.widthFor(1366), 320, reason: 'desktop: capped, not a half-screen slab');
     expect(PortalDrawer.widthFor(820), 320);
     expect(PortalDrawer.widthFor(560), 280, reason: 'exactly half where it fits the limits');
-    expect(PortalDrawer.widthFor(390), 256, reason: 'phone: half would clip labels, so the floor applies');
+    expect(PortalDrawer.widthFor(390), 236, reason: 'phone: half would clip labels, so the floor applies');
     expect(PortalDrawer.widthFor(240), closeTo(216, 0.001));
   });
 

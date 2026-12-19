@@ -17,7 +17,7 @@ void main() {
     addTearDown(t.view.reset);
     final got = <double>[];
     await t.pumpWidget(MaterialApp(
-      theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
+      theme: AppTheme.dark(Branding.fallback),
       home: Scaffold(
         body: SizedBox(
           width: 420,

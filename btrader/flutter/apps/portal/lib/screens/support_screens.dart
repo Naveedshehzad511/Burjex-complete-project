@@ -255,7 +255,7 @@ class _TicketCard extends ConsumerWidget {
             ]),
             const SizedBox(height: 6),
             Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('${ticket['ticket_number'] ?? ''}', style: const TextStyle(fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
+              Text('${ticket['ticket_number'] ?? ''}', style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
               _Chip('${ticket['priority_label'] ?? priority}', _priorityColor(priority)),
               Text('${ticket['category_label'] ?? ''}', style: const TextStyle(fontSize: 12)),
             ]),
@@ -496,7 +496,7 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
                   Text('${ticket['subject'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   const SizedBox(height: 6),
                   Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text('${ticket['ticket_number'] ?? ''}', style: const TextStyle(fontSize: 12, fontFeatures: [FontFeature.tabularFigures()])),
+                    Text('${ticket['ticket_number'] ?? ''}', style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
                     _Chip('${ticket['status_label'] ?? status}', _statusColor(status)),
                     _Chip('${ticket['priority_label'] ?? priority}', _priorityColor(priority)),
                     Text('${ticket['category_label'] ?? ''}', style: const TextStyle(fontSize: 12)),

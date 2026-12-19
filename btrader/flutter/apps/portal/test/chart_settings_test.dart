@@ -105,7 +105,7 @@ void main() {
     addTearDown(c.dispose);
     await tester.pumpWidget(UncontrolledProviderScope(
       container: c,
-      child: MaterialApp(theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily), home: const ChartSettingsScreen()),
+      child: MaterialApp(theme: AppTheme.dark(Branding.fallback), home: const ChartSettingsScreen()),
     ));
     await tester.pump();
     final free = find.byKey(const ValueKey('cs-free-movement'));

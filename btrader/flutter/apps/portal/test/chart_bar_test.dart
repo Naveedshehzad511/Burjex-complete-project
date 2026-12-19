@@ -34,7 +34,7 @@ void main() {
   testWidgets('bar chart renders without errors and differs from candles', (t) async {
     final key = GlobalKey();
     Widget host(ChartType type) => MaterialApp(
-          theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
+          theme: AppTheme.dark(Branding.fallback),
           home: Scaffold(
             body: RepaintBoundary(
               key: key,
@@ -72,7 +72,7 @@ void main() {
         Candle(t: 1700000000 ~/ 1800 * 1800 - (399 - i) * 1800, o: 1.1 + (i % 7) * 0.0002, h: 1.1005 + (i % 7) * 0.0002, l: 1.0995 + (i % 7) * 0.0002, c: 1.1 + ((i + 3) % 7) * 0.0002, v: 1)
     ];
     Widget host(bool on) => MaterialApp(
-          theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
+          theme: AppTheme.dark(Branding.fallback),
           home: Scaffold(
             body: RepaintBoundary(
               key: key,
@@ -107,7 +107,7 @@ void main() {
   testWidgets('closed frame: the top line stops at the price axis', (t) async {
     final key = GlobalKey();
     Widget host(bool closed) => MaterialApp(
-          theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
+          theme: AppTheme.dark(Branding.fallback),
           home: Scaffold(
             body: RepaintBoundary(
               key: key,
@@ -155,7 +155,7 @@ void main() {
       final cs = _bars(120);
       final tapped = <(String, bool)>[];
       Widget host(List<ChartTrade> trades) => MaterialApp(
-            theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
+            theme: AppTheme.dark(Branding.fallback),
             home: Scaffold(
               body: RepaintBoundary(
                 key: key,
@@ -258,7 +258,7 @@ void main() {
         digits: 5,
       );
       await t.pumpWidget(MaterialApp(
-        theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
+        theme: AppTheme.dark(Branding.fallback),
         home: Scaffold(body: SizedBox(width: 412, height: 700, child: CandleChart(candles: cs, digits: 5, tf: Timeframe.m5, viewKey: 'old', trades: [old]))),
       ));
       final sw = Stopwatch()..start();

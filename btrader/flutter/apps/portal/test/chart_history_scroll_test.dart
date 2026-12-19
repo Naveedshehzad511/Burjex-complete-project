@@ -21,7 +21,7 @@ List<Candle> bars(int n, {int skipNewest = 0}) {
 }
 
 Widget host(Widget chart, {Key? boundary}) => MaterialApp(
-      theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
+      theme: AppTheme.dark(Branding.fallback),
       home: Scaffold(
         body: RepaintBoundary(key: boundary, child: SizedBox(width: 420, height: 600, child: chart)),
       ),

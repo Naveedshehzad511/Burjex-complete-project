@@ -50,7 +50,7 @@ Future<void> _pump(WidgetTester t) async {
   c.read(quotesProvider.notifier).set(_q);
   await t.pumpWidget(UncontrolledProviderScope(
     container: c,
-    child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: const NewOrderScreen(symbol: 'EURUSD')),
+    child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: const NewOrderScreen(symbol: 'EURUSD')),
   ));
   for (var i = 0; i < 5; i++) {
     await t.pump(const Duration(milliseconds: 50));

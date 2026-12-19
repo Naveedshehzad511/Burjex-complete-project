@@ -70,7 +70,7 @@ Future<({_FakeApi api, ProviderContainer c})> _open(WidgetTester t, List<Map<Str
   c.read(quotesProvider.notifier).set(const Tick(symbol: 'EURUSD', bid: 1.1000, ask: 1.1002, ts: 0));
   await t.pumpWidget(UncontrolledProviderScope(
     container: c,
-    child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: const TradeScreen()),
+    child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: const TradeScreen()),
   ));
   for (var i = 0; i < 6; i++) {
     await t.pump(const Duration(milliseconds: 50));

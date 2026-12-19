@@ -92,7 +92,7 @@ void main() {
       await t.pumpWidget(UncontrolledProviderScope(
         key: UniqueKey(),
         container: c,
-        child: MaterialApp(theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily), home: const ChartsScreen()),
+        child: MaterialApp(theme: AppTheme.dark(Branding.fallback), home: const ChartsScreen()),
       ));
       for (var i = 0; i < 8; i++) {
         await t.pump(const Duration(milliseconds: 100));

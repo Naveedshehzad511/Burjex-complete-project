@@ -19,7 +19,7 @@ Future<void> _openDrawer(WidgetTester t) async {
   await t.pumpWidget(ProviderScope(
     overrides: [ibStateProvider.overrideWith((ref) async => IbState.approved)],
     child: MaterialApp(
-      theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily),
+      theme: AppTheme.light(Branding.fallback),
       home: Scaffold(key: _key, drawer: const PortalDrawer(), body: const SizedBox()),
     ),
   ));

@@ -107,7 +107,7 @@ Future<_Harness> _pumpChart(WidgetTester t, Size size, {void Function(_FakeApi a
   c.read(quotesProvider.notifier).set(const Tick(symbol: 'GBPUSD', bid: 1.30000, ask: 1.30020, ts: 0));
   await t.pumpWidget(UncontrolledProviderScope(
     container: c,
-    child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: const ChartsScreen()),
+    child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: const ChartsScreen()),
   ));
   for (var i = 0; i < 6; i++) {
     await t.pump(const Duration(milliseconds: 100));
