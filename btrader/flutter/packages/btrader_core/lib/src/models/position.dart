@@ -23,6 +23,10 @@ class Position {
   final DateTime? closedAt;
   final String? comment;
 
+  /// Server-side trailing stop distance / break-even trigger, in points; null = off.
+  final int? trailingPoints;
+  final int? breakEvenPoints;
+
   const Position({
     required this.id,
     required this.accountId,
@@ -43,7 +47,14 @@ class Position {
     this.closePrice,
     this.closedAt,
     this.comment,
+    this.trailingPoints,
+    this.breakEvenPoints,
   });
+
+  static int? _in(dynamic v) {
+    final n = v == null ? null : int.tryParse(v.toString());
+    return n == null || n <= 0 ? null : n;
+  }
 
   static double _d(dynamic v) => v == null ? 0 : double.tryParse(v.toString()) ?? 0;
   static double? _dn(dynamic v) => v == null ? null : double.tryParse(v.toString());
@@ -71,6 +82,8 @@ class Position {
       closePrice: _dn(j['closePrice']),
       closedAt: DateTime.tryParse('${j['closedAt'] ?? ''}'),
       comment: j['comment'] is String ? j['comment'] as String : null,
+      trailingPoints: _in(j['trailingPoints']),
+      breakEvenPoints: _in(j['breakEvenPoints']),
     );
   }
 
@@ -118,5 +131,6 @@ class Position {
         tpPrice: identical(tpPrice, _keep) ? this.tpPrice : tpPrice as double?,
         profit: profit ?? this.profit, swap: swap, symbol: symbol, digits: digits, openedAt: openedAt,
         commission: commission, marginUsed: marginUsed, closePrice: closePrice, closedAt: closedAt, comment: comment,
+        trailingPoints: trailingPoints, breakEvenPoints: breakEvenPoints,
       );
 }

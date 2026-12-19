@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:btrader_core/btrader_core.dart';
 
 import '../widgets/margin_warning.dart';
+import '../widgets/trailing_stop_sheet.dart';
 import '../widgets/ios_glass.dart';
 import '../widgets/state_views.dart';
 import '../nav.dart';
@@ -303,6 +304,16 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
               onTap: () {
                 Navigator.pop(ctx);
                 _modify(context, ref, p, refresh);
+              },
+            ),
+            if (!readonly) ListTile(
+              key: const Key('position-menu-trailing'),
+              leading: const Icon(Icons.trending_up_rounded),
+              title: const Text('Trailing stop / Break-even'),
+              subtitle: Text(trailingSummary(p)),
+              onTap: () {
+                Navigator.pop(ctx);
+                showTrailingStopSheet(context, p, digits: p.digits, onSaved: refresh);
               },
             ),
             if (!readonly) ListTile(
