@@ -9,6 +9,7 @@ import * as crypto from 'crypto';
 import { prisma } from '@btrader/db';
 import { maybeApplySwaps } from './swap-accrual';
 import { autoHedgeSweep } from './auto-hedge';
+import { priceAlertSweep } from './price-alerts';
 
 const REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6380';
 
@@ -24,7 +25,20 @@ async function main() {
   setInterval(() => autoHedgeSweep(redis).catch((e) => console.error('[autohedge]', e?.message)), autoHedgeSec * 1000);
   console.log(`[trading-engine] auto net-hedge sweep every ${autoHedgeSec}s (matching is Rust)`);
 
-  console.log('[trading-engine] running (swaps + outbox + autohedge; no tick matching)');
+  // Price alerts: one sweep at a time (a slow database never stacks sweeps up).
+  let alertsBusy = false;
+  setInterval(() => {
+    if (alertsBusy) return;
+    alertsBusy = true;
+    priceAlertSweep(redis)
+      .catch((e) => console.error('[alerts]', e?.message))
+      .finally(() => {
+        alertsBusy = false;
+      });
+  }, 1000);
+  console.log('[trading-engine] price-alert sweep every 1s (push via CRM outbox)');
+
+  console.log('[trading-engine] running (swaps + outbox + autohedge + price alerts; no tick matching)');
 }
 
 async function drainCrmOutbox(): Promise<void> {

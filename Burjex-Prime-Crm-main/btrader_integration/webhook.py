@@ -118,6 +118,11 @@ def btrader_webhook(request):
                     event_type,
                     event_id,
                 )
+        if event_type == "price.alert":
+            from .price_alerts import handle_price_alert
+
+            outcome = handle_price_alert(_extract_login(data) or _extract_login(payload), data)
+            logger.info("BTrader price alert %s: %s", event_id, outcome)
         if event_type in ("position.closed", "POSITION_CLOSED"):
             try:
                 from ib.btrader_rebates import credit_btrader_close

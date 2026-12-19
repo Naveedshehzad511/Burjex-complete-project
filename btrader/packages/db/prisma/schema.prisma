@@ -840,6 +840,7 @@ model Account {
   deals       Deal[]
   adjustments BalanceAdjustment[]
   withdrawReservations WithdrawReservation[]
+  priceAlerts PriceAlert[]
 
   @@unique([tenantId, login])
   @@index([tenantId])
@@ -1376,4 +1377,28 @@ model TradeIp {
   @@index([accountId, createdAt])
   @@index([positionId])
   @@index([orderId])
+}
+
+// A client's price alert: tell me when <symbol> Bid/Ask goes ABOVE / BELOW <price>. Fires once
+// (ACTIVE -> TRIGGERED) through the CRM push; CANCELLED when the client removes it. Never trades.
+// Table: manual-sql/2026_price_alerts.sql.
+model PriceAlert {
+  id             String    @id @default(uuid())
+  tenantId       String
+  accountId      String
+  symbol         String    // the engine symbol (key of bt:{tenant}:lastticks)
+  field          String    @default("BID") // BID | ASK
+  op             String    // ABOVE | BELOW
+  price          Decimal   @db.Decimal(28, 10)
+  note           String?
+  status         String    @default("ACTIVE") // ACTIVE | TRIGGERED | CANCELLED
+  triggeredAt    DateTime?
+  triggeredPrice Decimal?  @db.Decimal(28, 10)
+  createdAt      DateTime  @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+
+  @@index([status, tenantId])
+  @@index([accountId, status])
+  @@map("price_alerts")
 }

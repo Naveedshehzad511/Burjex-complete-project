@@ -635,6 +635,7 @@ class ClientNotification(models.Model):
         DEPOSIT = "deposit", "Deposit"
         WITHDRAWAL = "withdrawal", "Withdrawal"
         SUPPORT = "support", "Support"
+        PRICE_ALERT = "price_alert", "Price alert"
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL,
