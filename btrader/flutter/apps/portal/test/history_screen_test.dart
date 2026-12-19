@@ -264,4 +264,56 @@ void main() {
     expect(find.byType(AnimatedCrossFade), findsNWidgets(1));
     expect(find.text('Deposit'), findsOneWidget);
   });
+
+  group('Stats tab', () {
+    Map<String, dynamic> t(String id, String sym, double profit, int day, {double commission = 0}) => _trade(
+          id: id,
+          ticket: id,
+          symbol: sym,
+          side: 'BUY',
+          volume: 0.1,
+          openPrice: 1,
+          closePrice: 1,
+          profit: profit,
+          commission: commission,
+          openedAt: DateTime(2026, 12, day, 9),
+          createdAt: DateTime(2026, 12, day, 10),
+        );
+
+    testWidgets('the same deals, as the client\'s own results', (tester) async {
+      tester.view.physicalSize = const Size(390, 1200);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pump(tester, [
+        t('a', 'XAUUSD', 120, 4),
+        t('b', 'EURUSD', -40, 3, commission: -2),
+        t('c', 'EURUSD', 30, 2),
+        {'id': 'dep', 'type': 'DEPOSIT', 'profit': 0, 'amount': 5000, 'balanceAfter': 5000, 'createdAt': DateTime(2026, 12, 1).toIso8601String()},
+      ]);
+      // Opens on the trades list, as before.
+      expect(find.byKey(const ValueKey('stats-view')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('history-tab-stats')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('stats-view')), findsOneWidget);
+      // 120 - 42 + 30 = 108; the deposit is not trading.
+      expect((find.byKey(const ValueKey('stats-net')).evaluate().single.widget as Text).data, '+108.00 USD');
+      expect((find.byKey(const ValueKey('stats-winrate')).evaluate().single.widget as Text).data, '67%');
+      expect((find.byKey(const ValueKey('stats-pf')).evaluate().single.widget as Text).data, (150 / 42).toStringAsFixed(2));
+      expect((find.byKey(const ValueKey('stats-dd')).evaluate().single.widget as Text).data, '-42.00');
+      expect(find.textContaining('XAUUSD  +120.00'), findsOneWidget);
+      // Back to the list.
+      await tester.tap(find.byKey(const ValueKey('history-tab-trades')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('stats-view')), findsNothing);
+    });
+
+    testWidgets('no closed trade: says so', (tester) async {
+      await _pump(tester, [
+        {'id': 'dep', 'type': 'DEPOSIT', 'profit': 0, 'amount': 5000, 'balanceAfter': 5000, 'createdAt': DateTime(2026, 12, 1).toIso8601String()},
+      ]);
+      await tester.tap(find.byKey(const ValueKey('history-tab-stats')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('stats-empty')), findsOneWidget);
+    });
+  });
 }

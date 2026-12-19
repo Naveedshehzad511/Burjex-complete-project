@@ -4,6 +4,7 @@ import 'package:btrader_core/btrader_core.dart';
 
 import '../state/crypto_policy.dart';
 import '../widgets/state_views.dart';
+import '../widgets/trade_stats_view.dart';
 import '../session/sessions.dart';
 import '../widgets/account_panel.dart';
 
@@ -94,6 +95,9 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   // Which trade's MT5-style detail box is open — at most one, per the app's
   // existing single-panel pattern (e.g. the chart's order ticket).
   String? _expandedId;
+
+  /// Trades list (MT5) or the Stats page for the same period.
+  bool _stats = false;
 
   // MT5: oldest trade at the top, newest at the bottom, and the list opens at the bottom (the latest trades and the
   // totals). It goes to the bottom again for another account or period, and when a new trade arrives while the user
@@ -188,6 +192,25 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
             ],
           ),
         ],
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(44),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Row(children: [
+              for (final (stats, label) in [(false, 'Trades'), (true, 'Stats')])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ChoiceChip(
+                    key: ValueKey(stats ? 'history-tab-stats' : 'history-tab-trades'),
+                    label: Text(label),
+                    selected: _stats == stats,
+                    visualDensity: VisualDensity.compact,
+                    onSelected: (_) => setState(() => _stats = stats),
+                  ),
+                ),
+            ]),
+          ),
+        ),
       ),
       body: history.when(
         // A refetch (every closed trade triggers one) keeps the current rows on screen and swaps
@@ -197,6 +220,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => LoadErrorView(e, onRetry: () => ref.invalidate(historyProvider)),
         data: (all) {
+          if (_stats) {
+            return TradeStatsView(
+              deals: all,
+              periodText: _periodText(period, customRange),
+              currency: ref.watch(activeAccountCurrencyProvider) ?? 'USD',
+              symbolName: ref.watch(symbolNameProvider),
+            );
+          }
           // The server sends newest first; MT5 lists oldest first, newest at the bottom.
           final rows = all.where((d) => d.isTrade || _balanceTypes.contains(d.type)).toList().reversed.toList();
           if (rows.isEmpty) {
