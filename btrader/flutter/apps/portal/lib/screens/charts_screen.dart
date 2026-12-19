@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../nav.dart';
+import '../state/sentiment.dart';
 import '../state/order_submit.dart';
 import '../state/chart_colors.dart';
 import '../state/chart_settings.dart';
@@ -1966,6 +1967,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                       // Closed session, or the broker stopped this symbol while others tick; never for a lost connection.
                       closed: !tradable || feedSaysClosed(symbolLive: feedLive, anyLive: ref.watch(anyFeedLiveProvider)),
                       onTap: () => _pickSymbol(context, symbols),
+                      canonical: _symbol,
                     ),
                   ),
                   Positioned(
@@ -2138,6 +2140,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                     description: spec2.isEmpty ? null : spec2.first.description,
                     closed: !tradable2,
                     onTap: () => _pickSymbol2(context, symbols, win),
+                    canonical: win.symbol,
                   ),
                 ),
                 Positioned(top: 6, right: 70, child: _BarCountdown(win.tf)),
@@ -2562,8 +2565,12 @@ class _SymbolCaption extends StatelessWidget {
       required this.tf,
       required this.description,
       required this.closed,
-      required this.onTap});
+      required this.onTap,
+      this.canonical});
   final String symbol;
+
+  /// Canonical symbol, for the client-sentiment line (none when null).
+  final String? canonical;
   final String tf;
   final String? description;
   final bool closed;
@@ -2574,10 +2581,11 @@ class _SymbolCaption extends StatelessWidget {
         // Chart Settings > Colors > Foreground: the caption sits on the chart, so it must stay readable on
         // whatever background the user picked.
         final fg = ref.watch(chartColorsProvider.select((s) => s.palette[ChartColorKey.foreground]));
-        return _build(context, fg);
+        final buyPct = canonical == null ? null : ref.watch(sentimentProvider).valueOrNull?[canonical];
+        return _build(context, fg, buyPct);
       });
 
-  Widget _build(BuildContext context, Color? fg) {
+  Widget _build(BuildContext context, Color? fg, int? buyPct) {
     final cs = Theme.of(context).colorScheme;
     final sub =
         TextStyle(fontSize: 11.5, height: 1.2, color: (fg ?? cs.onSurface).withValues(alpha: 0.85));
@@ -2615,10 +2623,46 @@ class _SymbolCaption extends StatelessWidget {
                     if (description != null && description!.trim().isNotEmpty)
                       Text(description!, style: sub),
                     if (closed) Text('Market closed', style: sub),
+                    if (buyPct != null) _SentimentLine(buyPct: buyPct, style: sub),
                   ]),
             ),
           ),
         ]);
+  }
+}
+
+/// "Clients 68% ▮▮▮▮▯ 32%": share of the broker's clients' open volume that is long (blue) / short (red).
+class _SentimentLine extends StatelessWidget {
+  const _SentimentLine({required this.buyPct, required this.style});
+  final int buyPct;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final tc = Theme.of(context).extension<TradeColors>()!;
+    final b = buyPct.clamp(0, 100);
+    return Padding(
+      key: const ValueKey('chart-sentiment'),
+      padding: const EdgeInsets.only(top: 3),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        Text('Clients ', style: style),
+        Text('$b% buy', style: style.copyWith(color: tc.buy, fontWeight: FontWeight.w700)),
+        const SizedBox(width: 5),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(3),
+          child: SizedBox(
+            width: 54,
+            height: 5,
+            child: Row(children: [
+              if (b > 0) Expanded(flex: b, child: ColoredBox(color: tc.buy)),
+              if (b < 100) Expanded(flex: 100 - b, child: ColoredBox(color: tc.sell)),
+            ]),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text('${100 - b}% sell', style: style.copyWith(color: tc.sell, fontWeight: FontWeight.w700)),
+      ]),
+    );
   }
 }
 

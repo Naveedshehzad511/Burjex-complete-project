@@ -6,6 +6,7 @@ import { CandlesService } from './candles.service';
 import { QuotesService } from './quotes.service';
 import { MoversService } from './movers.service';
 import { MarketInfoService } from './market-info.service';
+import { SentimentService } from './sentiment.service';
 import { isNewsMarket } from './market-info.logic';
 import { Timeframe } from './feed.types';
 
@@ -25,7 +26,19 @@ export class MarketController {
     private readonly quotes: QuotesService,
     private readonly movers: MoversService,
     private readonly info: MarketInfoService,
+    private readonly sentiment: SentimentService,
   ) {}
+
+  @Get('sentiment')
+  @ApiOperation({
+    summary:
+      'Client sentiment per symbol: the % of open volume that is long across live accounts. Only symbols held by at ' +
+      'least 5 different accounts are listed (no single client can be read from it). Refreshed once a minute.',
+  })
+  async getSentiment(@CurrentTenant() t: any) {
+    const tenantId = t?.id || (await this.quotes.getDefaultTenantId());
+    return this.sentiment.forTenant(tenantId);
+  }
 
   @Get('clock')
   @ApiOperation({
