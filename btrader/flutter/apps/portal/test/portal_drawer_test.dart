@@ -10,8 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// one line at every size, and closes from its button or a tap on the dimmed screen behind it.
 
 const _labels = [
-  'Dashboard', 'My Fund', 'My Wallet', 'KYC', 'IB Programme', 'My Data', 'Account', 'Competition',
-  'Trade And Win', 'News', 'Trading Platform', 'Legal Agreements', 'Need Help?', 'Logout',
+  'Dashboard', 'My Fund', 'My Wallet', 'KYC', 'IB Programme', 'My Data',
+  'Trade And Win', 'Legal Agreements', 'Need Help?', 'Logout',
 ];
 
 final _key = GlobalKey<ScaffoldState>();
@@ -100,7 +100,7 @@ void main() {
           expect((t.widget<Text>(f).style?.fontSize ?? 14), greaterThanOrEqualTo(15), reason: '$l keeps a readable size');
         }
         // The expandable groups show a visible arrow each.
-        for (final g in ['My Fund', 'IB Programme', 'My Data', 'Account']) {
+        for (final g in ['My Fund', 'IB Programme', 'My Data']) {
           final tile = find.ancestor(of: find.text(g), matching: find.byType(ExpansionTile));
           if (tile.evaluate().isEmpty) {
             await t.scrollUntilVisible(find.text(g), -80, scrollable: find.descendant(of: find.byType(Drawer), matching: find.byType(Scrollable)).first);
@@ -140,13 +140,13 @@ void main() {
 
   testWidgets('plain and expandable entries share one text column; rows are compact; no dead strip on the right', (t) async {
     await _open(t, const Size(390, 844));
-    final xs = {for (final l in ['Dashboard', 'My Fund', 'My Wallet', 'KYC', 'IB Programme', 'My Data', 'Account', 'Competition']) l: t.getRect(find.text(l)).left};
+    final xs = {for (final l in ['Dashboard', 'My Fund', 'My Wallet', 'KYC', 'IB Programme', 'My Data', 'Trade And Win']) l: t.getRect(find.text(l)).left};
     expect(xs.values.toSet().length, 1, reason: 'every label starts at the same x: $xs');
     final y1 = t.getRect(find.text('My Wallet')).top, y2 = t.getRect(find.text('KYC')).top;
     expect(y2 - y1, lessThanOrEqualTo(48), reason: 'compact row pitch');
     // The widest label leaves only a modest margin before the drawer's right edge.
     final drawerRight = t.getRect(find.byType(Drawer)).right;
-    final widest = t.getRect(find.text('Legal Agreements').evaluate().isEmpty ? find.text('Competition') : find.text('Legal Agreements')).right;
+    final widest = t.getRect(find.text('Legal Agreements').evaluate().isEmpty ? find.text('Trade And Win') : find.text('Legal Agreements')).right;
     expect(drawerRight - widest, lessThan(60));
     // Expanded sub-items line up under the parent label.
     await t.tap(find.text('My Fund'));

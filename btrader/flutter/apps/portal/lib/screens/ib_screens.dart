@@ -22,7 +22,12 @@ import '../state/cache_for.dart';
 /// web `user_portal` templates show, so mobile and web are the same feature.
 
 const _kGreen = Color(0xFF178F45);
+const _kRed = Color(0xFFD32F2F);
 const _kGreenBg = Color(0x1A22C55E);
+
+/// A this-month figure, or a dash when the server does not send it (an older CRM): never a lifetime
+/// figure passed off as the month's.
+String _monthMoney(Map<String, dynamic> d, String key) => d.containsKey(key) ? '${_money(d[key])} USD' : '—';
 
 String _money(dynamic v) {
   final n = v == null ? 0.0 : (double.tryParse('$v') ?? 0.0);
@@ -34,7 +39,7 @@ Widget _sectionTitle(String t) => Padding(
       child: Text(t, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
     );
 
-Widget _statTile(BuildContext context, String label, String value, {Color? valueColor, String? path}) {
+Widget _statTile(BuildContext context, String label, String value, {Color? valueColor, String? path, String keyPrefix = 'ib-stat-'}) {
   final tile = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(label, style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor, fontWeight: FontWeight.w600)),
     const SizedBox(height: 3),
@@ -45,7 +50,7 @@ Widget _statTile(BuildContext context, String label, String value, {Color? value
     child: path == null
         ? tile
         : InkWell(
-            key: ValueKey('ib-stat-$path'),
+            key: ValueKey('$keyPrefix$path'),
             borderRadius: BorderRadius.circular(8),
             onTap: () => context.push(path),
             child: tile,
@@ -157,33 +162,54 @@ class IbDashboardScreen extends ConsumerWidget {
             children: [
               _IbWalletCard(d: d),
               const SizedBox(height: 16),
+              // This month: starts again from zero on the 1st (server month). Lifetime: everything, never resets.
               _sectionTitle('This month · ${d['month_name'] ?? ''}'),
               InfoCard(
-                child: Row(children: [
-                  _statTile(context, 'Monthly commission', '${_money(d['monthly_commission'])} USD'),
-                  _statTile(context, 'Total commission', '${_money(d['total_commission'])} USD'),
-                ]),
-              ),
-              const SizedBox(height: 10),
-              InfoCard(
-                child: Row(children: [
-                  _statTile(context, 'Total clients', '${d['total_clients'] ?? 0}'),
-                  _statTile(context, 'Live accounts', '${d['live_accounts_active'] ?? 0} / ${d['live_accounts_total'] ?? 0}'),
-                ]),
-              ),
-              const SizedBox(height: 10),
-              InfoCard(
+                key: const ValueKey('ib-month-card'),
                 child: Column(children: [
+                  Row(children: [
+                    _statTile(context, 'Commission', '${_money(d['monthly_commission'])} USD', valueColor: _kGreen),
+                    if (!hideFunding) _statTile(context, 'Net', _monthMoney(d, 'team_net_month')),
+                  ]),
                   if (!hideFunding) ...[ // iPhone / iPad: no deposit / withdrawal figures
+                    const Divider(height: 22),
+                    Row(children: [
+                      _statTile(context, 'Deposits', _monthMoney(d, 'team_deposits_month'),
+                          valueColor: _kGreen, path: '/ib/team-deposits', keyPrefix: 'ib-month-'),
+                      _statTile(context, 'Withdrawals', _monthMoney(d, 'team_withdrawals_month'),
+                          valueColor: _kRed, path: '/ib/team-withdrawals', keyPrefix: 'ib-month-'),
+                    ]),
+                  ],
+                ]),
+              ),
+              _sectionTitle('Lifetime total'),
+              InfoCard(
+                key: const ValueKey('ib-lifetime-card'),
+                child: Column(children: [
+                  Row(children: [
+                    _statTile(context, 'Total commission', '${_money(d['total_commission'])} USD'),
+                    if (!hideFunding) _statTile(context, 'Team net', '${_money(d['team_net'])} USD'),
+                  ]),
+                  if (!hideFunding) ...[
+                    const Divider(height: 22),
                     Row(children: [
                       _statTile(context, 'Team deposits', '${_money(d['team_deposits'])} USD', valueColor: _kGreen, path: '/ib/team-deposits'),
-                      _statTile(context, 'Team withdrawals', '${_money(d['team_withdrawals'])} USD', path: '/ib/team-withdrawals'),
+                      _statTile(context, 'Team withdrawals', '${_money(d['team_withdrawals'])} USD', valueColor: _kRed, path: '/ib/team-withdrawals'),
                     ]),
-                    const Divider(height: 22),
                   ],
+                ]),
+              ),
+              _sectionTitle('Team'),
+              InfoCard(
+                child: Column(children: [
                   Row(children: [
-                    if (!hideFunding) _statTile(context, 'Team net', '${_money(d['team_net'])} USD'),
+                    _statTile(context, 'Total clients', '${d['total_clients'] ?? 0}'),
+                    _statTile(context, 'Live accounts', '${d['live_accounts_active'] ?? 0} / ${d['live_accounts_total'] ?? 0}'),
+                  ]),
+                  const Divider(height: 22),
+                  Row(children: [
                     _statTile(context, 'Referral registrations', '${d['referral_registrations'] ?? 0}'),
+                    const Expanded(child: SizedBox()),
                   ]),
                 ]),
               ),

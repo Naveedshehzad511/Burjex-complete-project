@@ -193,20 +193,10 @@ class PortalDrawer extends ConsumerWidget {
                 ('Deal Report', '/p/report-deals'),
                 ('Summary Report', '/p/report-summary'),
               ]),
-              group(Icons.manage_accounts_outlined, 'Account', const [
-                ('My Profile', '/profile'),
-                ('Open Account', '/open-account'),
-                ('Security / 2FA', '/p/security'),
-                ('Account History', '/p/account-history'),
-                ('Notifications', '/p/notifications'),
-              ]),
-              item(Icons.emoji_events_outlined, 'Competition',
-                  () => go('/soon/Competition')),
+              // Profile, Open Account, Security / 2FA, Account History and Notifications are reached from the
+              // Home screen (profile button / "+ Open Account") and the Profile page, not from this menu.
               item(Icons.card_giftcard_outlined, 'Trade And Win',
                   () => go('/soon/Trade%20And%20Win')),
-              item(Icons.newspaper_outlined, 'News', () => go('/soon/News')),
-              item(Icons.desktop_windows_outlined, 'Trading Platform',
-                  () => go('/trading-platform')),
               item(
                   Icons.gavel_outlined, 'Legal Agreements', () => go('/legal')),
             ]),

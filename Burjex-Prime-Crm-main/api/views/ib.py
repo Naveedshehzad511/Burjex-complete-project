@@ -84,6 +84,15 @@ class IBDashboardAPIView(APIView):
         team_wdr = team_tx.filter(
             tx_type__in=[Transaction.TxType.CLIENT_WITHDRAW, Transaction.TxType.WALLET_WITHDRAW]
         ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+        # The same figures for the current calendar month only (server time zone): they start again from zero
+        # on the 1st. The lifetime figures above stay as they are.
+        team_tx_month = team_tx.filter(created_at__date__gte=month_start)
+        team_dep_month = team_tx_month.filter(
+            tx_type__in=[Transaction.TxType.CLIENT_DEPOSIT, Transaction.TxType.WALLET_DEPOSIT]
+        ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
+        team_wdr_month = team_tx_month.filter(
+            tx_type__in=[Transaction.TxType.CLIENT_WITHDRAW, Transaction.TxType.WALLET_WITHDRAW]
+        ).aggregate(total=Sum("amount"))["total"] or Decimal("0")
 
         ib_wallet_available = _ib_wallet_balance_for_user(user)
         ib_wallet_pending = (
@@ -115,6 +124,10 @@ class IBDashboardAPIView(APIView):
                 "team_deposits": str(team_dep),
                 "team_withdrawals": str(team_wdr),
                 "team_net": str(team_dep - team_wdr),
+                "month_start": month_start.isoformat(),
+                "team_deposits_month": str(team_dep_month),
+                "team_withdrawals_month": str(team_wdr_month),
+                "team_net_month": str(team_dep_month - team_wdr_month),
                 "ib_wallet_available": str(ib_wallet_available),
                 "ib_wallet_pending": str(ib_wallet_pending),
                 "referral_registrations": len(team_ids),

@@ -251,6 +251,26 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
             Text('Name, phone and country cannot be edited after account creation.',
                 style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor)),
             const SizedBox(height: 22),
+            // Moved here from the side menu: 2FA, the account history and notifications.
+            InfoCard(
+              child: Column(children: [
+                for (final (icon, label, route) in const [
+                  (Icons.shield_outlined, 'Security / 2FA', '/p/security'),
+                  (Icons.history, 'Account History', '/p/account-history'),
+                  (Icons.notifications_none, 'Notifications', '/p/notifications'),
+                ])
+                  ListTile(
+                    key: ValueKey('profile-link-$route'),
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    leading: Icon(icon),
+                    title: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+                    trailing: const Icon(Icons.chevron_right),
+                    onTap: () => context.push(route),
+                  ),
+              ]),
+            ),
+            const SizedBox(height: 22),
             const SecuritySettingsCard(),
             const SizedBox(height: 22),
             const Text('Change password', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
