@@ -795,11 +795,13 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
 
   Color _barColor(BuildContext context) => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06);
 
-  // MT5 Android: "Balance: ........ 100 000.00" - a regular-weight label, a dotted leader, the figure in medium.
   Widget _row(String k, String v, {Color? color}) => LayoutBuilder(builder: (context, box) {
         final on = Theme.of(context).colorScheme.onSurface;
-        // MT5: the label in dark medium weight on the left, the dotted leader filling the middle, the figure in
-        // bold pinned to the right edge. A very long figure shrinks to fit instead of pushing the label away.
+        // The same colour and font as the "Trade" title above, for the label and the figure alike.
+        final ink = Theme.of(context).appBarTheme.foregroundColor ?? on;
+        final style = TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w500, color: ink);
+        // MT5: the label on the left, a dotted line running the whole way from it to the figure, the figure
+        // pinned to the right edge. A very long figure shrinks to fit instead of pushing the label away.
         return Padding(
           padding: const EdgeInsets.symmetric(vertical: 2.5),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
@@ -808,12 +810,12 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
               child: Text('$k:',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: on.withValues(alpha: 0.82))),
+                  style: style),
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 5),
-                child: CustomPaint(size: const Size.fromHeight(1.5), painter: _DotLeader(on.withValues(alpha: 0.28))),
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
+                child: CustomPaint(size: const Size.fromHeight(1.5), painter: _DotLeader(ink.withValues(alpha: 0.45))),
               ),
             ),
             ConstrainedBox(
@@ -824,8 +826,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 child: Text(v,
                     key: ValueKey('trade-row-$k'),
                     maxLines: 1,
-                    style: TextStyle(
-                        fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: color ?? on, fontFeatures: const [FontFeature.tabularFigures()])),
+                    style: style.copyWith(color: color ?? ink, fontFeatures: const [FontFeature.tabularFigures()])),
               ),
             ),
           ]),
