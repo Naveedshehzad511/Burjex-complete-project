@@ -12,6 +12,7 @@ import '../state/crypto_policy.dart';
 import '../main.dart' show kNavy;
 import '../widgets/ib_share.dart';
 import '../widgets/portal_ui.dart';
+import '../state/cache_for.dart';
 
 /// Purpose-built screens for the IB Programme, replacing the generic
 /// label/value dump ([CrmDataScreen]) that showed every `/ib/*` endpoint as a
@@ -55,6 +56,7 @@ Widget _statTile(BuildContext context, String label, String value, {Color? value
 // ── Dashboard ────────────────────────────────────────────────────────────────
 
 final _ibDashboardProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.cacheFor(kPageCache); // reopen instantly; refetched after 10 min or on refresh
   final dio = ref.watch(crmDioProvider);
   final res = await dio.get('/ib/dashboard/');
   return (((res.data as Map)['data']) as Map).cast<String, dynamic>();
@@ -102,6 +104,7 @@ void refreshIbState(WidgetRef ref) {
 }
 
 final _ibProgressProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.cacheFor(kPageCache); // reopen instantly; refetched after 10 min or on refresh
   final dio = ref.watch(crmDioProvider);
   final res = await dio.get('/ib/progress/');
   return (((res.data as Map)['data']) as Map).cast<String, dynamic>();
@@ -651,6 +654,7 @@ class _IbApplyScreenState extends ConsumerState<IbApplyScreen> {
 // ── Clients ──────────────────────────────────────────────────────────────────
 
 final _ibClientsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.cacheFor(kPageCache); // reopen instantly; refetched after 10 min or on refresh
   final dio = ref.watch(crmDioProvider);
   final res = await dio.get('/ib/clients/');
   return (((res.data as Map)['data']) as Map).cast<String, dynamic>();
@@ -828,6 +832,7 @@ class _TxCard extends StatelessWidget {
 // ── Tree ─────────────────────────────────────────────────────────────────────
 
 final _ibTreeProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.cacheFor(kPageCache); // reopen instantly; refetched after 10 min or on refresh
   final dio = ref.watch(crmDioProvider);
   final res = await dio.get('/ib/tree/');
   return (((res.data as Map)['data']) as Map).cast<String, dynamic>();
@@ -1055,6 +1060,7 @@ class _IbWithdrawScreenState extends ConsumerState<IbWithdrawScreen> {
 // ── Team reports (deposits / withdrawals) ────────────────────────────────────
 
 final _ibTeamReportProvider = FutureProvider.autoDispose.family<Map<String, dynamic>, String>((ref, kind) async {
+  ref.cacheFor(kPageCache); // reopen instantly; refetched after 10 min or on refresh
   final dio = ref.watch(crmDioProvider);
   final res = await dio.get('/ib/team-report/$kind/');
   return (((res.data as Map)['data']) as Map).cast<String, dynamic>();

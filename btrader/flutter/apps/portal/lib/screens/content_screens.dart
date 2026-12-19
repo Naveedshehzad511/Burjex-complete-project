@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../crm/crm.dart';
 import '../main.dart' show kNavy;
 import '../widgets/portal_ui.dart';
+import '../state/cache_for.dart';
 
 /// Legal Agreements and Trading Platform pages, built from the CRM's
 /// admin-managed content (Settings → Legal Agreements / Trading Platform).
@@ -63,6 +64,7 @@ Widget _logo(String url, IconData fallback) {
 // ── Legal Agreements ─────────────────────────────────────────────────────────
 
 final _legalProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.cacheFor(kPageCache); // reopen instantly; refetched after 10 min or on refresh
   final res = await ref.watch(crmDioProvider).get('/legal/');
   return (((res.data as Map)['data']) as Map).cast<String, dynamic>();
 });
@@ -153,6 +155,7 @@ class LegalAgreementsScreen extends ConsumerWidget {
 // ── Trading Platform ─────────────────────────────────────────────────────────
 
 final _platformsProvider = FutureProvider.autoDispose<Map<String, dynamic>>((ref) async {
+  ref.cacheFor(kPageCache); // reopen instantly; refetched after 10 min or on refresh
   final res = await ref.watch(crmDioProvider).get('/trading-platforms/');
   return (((res.data as Map)['data']) as Map).cast<String, dynamic>();
 });

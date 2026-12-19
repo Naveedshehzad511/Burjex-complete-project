@@ -9,6 +9,7 @@ import '../widgets/app_version.dart';
 import '../widgets/portal_ui.dart';
 import 'security_screens.dart';
 import '../widgets/password_field.dart';
+import '../state/cache_for.dart';
 
 // ── Open account ────────────────────────────────────────────────────────────
 
@@ -20,6 +21,7 @@ class _AccountType {
 }
 
 final _accountTypesProvider = FutureProvider.autoDispose<({List<_AccountType> types, List<String> currencies})>((ref) async {
+  ref.cacheFor(kPageCache); // reopen instantly; refetched after 10 min or on refresh
   final res = await ref.watch(crmDioProvider).get('/accounts/types/');
   final d = ((res.data as Map)['data'] as Map).cast<String, dynamic>();
   final types = <_AccountType>[];
