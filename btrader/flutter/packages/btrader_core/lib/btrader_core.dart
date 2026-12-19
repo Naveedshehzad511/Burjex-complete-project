@@ -25,6 +25,7 @@ export 'src/ws/market_socket.dart';
 export 'src/indicators/engine.dart';
 export 'src/indicators/indicator_config.dart';
 export 'src/indicators/compute.dart';
+export 'src/indicators/engine_more.dart';
 
 export 'src/state/providers.dart';
 export 'src/state/live.dart';

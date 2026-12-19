@@ -2639,8 +2639,9 @@ class _CandlePainter extends CustomPainter {
             if (v > mx) mx = v;
           }
         }
-        if (ind.histogram != null) {
-          final v = ind.histogram!.values[i];
+        for (final hs in [ind.histogram, ind.histogram2]) {
+          if (hs == null) continue;
+          final v = hs.values[i];
           if (v != null) {
             if (v < mn) mn = v;
             if (v > mx) mx = v;
@@ -2686,18 +2687,32 @@ class _CandlePainter extends CustomPainter {
     }
 
     canvas.translate(xShift, 0); // bars / lines below move with the chart; guides above span the pane
-    // Histogram bars (MACD), sign-colored with the theme up/down.
-    final hist = ind.histogram;
-    if (hist != null) {
+    // Histogram bars: MACD sign-coloured with the theme up/down; Awesome / Accelerator / Gator green when the bar
+    // rose from the previous one and red when it fell (MT5); OsMA / Bears / Bulls Power in their own colour.
+    for (final hist in [ind.histogram, ind.histogram2]) {
+      if (hist == null) continue;
       final zeroY = (0 >= lo && 0 <= hi) ? yy(0) : top + h;
       final bw = (slot * 0.6).clamp(1.0, 9.0);
       for (var i = 0; i < candles.length; i++) {
         final v = hist.values[winStart + i];
         if (v == null) continue;
+        final Color c;
+        switch (ind.histColoring) {
+          case HistColoring.sign:
+            c = v >= 0 ? up : down;
+          case HistColoring.fixed:
+            c = Color(hist.colorArgb);
+          case HistColoring.change:
+            final k = winStart + i;
+            final prev = k > 0 ? hist.values[k - 1] : null;
+            // Gator's lower half grows downwards: there a bar further from zero is "rising".
+            final rising = prev == null || (identical(hist, ind.histogram2) ? v.abs() >= prev.abs() : v >= prev);
+            c = rising ? const Color(0xFF26A69A) : const Color(0xFFEF5350);
+        }
         final cx = slot * i + slot / 2;
         final vy = yy(v);
         final rect = Rect.fromLTRB(cx - bw / 2, math.min(vy, zeroY), cx + bw / 2, math.max(vy, zeroY));
-        canvas.drawRect(rect, Paint()..color = (v >= 0 ? up : down).withValues(alpha: 0.55));
+        canvas.drawRect(rect, Paint()..color = c.withValues(alpha: 0.7));
       }
     }
 

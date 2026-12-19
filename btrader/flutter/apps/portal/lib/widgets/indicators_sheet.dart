@@ -107,21 +107,28 @@ class _IndicatorsSheet extends ConsumerWidget {
   }
 
   void _pickType(BuildContext context, WidgetRef ref) {
-    final overlays = IndicatorType.values.where((t) => t.isOverlay).toList();
-    final oscillators = IndicatorType.values.where((t) => !t.isOverlay).toList();
+    // MT5's groups (Trend, Oscillators, Volumes, Bill Williams), each in alphabetical order.
+    final groups = {
+      for (final c in IndicatorCategory.values)
+        c: IndicatorType.values.where((t) => t.category == c).toList()..sort((a, b) => a.displayName.compareTo(b.displayName)),
+    };
     showModalBottomSheet(
       context: context,
       showDragHandle: true,
-      builder: (_) => SafeArea(
+      isScrollControlled: true,
+      builder: (ctx) => SafeArea(
         top: false,
-        child: SingleChildScrollView(
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            _sectionLabel(context, 'Overlays'),
-            for (final t in overlays) _typeTile(context, ref, t),
-            _sectionLabel(context, 'Oscillators'),
-            for (final t in oscillators) _typeTile(context, ref, t),
-            const SizedBox(height: 8),
-          ]),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final e in groups.entries) ...[
+                _sectionLabel(context, e.key.label),
+                for (final t in e.value) _typeTile(context, ref, t),
+              ],
+              const SizedBox(height: 8),
+            ]),
+          ),
         ),
       ),
     );

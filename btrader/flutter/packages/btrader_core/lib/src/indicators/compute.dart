@@ -1,5 +1,6 @@
 import '../models/candle.dart';
 import 'engine.dart';
+import 'engine_more.dart';
 import 'indicator_config.dart';
 
 /// One drawable line of an indicator, aligned 1:1 with the candle list. When
@@ -20,6 +21,10 @@ class ComputedLine {
       {this.width = 1.4, this.label = '', this.dots = false, this.shift = 0});
 }
 
+/// How histogram bars are coloured: by sign (MACD), by whether the bar rose or fell from the previous one (Awesome /
+/// Accelerator / Gator, as in MT5), or in the line's own colour (OsMA, Bears / Bulls Power).
+enum HistColoring { sign, change, fixed }
+
 /// A fully evaluated indicator, ready to render. Overlays are painted on the
 /// price pane; the rest go in an oscillator sub-pane described by [guides],
 /// [fixedRange], [zeroLine] and [histogram].
@@ -31,6 +36,12 @@ class ComputedIndicator {
 
   /// MACD histogram (bars), sign-colored by the painter. Null for others.
   final ComputedLine? histogram;
+
+  /// A second histogram in the same pane (Gator's lower half).
+  final ComputedLine? histogram2;
+
+  /// How [histogram] / [histogram2] are coloured.
+  final HistColoring histColoring;
 
   /// Horizontal reference levels drawn inside an oscillator pane (e.g. RSI
   /// 30/70, Stochastic 20/80).
@@ -61,6 +72,8 @@ class ComputedIndicator {
     required this.isOverlay,
     required this.lines,
     this.histogram,
+    this.histogram2,
+    this.histColoring = HistColoring.sign,
     this.guides = const [],
     this.fixedRange,
     this.zeroLine = false,
@@ -76,6 +89,8 @@ class ComputedIndicator {
         isOverlay: isOverlay,
         lines: lines,
         histogram: histogram,
+        histogram2: histogram2,
+        histColoring: histColoring,
         guides: guides,
         fixedRange: fixedRange,
         zeroLine: zeroLine,
@@ -92,8 +107,9 @@ class ComputedIndicator {
         if (v != null) yield v;
       }
     }
-    if (histogram != null) {
-      for (final v in histogram!.values) {
+    for (final h in [histogram, histogram2]) {
+      if (h == null) continue;
+      for (final v in h.values) {
         if (v != null) yield v;
       }
     }
@@ -110,6 +126,28 @@ ComputedIndicator computeIndicator(IndicatorConfig cfg, List<Candle> candles) {
   String lbl(int i) => i < labels.length ? labels[i] : '';
 
   List<double> src() => priceSeries(candles, cfg.source);
+
+  ComputedIndicator overlay1(List<double?> v) =>
+      ComputedIndicator(id: cfg.id, type: t, isOverlay: true, lines: [ComputedLine(v, color(0), width: 1.6, label: lbl(0))]);
+  ComputedIndicator pane1(List<double?> v, {List<double> guides = const [], ({double lo, double hi})? range, bool zero = false}) =>
+      ComputedIndicator(
+        id: cfg.id,
+        type: t,
+        isOverlay: false,
+        lines: [ComputedLine(v, color(0), width: 1.4, label: lbl(0))],
+        guides: guides,
+        fixedRange: range,
+        zeroLine: zero,
+      );
+  ComputedIndicator histPane(List<double?> v, HistColoring coloring, {bool zero = true}) => ComputedIndicator(
+        id: cfg.id,
+        type: t,
+        isOverlay: false,
+        lines: const [],
+        histogram: ComputedLine(v, color(0), label: lbl(0)),
+        histColoring: coloring,
+        zeroLine: zero,
+      );
 
   switch (t) {
     case IndicatorType.sma:
@@ -241,6 +279,96 @@ ComputedIndicator computeIndicator(IndicatorConfig cfg, List<Candle> candles) {
         ],
         ichimokuCloud: true,
         futureShift: disp,
+      );
+    case IndicatorType.adxMt5:
+      final a = adxEma(candles, cfg.paramInt('period'));
+      return ComputedIndicator(id: cfg.id, type: t, isOverlay: false, lines: [
+        ComputedLine(a.adx, color(0), width: 1.6, label: lbl(0)),
+        ComputedLine(a.plusDi, color(1), width: 1.2, label: lbl(1)),
+        ComputedLine(a.minusDi, color(2), width: 1.2, label: lbl(2)),
+      ]);
+    case IndicatorType.ama:
+      return overlay1(ama(src(), cfg.paramInt('period'), cfg.paramInt('fast'), cfg.paramInt('slow')));
+    case IndicatorType.dema:
+      return overlay1(dema(src(), cfg.paramInt('period')));
+    case IndicatorType.tema:
+      return overlay1(tema(src(), cfg.paramInt('period')));
+    case IndicatorType.frama:
+      return overlay1(frama(candles, src(), cfg.paramInt('period')));
+    case IndicatorType.vidya:
+      return overlay1(vidya(src(), cfg.paramInt('cmo'), cfg.paramInt('period')));
+    case IndicatorType.envelopes:
+      final e = envelopes(src(), cfg.paramInt('period'), cfg.paramDouble('deviation'));
+      return ComputedIndicator(id: cfg.id, type: t, isOverlay: true, lines: [
+        ComputedLine(e.upper, color(0), width: 1.3, label: lbl(0)),
+        ComputedLine(e.lower, color(1), width: 1.3, label: lbl(1)),
+      ]);
+    case IndicatorType.stdDev:
+      return pane1(stdDev(src(), cfg.paramInt('period')));
+    case IndicatorType.bearsPower:
+      return histPane(bearsPower(candles, cfg.paramInt('period')), HistColoring.fixed);
+    case IndicatorType.bullsPower:
+      return histPane(bullsPower(candles, cfg.paramInt('period')), HistColoring.fixed);
+    case IndicatorType.chaikin:
+      return pane1(chaikinOsc(candles, cfg.paramInt('fast'), cfg.paramInt('slow')), zero: true);
+    case IndicatorType.deMarker:
+      return pane1(deMarker(candles, cfg.paramInt('period')), guides: const [0.3, 0.7], range: (lo: 0, hi: 1));
+    case IndicatorType.force:
+      return pane1(forceIndex(candles, cfg.paramInt('period')), zero: true);
+    case IndicatorType.momentum:
+      return pane1(momentum(src(), cfg.paramInt('period')), guides: const [100]);
+    case IndicatorType.osma:
+      final m = macd(src(), cfg.paramInt('fast'), cfg.paramInt('slow'), cfg.paramInt('signal'));
+      return histPane(m.hist, HistColoring.fixed);
+    case IndicatorType.rvi:
+      final r = rvi(candles, cfg.paramInt('period'));
+      return ComputedIndicator(id: cfg.id, type: t, isOverlay: false, zeroLine: true, lines: [
+        ComputedLine(r.rvi, color(0), width: 1.4, label: lbl(0)),
+        ComputedLine(r.signal, color(1), width: 1.2, label: lbl(1)),
+      ]);
+    case IndicatorType.trix:
+      return pane1(trix(src(), cfg.paramInt('period')), zero: true);
+    case IndicatorType.williamsR:
+      return pane1(williamsR(candles, cfg.paramInt('period')), guides: const [-20, -80], range: (lo: -100, hi: 0));
+    case IndicatorType.accDist:
+      return pane1(accDist(candles));
+    case IndicatorType.mfi:
+      return pane1(mfi(candles, cfg.paramInt('period')), guides: const [20, 80], range: (lo: 0, hi: 100));
+    case IndicatorType.obv:
+      return pane1(obv(candles));
+    case IndicatorType.ao:
+      return histPane(awesome(candles), HistColoring.change);
+    case IndicatorType.ac:
+      return histPane(accelerator(candles), HistColoring.change);
+    case IndicatorType.bwMfi:
+      return histPane(bwMfi(candles), HistColoring.change, zero: false);
+    case IndicatorType.alligator:
+      final a = alligator(candles, cfg.paramInt('jaw'), cfg.paramInt('teeth'), cfg.paramInt('lips'));
+      final shifts = [cfg.paramInt('jawShift'), cfg.paramInt('teethShift'), cfg.paramInt('lipsShift')];
+      final maxShift = shifts.reduce((a, b) => a > b ? a : b);
+      return ComputedIndicator(id: cfg.id, type: t, isOverlay: true, futureShift: maxShift, lines: [
+        ComputedLine(a.jaw, color(0), width: 1.3, label: lbl(0), shift: shifts[0]),
+        ComputedLine(a.teeth, color(1), width: 1.3, label: lbl(1), shift: shifts[1]),
+        ComputedLine(a.lips, color(2), width: 1.3, label: lbl(2), shift: shifts[2]),
+      ]);
+    case IndicatorType.fractals:
+      final f = fractals(candles);
+      return ComputedIndicator(id: cfg.id, type: t, isOverlay: true, lines: [
+        ComputedLine(f.up, color(0), width: 3.2, label: lbl(0), dots: true),
+        ComputedLine(f.down, color(1), width: 3.2, label: lbl(1), dots: true),
+      ]);
+    case IndicatorType.gator:
+      final g = gator(candles, cfg.paramInt('jaw'), cfg.paramInt('jawShift'), cfg.paramInt('teeth'), cfg.paramInt('teethShift'),
+          cfg.paramInt('lips'), cfg.paramInt('lipsShift'));
+      return ComputedIndicator(
+        id: cfg.id,
+        type: t,
+        isOverlay: false,
+        lines: const [],
+        histogram: ComputedLine(g.upper, color(0), label: lbl(0)),
+        histogram2: ComputedLine(g.lower, color(1), label: lbl(1)),
+        histColoring: HistColoring.change,
+        zeroLine: true,
       );
   }
 }
