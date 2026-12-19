@@ -37,6 +37,9 @@ CrmAccount _crm() => CrmAccount.fromJson({'login_id': '500001', 'account_type': 
 
 const _iconFonts = {'MaterialIcons', 'CupertinoIcons', 'packages/cupertino_icons/CupertinoIcons'};
 
+/// Other fonts the app bundles itself: MT5's condensed title on the Trade tab.
+const _bundled = {'RobotoCondensed'};
+
 /// Every text on screen whose font is not the bundled Roboto, with the text itself.
 List<String> _notRoboto(WidgetTester t) {
   final bad = <String>[];
@@ -44,7 +47,7 @@ List<String> _notRoboto(WidgetTester t) {
     final f = span.style?.fontFamily ?? family;
     if (span is TextSpan) {
       final text = span.text ?? '';
-      if (text.trim().isNotEmpty && !_iconFonts.contains(f) && f != kAppFontFamily) bad.add('"$text" -> $f');
+      if (text.trim().isNotEmpty && !_iconFonts.contains(f) && !_bundled.contains(f) && f != kAppFontFamily) bad.add('"$text" -> $f');
       for (final c in span.children ?? const <InlineSpan>[]) {
         visit(c, f);
       }

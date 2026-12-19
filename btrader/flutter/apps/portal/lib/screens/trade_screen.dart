@@ -335,7 +335,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     }
 
     final fpl = floatingV;
-    final plColor = fpl >= 0 ? tc.up : tc.down;
+    final plColor = mt5PlColor(context, fpl);
 
     return Scaffold(
       appBar: AppBar(
@@ -351,9 +351,9 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
         ),
         // No open positions: "Trade", as MT5. With positions: their floating P/L.
         title: posList.isEmpty
-            ? const Text('Trade', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500))
+            ? const Text('Trade', style: TextStyle(fontFamily: kMt5TitleFont, fontSize: 22, fontWeight: FontWeight.w400))
             : Text('${mt5Money(fpl)} ${acc?.currency ?? 'USD'}',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, color: plColor, fontFeatures: const [FontFeature.tabularFigures()])),
+                style: TextStyle(fontFamily: kMt5TitleFont, fontSize: 22, fontWeight: FontWeight.w400, color: plColor, fontFeatures: const [FontFeature.tabularFigures()])),
         actions: [
           PopupMenuButton<_Sort>(
             key: const ValueKey('trade-sort'),
@@ -802,7 +802,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
         final on = Theme.of(context).colorScheme.onSurface;
         // The same colour and font as the "Trade" title above, for the label and the figure alike.
         final ink = Theme.of(context).appBarTheme.foregroundColor ?? on;
-        final style = TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w500, color: ink);
+        // MT5: label and figure both bold and black.
+        final style = TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w700, color: ink);
         // MT5: the label on the left, a dotted line running the whole way from it to the figure, the figure
         // pinned to the right edge. A very long figure shrinks to fit instead of pushing the label away.
         return Padding(
@@ -817,8 +818,9 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 5),
-                child: CustomPaint(size: const Size.fromHeight(1.5), painter: _DotLeader(ink.withValues(alpha: 0.45))),
+                // MT5: a clear gap after the label and before the figure, light grey dots between.
+                padding: const EdgeInsets.fromLTRB(18, 0, 14, 5),
+                child: CustomPaint(size: const Size.fromHeight(2), painter: _DotLeader(on.withValues(alpha: 0.22))),
               ),
             ),
             ConstrainedBox(
@@ -968,7 +970,7 @@ class _TradeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final plColor = pl >= 0 ? tc.profit : tc.loss;
+    final plColor = mt5PlColor(context, pl);
     final hint = Theme.of(context).hintColor;
     const tab = [FontFeature.tabularFigures()];
     // MT5 position row: "SYMBOL, side vol" over the open price, P/L on the right.
@@ -1006,6 +1008,16 @@ class _TradeTile extends StatelessWidget {
   }
 }
 
+/// MT5's title font on the Trade tab (bundled in this app, see pubspec.yaml).
+const String kMt5TitleFont = 'RobotoCondensed';
+
+/// MT5's muted P/L colours for open trades: a greyish blue for a profit, a greyish red for a loss.
+Color mt5PlColor(BuildContext context, double pl) {
+  final dark = Theme.of(context).brightness == Brightness.dark;
+  if (pl >= 0) return dark ? const Color(0xFF8AA6D6) : const Color(0xFF4A6FA5);
+  return dark ? const Color(0xFFE08C86) : const Color(0xFFB5524C);
+}
+
 /// MT5's dotted leader between a summary label and its figure.
 class _DotLeader extends CustomPainter {
   _DotLeader(this.color);
@@ -1013,9 +1025,14 @@ class _DotLeader extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // MT5: small round dots, well spaced, ending on a whole dot on both sides.
+    const step = 8.0, r = 1.0;
     final p = Paint()..color = color;
-    for (var x = 0.0; x < size.width; x += 4) {
-      canvas.drawCircle(Offset(x + 0.75, size.height / 2), 0.75, p);
+    final n = ((size.width - 2 * r) / step).floor() + 1;
+    if (n <= 0) return;
+    final x0 = (size.width - (n - 1) * step) / 2;
+    for (var i = 0; i < n; i++) {
+      canvas.drawCircle(Offset(x0 + i * step, size.height / 2), r, p);
     }
   }
 
