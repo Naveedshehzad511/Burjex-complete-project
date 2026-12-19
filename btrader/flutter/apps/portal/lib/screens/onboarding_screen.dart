@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
@@ -7,8 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../crm/onboarding_slides.dart';
-import '../widgets/branding_slide.dart';
+import '../widgets/forex_hero_3d.dart';
 import '../widgets/social_brand_icons.dart';
 
 // Landing-screen palette (matches the client's reference): a yellow primary action, light-grey
@@ -18,9 +16,6 @@ const _kBtnGrey = Color(0xFFF1F3F4);
 const _kInk = Color(0xFF111111);
 const _crmSocial = 'https://crm.burjexprime.net/api/v1/auth';
 
-/// Slides bundled in `assets/branding/` — shown until the CRM supplies its own, and whenever it can't.
-const _kBundledSlides = 4;
-
 class OnboardingScreen extends ConsumerStatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -29,41 +24,6 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 }
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
-  final _page = PageController();
-  Timer? _timer;
-  int _index = 0;
-
-  /// How many slides are showing and how often they advance. Driven by the CRM's slides (the
-  /// 4 bundled ones until/unless it supplies its own), so the timer and the dots follow the data.
-  int _count = _kBundledSlides;
-  Duration _interval = const Duration(seconds: 3);
-
-  @override
-  void initState() {
-    super.initState();
-    _armTimer();
-  }
-
-  void _armTimer() {
-    _timer?.cancel();
-    if (_count < 2) return; // nothing to advance to
-    _timer = Timer.periodic(_interval, (_) {
-      if (!mounted || !_page.hasClients) return;
-      _page.animateToPage(
-        (_index + 1) % _count,
-        duration: const Duration(milliseconds: 380),
-        curve: Curves.easeInOut,
-      );
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _page.dispose();
-    super.dispose();
-  }
-
   /// Google / Apple sign-in is not live yet: show "Coming soon" instead of starting the flow.
   /// The original launch code is kept below as `_socialLaunch`, ready to switch back on.
   void _social(String provider) {
@@ -143,23 +103,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     );
   }
 
-  /// Adopt a new slide count / interval (the CRM list arrived or changed): keep the page in
-  /// range and restart the timer.
-  void _syncSlides(int count, Duration interval) {
-    if (count == _count && interval == _interval) return;
-    _count = count;
-    _interval = interval;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      if (_index >= _count) {
-        _index = 0;
-        if (_page.hasClients) _page.jumpToPage(0);
-        setState(() {});
-      }
-      _armTimer();
-    });
-  }
-
   /// Website: no image slider, only the sign-in / register choices in a centred column.
   Widget _webLanding(bool showApple) => Scaffold(
         backgroundColor: Colors.white,
@@ -216,11 +159,6 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final remote = ref.watch(onboardingSlidesProvider).valueOrNull;
-    final slides = remote?.slides ?? const <OnboardingSlideData>[];
-    final useRemote = slides.isNotEmpty;
-    final count = useRemote ? slides.length : _kBundledSlides;
-    _syncSlides(count, useRemote ? remote!.interval : const Duration(seconds: 3));
     // Apple's button shows where Apple sign-in is available: iOS, and the web build.
     final showApple = kIsWeb || defaultTargetPlatform == TargetPlatform.iOS;
     if (kIsWeb) return _webLanding(showApple);
@@ -228,33 +166,17 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       backgroundColor: Colors.white,
       body: SafeArea(
         child: LayoutBuilder(builder: (context, c) {
-          // Everything below the carousel has a fixed height; the carousel takes the rest (never
+          // Everything below the hero has a fixed height; the hero takes the rest (never
           // less than 260), and the page scrolls on a very short window instead of overflowing.
-          const belowH = 336.0;
+          final belowH = showApple ? 300.0 : 240.0;
           final sliderH = math.max(260.0, c.maxHeight - belowH);
           return SingleChildScrollView(
             child: ConstrainedBox(
               constraints: BoxConstraints(minHeight: c.maxHeight),
               child: Column(children: [
                 Stack(children: [
-                  SizedBox(
-                    height: sliderH,
-                    width: double.infinity,
-                    child: DecoratedBox(
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFFE3E4E7), Colors.white]),
-                      ),
-                      child: PageView.builder(
-                        controller: _page,
-                        itemCount: count,
-                        onPageChanged: (i) {
-                          setState(() => _index = i);
-                          _armTimer();
-                        },
-                        itemBuilder: (_, i) => useRemote ? RemoteBrandingSlide(slide: slides[i]) : BrandingSlide(index: i),
-                      ),
-                    ),
-                  ),
+                  // App landing: an animated 3D forex scene with the Burjex Prime mark (no slides).
+                  SizedBox(height: sliderH, width: double.infinity, child: const ForexHero3D(key: ValueKey('landing-hero'))),
                   Positioned(
                     top: 8,
                     right: 12,
@@ -262,24 +184,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       key: const ValueKey('landing-help'),
                       tooltip: 'Help',
                       onPressed: _showHelp,
-                      icon: const Icon(Icons.help_outline, color: _kInk, size: 24),
+                      icon: const Icon(Icons.help_outline, color: Colors.white, size: 24),
                     ),
                   ),
                 ]),
-                const SizedBox(height: 12),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(count, (i) {
-                    final on = i == _index;
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 220),
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      width: 7,
-                      height: 7,
-                      decoration: BoxDecoration(color: on ? const Color(0xFF8A8F98) : const Color(0xFFD9DCE1), shape: BoxShape.circle),
-                    );
-                  }),
-                ),
                 const SizedBox(height: 16),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),

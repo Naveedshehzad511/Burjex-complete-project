@@ -7,6 +7,7 @@ import 'package:local_auth/local_auth.dart';
 
 import '../crm/crm.dart';
 import '../security/app_lock.dart';
+import '../main.dart' show kNavy;
 import '../widgets/portal_ui.dart';
 
 const _kGreen = Color(0xFF22C55E);
@@ -248,8 +249,14 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                     child: Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 32),
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
-                        Icon(Icons.lock_outline, size: 44, color: Theme.of(context).colorScheme.primary),
-                        const SizedBox(height: 14),
+                        Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                          Image.asset('assets/branding/logo_mark.png', height: 24, errorBuilder: (_, __, ___) => const SizedBox()),
+                          const SizedBox(width: 8),
+                          const Text('Burjex Prime', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: kNavy)),
+                        ]),
+                        const SizedBox(height: 22),
+                        const _FaceScanArt(key: ValueKey('lock-face-art')),
+                        const SizedBox(height: 22),
                         const Text('Burjex Prime is locked', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                         const SizedBox(height: 6),
                         Text('Unlock with ${faceLockLabel()}.', style: TextStyle(color: Theme.of(context).hintColor)),
@@ -633,40 +640,66 @@ class _SecuritySetupScreenState extends ConsumerState<SecuritySetupScreen> {
   @override
   Widget build(BuildContext context) {
     final lock = ref.watch(appLockProvider);
+    final hint = Theme.of(context).hintColor;
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 420),
+            constraints: const BoxConstraints(maxWidth: 440),
             child: ListView(
               shrinkWrap: true,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+              padding: const EdgeInsets.fromLTRB(20, 12, 20, 20),
               children: [
-                Icon(Icons.shield_outlined, size: 56, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(height: 16),
+                // Brand line.
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Image.asset('assets/branding/logo_mark.png', height: 26, errorBuilder: (_, __, ___) => const SizedBox()),
+                  const SizedBox(width: 8),
+                  const Text('Burjex Prime', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kNavy, letterSpacing: 0.3)),
+                ]),
+                const SizedBox(height: 22),
+                const Center(child: _FaceScanArt(key: ValueKey('security-setup-art'))),
+                const SizedBox(height: 22),
                 const Text('Secure your account', textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 8),
-                Text('Protect Burjex Prime so only you can open it. This is optional, and you can change it any time in Profile.',
-                    textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.4, color: Theme.of(context).hintColor)),
-                const SizedBox(height: 28),
+                Text('Add a quick lock so only you can open Burjex Prime and see your balance and trades.',
+                    textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.4, color: hint)),
+                const SizedBox(height: 24),
                 if (lock.biometricsAvailable) ...[
-                  FilledButton.icon(
-                    onPressed: _busy ? null : _face,
-                    style: navyButton(),
-                    icon: const Icon(Icons.face_outlined),
-                    label: const Text('Enable Face Lock'),
+                  _SetupOption(
+                    key: const ValueKey('setup-face'),
+                    icon: Icons.face_retouching_natural,
+                    title: faceLockLabel(),
+                    subtitle: 'Unlock in a second with your face or fingerprint',
+                    badge: 'Recommended',
+                    busy: _busy,
+                    onTap: _busy ? null : _face,
                   ),
                   const SizedBox(height: 12),
                 ],
-                FilledButton.icon(
-                  onPressed: _busy ? null : _pin,
-                  style: navyButton(),
-                  icon: const Icon(Icons.pin_outlined),
-                  label: const Text('Enable PIN'),
+                _SetupOption(
+                  key: const ValueKey('setup-pin'),
+                  icon: Icons.dialpad_rounded,
+                  title: 'PIN code',
+                  subtitle: 'A private $kPinLength-digit code to open the app',
+                  onTap: _busy ? null : _pin,
                 ),
                 if (_error != null) ...[const SizedBox(height: 12), ErrorBox(_error!)],
-                const SizedBox(height: 8),
-                TextButton(onPressed: _busy ? null : _done, child: const Text('Skip')),
+                const SizedBox(height: 18),
+                Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  Icon(Icons.verified_user_outlined, size: 16, color: hint),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text('Your face and fingerprint data never leave this phone.',
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: hint)),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                TextButton(
+                  key: const ValueKey('setup-skip'),
+                  onPressed: _busy ? null : _done,
+                  child: const Text('Skip for now', style: TextStyle(fontWeight: FontWeight.w700)),
+                ),
+                Text('You can change this any time in Profile › Security.', textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: hint)),
               ],
             ),
           ),
@@ -674,6 +707,155 @@ class _SecuritySetupScreenState extends ConsumerState<SecuritySetupScreen> {
       ),
     );
   }
+}
+
+/// One choice on the "Secure your account" screen: icon tile, title (+ optional badge), one line of help, chevron.
+class _SetupOption extends StatelessWidget {
+  const _SetupOption({super.key, required this.icon, required this.title, required this.subtitle, this.badge, this.busy = false, this.onTap});
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String? badge;
+  final bool busy;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final featured = badge != null;
+    return Material(
+      color: featured ? kNavy.withValues(alpha: 0.06) : cs.surfaceContainerHighest.withValues(alpha: 0.45),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: BorderSide(color: featured ? kNavy.withValues(alpha: 0.55) : cs.outlineVariant, width: featured ? 1.4 : 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 10, 14),
+          child: Row(children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(14),
+                gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF0B4A86), kNavy]),
+              ),
+              child: Icon(icon, color: Colors.white, size: 26),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
+                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  if (badge != null)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(color: _kGreen.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
+                      child: Text(badge!, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF15803D))),
+                    ),
+                ]),
+                const SizedBox(height: 3),
+                Text(subtitle, style: TextStyle(fontSize: 13, height: 1.3, color: Theme.of(context).hintColor)),
+              ]),
+            ),
+            const SizedBox(width: 6),
+            busy
+                ? const SizedBox(width: 22, height: 22, child: CircularProgressIndicator(strokeWidth: 2.2))
+                : Icon(Icons.chevron_right_rounded, color: Theme.of(context).hintColor),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// A face inside scanner brackets with a light sweeping over it, on a navy disc. Holds still when the phone
+/// asks for reduced motion.
+class _FaceScanArt extends StatefulWidget {
+  const _FaceScanArt({super.key});
+  @override
+  State<_FaceScanArt> createState() => _FaceScanArtState();
+}
+
+class _FaceScanArtState extends State<_FaceScanArt> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.maybeOf(context)?.disableAnimations ?? false) {
+      _c
+        ..stop()
+        ..value = 0.5;
+    } else if (!_c.isAnimating) {
+      _c.repeat(reverse: true);
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    const size = 150.0;
+    return SizedBox(
+      width: size,
+      height: size,
+      child: Stack(alignment: Alignment.center, children: [
+        Container(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            gradient: const RadialGradient(colors: [Color(0xFF0B4A86), kNavy]),
+            boxShadow: [BoxShadow(color: const Color(0xFF4FC3F7).withValues(alpha: 0.35), blurRadius: 30, spreadRadius: 2)],
+          ),
+        ),
+        const Icon(Icons.face_outlined, size: 70, color: Colors.white),
+        AnimatedBuilder(
+          animation: _c,
+          builder: (_, __) => CustomPaint(size: const Size(96, 96), painter: _ScanPainter(Curves.easeInOut.transform(_c.value))),
+        ),
+      ]),
+    );
+  }
+}
+
+class _ScanPainter extends CustomPainter {
+  _ScanPainter(this.t);
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const cyan = Color(0xFF4FC3F7);
+    final w = size.width, h = size.height;
+    const k = 18.0; // bracket arm length
+    final p = Paint()
+      ..color = cyan
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    for (final (x, y, dx, dy) in [(0.0, 0.0, 1.0, 1.0), (w, 0.0, -1.0, 1.0), (0.0, h, 1.0, -1.0), (w, h, -1.0, -1.0)]) {
+      canvas.drawLine(Offset(x, y), Offset(x + k * dx, y), p);
+      canvas.drawLine(Offset(x, y), Offset(x, y + k * dy), p);
+    }
+    final yy = 8 + (h - 16) * t;
+    final band = Rect.fromLTRB(6, yy - 14, w - 6, yy);
+    canvas.drawRect(
+        band,
+        Paint()
+          ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [cyan.withValues(alpha: 0), cyan.withValues(alpha: 0.35)])
+              .createShader(band));
+    canvas.drawLine(Offset(6, yy), Offset(w - 6, yy), Paint()
+      ..color = cyan
+      ..strokeWidth = 2);
+  }
+
+  @override
+  bool shouldRepaint(covariant _ScanPainter old) => old.t != t;
 }
 
 // ── Profile ─────────────────────────────────────────────────────────────────

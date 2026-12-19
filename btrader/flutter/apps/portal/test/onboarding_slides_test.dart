@@ -20,8 +20,6 @@ Future<void> _pump(WidgetTester t, OnboardingSlides data) async {
   await t.pump();
 }
 
-double? _page(WidgetTester t) => t.widget<PageView>(find.byType(PageView)).controller?.page;
-
 void main() {
   group('OnboardingSlides.fromBody', () {
     test('reads slides, drops ones without an image, clamps the interval', () {
@@ -50,38 +48,34 @@ void main() {
   });
 
   group('OnboardingScreen', () {
-    testWidgets('shows the CRM slides: 3 dots, their copy, and auto-advances every 3 s', (t) async {
-      await _pump(t, OnboardingSlides([
-        _slide(1, title: 'First title', desc: 'First text'),
-        _slide(2, title: 'Second title'),
-        _slide(3, title: 'Third title'),
-      ]));
-      expect(find.byType(AnimatedContainer), findsNWidgets(3), reason: 'one dot per CRM slide');
-      expect(find.text('First title'), findsOneWidget);
-      expect(find.text('First text'), findsOneWidget);
-      expect(_page(t), 0);
+    testWidgets('the app landing shows the 3D Burjex Prime hero instead of slides, even when the CRM has slides', (t) async {
+      await _pump(t, OnboardingSlides([_slide(1, title: 'First title'), _slide(2, title: 'Second title')]));
+      expect(find.byKey(const ValueKey('landing-hero')), findsOneWidget);
+      expect(find.byKey(const ValueKey('landing-hero-logo')), findsOneWidget);
+      expect(find.text('BURJEX PRIME'), findsOneWidget);
+      expect(find.byType(PageView), findsNothing, reason: 'no slide carousel any more');
+      expect(find.text('First title'), findsNothing);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
-      await t.pump(const Duration(seconds: 3));
-      await t.pump(const Duration(milliseconds: 500));
-      expect(_page(t), closeTo(1, 0.01), reason: 'advanced after the 3 s interval');
-
-      await t.pump(const Duration(seconds: 3));
-      await t.pump(const Duration(milliseconds: 500));
-      await t.pump(const Duration(seconds: 3));
-      await t.pump(const Duration(milliseconds: 500));
-      expect(_page(t), closeTo(0, 0.01), reason: 'wraps back to the first of 3 slides');
-    });
-
-    testWidgets('swiping by hand still works', (t) async {
-      await _pump(t, OnboardingSlides([_slide(1, title: 'One'), _slide(2, title: 'Two')]));
-      await t.drag(find.byType(PageView), const Offset(-300, 0));
-      await t.pumpAndSettle(); // let the page snap
-      expect(_page(t), closeTo(1, 0.01));
-    });
-
-    testWidgets('no CRM slides → the 4 bundled slides', (t) async {
+    testWidgets('the hero keeps animating and leaves cleanly', (t) async {
       await _pump(t, OnboardingSlides.empty);
-      expect(find.byType(AnimatedContainer), findsNWidgets(4));
+      await t.pump(const Duration(seconds: 5));
+      expect(t.takeException(), isNull);
+      expect(t.binding.hasScheduledFrame, isTrue, reason: 'the scene is moving');
+      await t.pumpWidget(const SizedBox());
+      expect(t.takeException(), isNull);
+    });
+
+    testWidgets('with animations turned off on the phone, the hero holds still', (t) async {
+      t.view.physicalSize = const Size(390, 844);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      await t.pumpWidget(ProviderScope(
+        overrides: [onboardingSlidesProvider.overrideWith((ref) => Stream.value(OnboardingSlides.empty))],
+        child: const MediaQuery(data: MediaQueryData(disableAnimations: true), child: MaterialApp(home: OnboardingScreen())),
+      ));
+      await t.pumpAndSettle();
+      expect(find.text('BURJEX PRIME'), findsOneWidget);
     });
 
     testWidgets('buttons follow the client layout: Google, Apple (iOS), Register, or, Sign In', (t) async {
@@ -103,7 +97,8 @@ void main() {
     testWidgets('the ? button opens a help sheet with sign-in / register / forgot-password', (t) async {
       await _pump(t, OnboardingSlides.empty);
       await t.tap(find.byKey(const ValueKey('landing-help')));
-      await t.pumpAndSettle();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 600)); // the hero animates forever: no pumpAndSettle
       expect(find.text('Need help?'), findsOneWidget);
       expect(find.text('Sign in to my account'), findsOneWidget);
       expect(find.text('Create an account'), findsOneWidget);
@@ -123,14 +118,5 @@ void main() {
       expect(t.takeException(), isNull);
     });
 
-    testWidgets('the interval comes from the CRM', (t) async {
-      await _pump(t, OnboardingSlides([_slide(1, title: 'One'), _slide(2, title: 'Two')], interval: const Duration(seconds: 5)));
-      await t.pump(const Duration(seconds: 3));
-      await t.pump(const Duration(milliseconds: 500));
-      expect(_page(t), 0, reason: 'a 5 s interval has not elapsed yet');
-      await t.pump(const Duration(seconds: 2));
-      await t.pump(const Duration(milliseconds: 500));
-      expect(_page(t), closeTo(1, 0.01));
-    });
   });
 }
