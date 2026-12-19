@@ -11,6 +11,7 @@ import '../main.dart' show kNavy;
 import '../session/sessions.dart';
 import '../state/live_figures.dart';
 import '../state/movers.dart';
+import '../widgets/market_sessions_card.dart';
 import '../widgets/account_actions.dart';
 import '../widgets/market_info.dart';
 import '../widgets/manage_accounts.dart';
@@ -308,6 +309,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               ),
               // Market sections load on their own: a slow or failed dashboard never hides them, and they never
               // wait for it. (Order: account list, Top Gainers, Top Losers, Major News / Events calendar, Market news.)
+              // Which forex sessions are open + the next high-impact event (from the calendar loaded below).
+              const MarketSessionsCard(),
               const MoversSection(side: MoversSide.gainers),
               const MoversSection(side: MoversSide.losers),
               // Drawn by the app from the platform's own hourly copy; each falls back to TradingView's widget
