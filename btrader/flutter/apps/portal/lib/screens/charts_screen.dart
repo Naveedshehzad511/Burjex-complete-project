@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 
 import '../nav.dart';
 import '../state/sentiment.dart';
+import '../state/price_alerts.dart';
 import '../state/order_submit.dart';
 import '../state/chart_colors.dart';
 import '../state/chart_settings.dart';
@@ -1046,6 +1047,12 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             tappable: !readonly,
             labelFor: (px) => _protLabel('TP', o.side, oVol, fillRef, px, sym, symbols)));
     }
+    // Price alerts of this symbol: a dashed amber line with its condition. Display only (never tappable or
+    // draggable, and never a trade).
+    final symDigits = symbols.where((x) => x.symbol == sym).map((x) => x.digits).firstOrNull ?? 5;
+    for (final a in ref.read(symbolAlertsProvider(sym))) {
+      out.add(ChartLevel(a.price, kAlertLineColor, 'ALERT ${a.condition(symDigits)}', id: 'alert:${a.id}', dashed: true));
+    }
     if (includeDraft && edit != null && edit.isDraft) {
       if (!edit.isMarket) {
         out.add(ChartLevel(edit.entry ?? 0, lineOf(edit.isBuy, ChartColorKey.buyLine, ChartColorKey.sellLine),
@@ -1433,6 +1440,8 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     final palette = ref.watch(chartColorsProvider.select((s) => s.palette));
     // The chart's show/hide switches: only their change needs a rebuild here (the values are read in _levels()).
     ref.watch(chartSettingsProvider.select((s) => (s.tradePositions, s.tradeOrders, s.slTpLevels, s.profitLoss, s.tradeHistory)));
+    // Price alerts (read in _levels()): a new / removed / fired alert redraws its line.
+    ref.watch(priceAlertsProvider.select((v) => v.valueOrNull));
     // Trade history: fetch again when a trade is opened / closed, and when the option is switched on.
     ref.listen<int>(tradeEventEpochProvider, (_, __) {
       if (ref.read(chartSettingsProvider).tradeHistory) ref.read(tradeHistoryProvider.notifier).refresh();

@@ -8,6 +8,9 @@ import '../widgets/state_views.dart';
 import '../nav.dart';
 import '../state/watchlist.dart';
 import '../widgets/big_figure_price.dart';
+import '../widgets/price_alert_sheet.dart';
+import '../state/price_alerts.dart';
+import 'price_alerts_screen.dart';
 
 /// MT5-style Quotes watchlist. Pure quotes — add/remove pairs with +/swipe, and
 /// tap a pair for the New Order / Chart / Properties menu (no page navigation).
@@ -91,6 +94,12 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
         title: const Text('Quotes'),
         actions: [
           IconButton(
+            key: const Key('quotes-alerts'),
+            tooltip: 'Price alerts',
+            icon: const Icon(Icons.notifications_none_rounded),
+            onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PriceAlertsScreen())),
+          ),
+          IconButton(
             tooltip: 'Add symbols',
             icon: const Icon(Icons.add),
             onPressed: () => _manageSheet(context, ref, list, filteredWatch, allCodes),
@@ -127,7 +136,9 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
                       final raw = ref.watch(quotesProvider.select((m) => m[s.symbol]));
                       final stat = ref.watch(dayStatsProvider.select((m) => m[s.symbol]));
                       final tick = raw == null ? null : s.applyGroupMarkup(raw);
+                      final alerted = ref.watch(alertedSymbolsProvider.select((set) => set.contains(s.symbol)));
                       return _QuoteRow(
+                        alerted: alerted,
                         symbol: s,
                         display: s.displaySymbol,
                         tick: tick,
@@ -168,6 +179,15 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
             onTap: () {
               Navigator.pop(ctx);
               TraderNav.openChart(context, s.symbol);
+            },
+          ),
+          ListTile(
+            key: const Key('quote-menu-alert'),
+            leading: const Icon(Icons.notifications_none_rounded),
+            title: const Text('Price alert'),
+            onTap: () {
+              Navigator.pop(ctx);
+              showPriceAlertSheet(context, s);
             },
           ),
           ListTile(
@@ -290,8 +310,12 @@ class _Empty extends StatelessWidget {
 }
 
 class _QuoteRow extends StatelessWidget {
-  const _QuoteRow({required this.symbol, required this.display, required this.tick, required this.stat, required this.onTap});
+  const _QuoteRow(
+      {required this.symbol, required this.display, required this.tick, required this.stat, required this.onTap, this.alerted = false});
   final TradeSymbol symbol;
+
+  /// The symbol has an active price alert: a small bell after its name.
+  final bool alerted;
   final String display;
   final Tick? tick;
   final DayStat? stat;
@@ -323,7 +347,13 @@ class _QuoteRow extends StatelessWidget {
               Text(tick == null ? '' : pct(changePct),
                   style: TextStyle(fontSize: 11, color: changePct >= 0 ? tc.up : tc.down, fontWeight: FontWeight.w500)),
               const SizedBox(height: 2),
-              Text(display, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                Flexible(child: Text(display, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15))),
+                if (alerted) ...[
+                  const SizedBox(width: 4),
+                  Icon(Icons.notifications_active, size: 13, color: kAlertLineColor, key: Key('quote-bell-${symbol.symbol}')),
+                ],
+              ]),
               const SizedBox(height: 2),
               Row(children: [
                 Text(tick == null ? symbol.description ?? '' : hms(DateTime.fromMillisecondsSinceEpoch(tick!.ts)),
