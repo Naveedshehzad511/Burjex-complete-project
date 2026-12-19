@@ -45,7 +45,7 @@ workflows:
           LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
           BUILD_NUMBER=$((LATEST + 1))
           flutter build ipa --release \
-            --build-name=1.0.2 \
+            --build-name=1.0.3 \
             --build-number="$BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist \
             --dart-define-from-file=config/burjexprime.json
