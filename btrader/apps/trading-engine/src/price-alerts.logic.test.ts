@@ -1,4 +1,4 @@
-import { alertHit, parseLastTick, watchedPrice } from './price-alerts.logic';
+import { alertHit, clientTick, parseLastTick, watchedPrice } from './price-alerts.logic';
 
 const now = 1_700_000_000_000;
 const tick = { bid: 1.1, ask: 1.1002, ts: now - 1000 };
@@ -30,5 +30,22 @@ describe('price alert rules', () => {
     expect(parseLastTick('{"bid":0,"ask":1}')).toBeNull();
     expect(parseLastTick('nope')).toBeNull();
     expect(parseLastTick(null)).toBeNull();
+  });
+
+  it('applies the group pricing the way the app shows it', () => {
+    const t = { bid: 1.1, ask: 1.1002, ts: now }; // 20 points of LP spread on 5 digits
+    expect(clientTick(t, null)).toEqual(t);
+    const fixed = clientTick(t, { digits: 5, markupPoints: 3 });
+    expect(fixed.bid).toBeCloseTo(1.09997, 10);
+    expect(fixed.ask).toBeCloseTo(1.10023, 10);
+    const band = clientTick(t, { digits: 5, minSpreadPoints: 30 }); // 20 -> 30: 5 points each side
+    expect(band.bid).toBeCloseTo(1.09995, 10);
+    expect(band.ask).toBeCloseTo(1.10025, 10);
+    const capped = clientTick(t, { digits: 5, maxSpreadPoints: 10 }); // 20 -> 10: 5 points off each side
+    expect(capped.bid).toBeCloseTo(1.10005, 10);
+    expect(capped.ask).toBeCloseTo(1.10015, 10);
+    const mid = clientTick(t, { digits: 5, pricingMethod: 'COMMISSION_ONLY' });
+    expect(mid.bid).toBe(1.1001);
+    expect(mid.ask).toBe(1.1001);
   });
 });

@@ -1391,6 +1391,7 @@ model PriceAlert {
   op             String    // ABOVE | BELOW
   price          Decimal   @db.Decimal(28, 10)
   note           String?
+  pricing        Json?     // the group's pricing of the symbol at creation (markup / spread band): the client's Bid/Ask
   status         String    @default("ACTIVE") // ACTIVE | TRIGGERED | CANCELLED
   triggeredAt    DateTime?
   triggeredPrice Decimal?  @db.Decimal(28, 10)

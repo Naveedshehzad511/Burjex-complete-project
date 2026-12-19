@@ -1,6 +1,6 @@
 import { prisma } from '@btrader/db';
 import type Redis from 'ioredis';
-import { alertHit, parseLastTick, watchedPrice } from './price-alerts.logic';
+import { alertHit, clientTick, parseLastTick, watchedPrice, type GroupPricing } from './price-alerts.logic';
 
 /**
  * Price-alert sweep: compares every ACTIVE alert with the last tick of its symbol and, on a hit,
@@ -22,6 +22,7 @@ export async function priceAlertSweep(redis: Redis, nowMs = Date.now()): Promise
       op: true,
       price: true,
       note: true,
+      pricing: true,
       account: { select: { login: true } },
     },
     take: 5000,
@@ -35,8 +36,10 @@ export async function priceAlertSweep(redis: Redis, nowMs = Date.now()): Promise
 
   let fired = 0;
   for (const a of alerts) {
-    const tick = parseLastTick(ticksByTenant.get(a.tenantId)?.[a.symbol]);
-    if (!tick) continue;
+    const raw = parseLastTick(ticksByTenant.get(a.tenantId)?.[a.symbol]);
+    if (!raw) continue;
+    // The Bid / Ask the client sees (group pricing applied), as in the app.
+    const tick = clientTick(raw, (a.pricing ?? null) as GroupPricing | null);
     const rule = { field: a.field, op: a.op, price: Number(a.price) };
     if (!alertHit(rule, tick, nowMs)) continue;
     const hitPrice = watchedPrice(rule, tick);

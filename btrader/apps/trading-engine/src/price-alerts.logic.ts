@@ -33,6 +33,46 @@ export function parseLastTick(raw: string | null | undefined): LastTick | null {
   }
 }
 
+/** The account group's pricing of a symbol, as the app applies it to the feed (TradeSymbol.applyGroupMarkup). */
+export interface GroupPricing {
+  digits?: number;
+  pricingMethod?: string | null;
+  markupPoints?: number;
+  minSpreadPoints?: number;
+  maxSpreadPoints?: number;
+}
+
+const pow10 = (digits: number) => Math.pow(10, digits);
+
+/**
+ * The Bid / Ask the client sees: the platform tick with the group's pricing applied, exactly as the app does it.
+ * COMMISSION_ONLY: both at the middle. A spread band (min/max points): widened or narrowed symmetrically to fit it.
+ * Otherwise a fixed markup of points on each side. No pricing: the tick as it is.
+ */
+export function clientTick(tick: LastTick, pricing?: GroupPricing | null): LastTick {
+  if (!pricing) return tick;
+  const digits = Number.isFinite(Number(pricing.digits)) ? Math.max(0, Math.trunc(Number(pricing.digits))) : 5;
+  if (pricing.pricingMethod === 'COMMISSION_ONLY') {
+    const f = pow10(digits);
+    const mid = Math.round(((tick.bid + tick.ask) / 2) * f) / f;
+    return { ...tick, bid: mid, ask: mid };
+  }
+  const point = 1 / pow10(digits);
+  const minS = Number(pricing.minSpreadPoints ?? 0) || 0;
+  const maxS = Number(pricing.maxSpreadPoints ?? 0) || 0;
+  if (minS > 0 || maxS > 0) {
+    const lp = (tick.ask - tick.bid) / point;
+    let target = lp;
+    if (minS > 0 && target < minS) target = minS;
+    if (maxS > 0 && target > maxS) target = maxS;
+    const delta = ((target - lp) / 2) * point;
+    return delta === 0 ? tick : { ...tick, bid: tick.bid - delta, ask: tick.ask + delta };
+  }
+  const markup = Number(pricing.markupPoints ?? 0) || 0;
+  if (markup === 0) return tick;
+  return { ...tick, bid: tick.bid - markup * point, ask: tick.ask + markup * point };
+}
+
 /** The price an alert watches: the Bid, or the Ask. */
 export function watchedPrice(rule: AlertRule, tick: LastTick): number {
   return String(rule.field).toUpperCase() === 'ASK' ? tick.ask : tick.bid;

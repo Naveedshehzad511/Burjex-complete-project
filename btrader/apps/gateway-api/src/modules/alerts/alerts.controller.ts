@@ -4,7 +4,8 @@ import Redis from 'ioredis';
 import { prisma } from '@btrader/db';
 import { JwtAuthGuard } from '../../common/jwt.guard';
 import { CurrentTenant, CurrentUser, ForbidReadOnly } from '../../common/decorators';
-import { MAX_ACTIVE_ALERTS_PER_ACCOUNT, validateNewAlert } from './alerts.logic';
+import { SymbolsService } from '../symbols/symbols.service';
+import { clientPrice, groupPricingOf, MAX_ACTIVE_ALERTS_PER_ACCOUNT, validateNewAlert, type GroupPricing } from './alerts.logic';
 
 const STAFF_ROLES = new Set(['SUPER_ADMIN', 'TENANT_ADMIN', 'TENANT_STAFF', 'SERVICE']);
 
@@ -47,6 +48,8 @@ function toDto(a: AlertRow) {
 export class AlertsController {
   private readonly redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6380');
 
+  constructor(private readonly symbols: SymbolsService) {}
+
   /** Same rule as trading: a trader only reaches their own account; staff keep tenant scope. */
   private async assertAccountAccess(tenantId: string, u: any, accountId: string): Promise<void> {
     if (!accountId) throw new ForbiddenException('account required');
@@ -63,12 +66,16 @@ export class AlertsController {
     if (!acct || acct.userId !== u?.id) throw new ForbiddenException('account access denied');
   }
 
-  private async currentPrice(tenantId: string, symbol: string, field: string): Promise<number | null> {
+  /** The watched side's price as the client sees it (group pricing applied); null when unknown. */
+  private async currentPrice(tenantId: string, symbol: string, field: string, pricing: GroupPricing | null): Promise<number | null> {
     try {
       const raw = await this.redis.hget(`bt:${tenantId}:lastticks`, symbol);
       if (!raw) return null;
       const t = JSON.parse(raw);
-      const p = Number(field === 'ASK' ? t?.ask : t?.bid);
+      const bid = Number(t?.bid), ask = Number(t?.ask);
+      if (!(bid > 0) || !(ask > 0)) return null;
+      const c = clientPrice(bid, ask, pricing);
+      const p = field === 'ASK' ? c.ask : c.bid;
       return Number.isFinite(p) && p > 0 ? p : null;
     } catch {
       return null;
@@ -94,20 +101,23 @@ export class AlertsController {
   @ForbidReadOnly()
   @ApiOperation({ summary: 'Create a price alert. ABOVE must be over the current price, BELOW under it.' })
   async create(@CurrentTenant() t: any, @CurrentUser() u: any, @Body() body: any) {
-    const field = String(body?.field ?? 'BID').toUpperCase();
-    const symbol = typeof body?.symbol === 'string' ? body.symbol.trim() : '';
-    const current = symbol ? await this.currentPrice(t.id, symbol, field) : null;
-    const v = validateNewAlert(body ?? {}, current);
+    const first = validateNewAlert(body ?? {});
+    if (typeof first === 'string') throw new BadRequestException(first);
+    await this.assertAccountAccess(t.id, u, first.accountId);
+    // The account's own instrument list: the symbol must be one it can see, and its group pricing is kept
+    // with the alert so the alert watches the Bid / Ask shown in the app.
+    const list: any[] = await this.symbols.list(t.id, false, first.accountId);
+    const row = list.find((r) => r?.symbol === first.symbol);
+    if (!row) throw new BadRequestException('unknown symbol');
+    const pricing = groupPricingOf(row);
+    const v = validateNewAlert(body ?? {}, await this.currentPrice(t.id, first.symbol, first.field, pricing));
     if (typeof v === 'string') throw new BadRequestException(v);
-    await this.assertAccountAccess(t.id, u, v.accountId);
-    const sym = await prisma.symbol.findFirst({ where: { tenantId: t.id, symbol: v.symbol }, select: { id: true } });
-    if (!sym) throw new BadRequestException('unknown symbol');
     const count = await prisma.priceAlert.count({ where: { tenantId: t.id, accountId: v.accountId, status: 'ACTIVE' } });
     if (count >= MAX_ACTIVE_ALERTS_PER_ACCOUNT) {
       throw new BadRequestException(`at most ${MAX_ACTIVE_ALERTS_PER_ACCOUNT} active alerts per account`);
     }
-    const row = await prisma.priceAlert.create({ data: { tenantId: t.id, ...v } });
-    return toDto(row);
+    const created = await prisma.priceAlert.create({ data: { tenantId: t.id, ...v, pricing: pricing as any } });
+    return toDto(created);
   }
 
   @Delete(':id')

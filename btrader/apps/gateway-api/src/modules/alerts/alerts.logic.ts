@@ -49,3 +49,47 @@ export function validateNewAlert(input: NewAlertInput, current?: number | null):
     note: rawNote ? rawNote.slice(0, 120) : null,
   };
 }
+
+/** The account group's pricing of a symbol (from the symbols list), stored with the alert. */
+export interface GroupPricing {
+  digits: number;
+  pricingMethod: string | null;
+  markupPoints: number;
+  minSpreadPoints: number;
+  maxSpreadPoints: number;
+}
+
+export function groupPricingOf(row: any): GroupPricing {
+  const n = (v: unknown) => (Number.isFinite(Number(v)) ? Number(v) : 0);
+  return {
+    digits: Number.isFinite(Number(row?.digits)) ? Math.trunc(Number(row.digits)) : 5,
+    pricingMethod: row?.pricingMethod ? String(row.pricingMethod) : null,
+    markupPoints: n(row?.markupPoints),
+    minSpreadPoints: n(row?.minSpreadPoints),
+    maxSpreadPoints: n(row?.maxSpreadPoints),
+  };
+}
+
+/**
+ * The Bid / Ask the client sees for a platform tick. Same rule as the app (TradeSymbol.applyGroupMarkup) and the
+ * trading-engine alert worker (price-alerts.logic.ts clientTick): keep the three in step.
+ */
+export function clientPrice(bid: number, ask: number, p: GroupPricing | null): { bid: number; ask: number } {
+  if (!p) return { bid, ask };
+  const digits = Math.max(0, p.digits);
+  if (p.pricingMethod === 'COMMISSION_ONLY') {
+    const f = Math.pow(10, digits);
+    const mid = Math.round(((bid + ask) / 2) * f) / f;
+    return { bid: mid, ask: mid };
+  }
+  const point = 1 / Math.pow(10, digits);
+  if (p.minSpreadPoints > 0 || p.maxSpreadPoints > 0) {
+    const lp = (ask - bid) / point;
+    let target = lp;
+    if (p.minSpreadPoints > 0 && target < p.minSpreadPoints) target = p.minSpreadPoints;
+    if (p.maxSpreadPoints > 0 && target > p.maxSpreadPoints) target = p.maxSpreadPoints;
+    const delta = ((target - lp) / 2) * point;
+    return { bid: bid - delta, ask: ask + delta };
+  }
+  return { bid: bid - p.markupPoints * point, ask: ask + p.markupPoints * point };
+}
