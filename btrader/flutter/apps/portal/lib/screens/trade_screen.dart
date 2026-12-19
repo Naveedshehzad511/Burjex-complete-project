@@ -1011,11 +1011,10 @@ class _TradeTile extends StatelessWidget {
 /// MT5's title font on the Trade tab (bundled in this app, see pubspec.yaml).
 const String kMt5TitleFont = 'RobotoCondensed';
 
-/// MT5's muted P/L colours for open trades: a greyish blue for a profit, a greyish red for a loss.
+/// P/L colour of open trades: full blue for a profit, full red for a loss (the app's own profit / loss colours).
 Color mt5PlColor(BuildContext context, double pl) {
-  final dark = Theme.of(context).brightness == Brightness.dark;
-  if (pl >= 0) return dark ? const Color(0xFF8AA6D6) : const Color(0xFF4A6FA5);
-  return dark ? const Color(0xFFE08C86) : const Color(0xFFB5524C);
+  final tc = Theme.of(context).extension<TradeColors>()!;
+  return pl >= 0 ? tc.profit : tc.loss;
 }
 
 /// MT5's dotted leader between a summary label and its figure.
