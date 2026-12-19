@@ -30,7 +30,7 @@ List<Candle> _bars(int n) {
 
 Widget _screen(ProviderContainer c) => UncontrolledProviderScope(
       container: c,
-      child: MaterialApp(theme: AppTheme.dark(Branding.fallback), home: const ChartColorsScreen()),
+      child: MaterialApp(theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily), home: const ChartColorsScreen()),
     );
 
 Color _swatch(WidgetTester t, ChartColorKey k) =>
@@ -232,7 +232,7 @@ void main() {
       await t.pumpWidget(UncontrolledProviderScope(
         container: c,
         child: MaterialApp(
-          theme: AppTheme.dark(Branding.fallback),
+          theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
           home: Builder(builder: (ctx) => Scaffold(body: Center(child: ElevatedButton(onPressed: () => Navigator.of(ctx).push(MaterialPageRoute<void>(builder: (_) => const ChartColorsScreen())), child: const Text('open'))))),
         ),
       ));
@@ -289,7 +289,7 @@ void main() {
     Future<(Uint8List, WidgetTester)> render(WidgetTester t, ChartPalette pal, {ChartType type = ChartType.candles, bool free = true, int n = 40}) async {
       final key = GlobalKey();
       await t.pumpWidget(MaterialApp(
-        theme: AppTheme.dark(Branding.fallback),
+        theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
         home: Scaffold(
           body: RepaintBoundary(
             key: key,
@@ -363,7 +363,7 @@ void main() {
     }
 
     Widget host(GlobalKey key, bool free) => MaterialApp(
-          theme: AppTheme.dark(Branding.fallback),
+          theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
           home: Scaffold(
             body: RepaintBoundary(key: key, child: SizedBox(width: 412, height: 700, child: CandleChart(candles: _bars(120), digits: 5, tf: Timeframe.m5, viewKey: 'fm', freeMovement: free))),
           ),

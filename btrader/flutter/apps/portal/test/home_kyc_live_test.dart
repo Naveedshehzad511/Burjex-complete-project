@@ -57,7 +57,7 @@ Future<(ProviderContainer, _Adapter)> _mount(WidgetTester t) async {
         real: CrmMetrics(), demo: CrmMetrics(), accounts: [], userName: 'u', walletBalance: 0)),
   ]);
   addTearDown(c.dispose);
-  await t.pumpWidget(UncontrolledProviderScope(container: c, child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: const HomeScreen())));
+  await t.pumpWidget(UncontrolledProviderScope(container: c, child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: const HomeScreen())));
   for (var i = 0; i < 10; i++) {
     await _pump(t, 60);
   }

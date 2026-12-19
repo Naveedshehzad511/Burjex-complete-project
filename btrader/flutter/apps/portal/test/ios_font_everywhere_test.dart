@@ -13,7 +13,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// On an iPhone every piece of text must be drawn in the bundled Roboto. A text that ends up without it falls back
+/// On an iPhone every piece of text must be drawn in the bundled Open Sans. A text that ends up without it falls back
 /// to San Francisco, which is what made iOS look bold. Rendered as iOS (its typography differs from Android's).
 class _Api extends ApiClient {
   _Api() : super(AuthStore());
@@ -37,14 +37,14 @@ CrmAccount _crm() => CrmAccount.fromJson({'login_id': '500001', 'account_type': 
 
 const _iconFonts = {'MaterialIcons', 'CupertinoIcons', 'packages/cupertino_icons/CupertinoIcons'};
 
-/// Every text on screen whose font is not the bundled Roboto, with the text itself.
-List<String> _notRoboto(WidgetTester t) {
+/// Every text on screen whose font is not the bundled Open Sans, with the text itself.
+List<String> _notAppFont(WidgetTester t) {
   final bad = <String>[];
   void visit(InlineSpan span, String? family) {
     final f = span.style?.fontFamily ?? family;
     if (span is TextSpan) {
       final text = span.text ?? '';
-      if (text.trim().isNotEmpty && !_iconFonts.contains(f) && f != kAppFontFamily) bad.add('"$text" -> $f');
+      if (text.trim().isNotEmpty && !_iconFonts.contains(f) && f != kClientFontFamily) bad.add('"$text" -> $f');
       for (final c in span.children ?? const <InlineSpan>[]) {
         visit(c, f);
       }
@@ -85,7 +85,7 @@ Future<void> _show(WidgetTester t, Widget home, {bool openDrawer = false}) async
   await t.pumpWidget(UncontrolledProviderScope(
     container: c,
     child: MaterialApp(
-      theme: AppTheme.light(Branding.fallback),
+      theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily),
       home: openDrawer ? Scaffold(key: key, drawer: const PortalDrawer(), body: const SizedBox()) : home,
     ),
   ));
@@ -105,30 +105,30 @@ void main() {
     'Menu': (const SizedBox(), true),
   };
   for (final e in screens.entries) {
-    testWidgets('iOS: every text on ${e.key} is the bundled Roboto', (t) async {
+    testWidgets('iOS: every text on ${e.key} is the bundled Open Sans', (t) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       try {
         await _show(t, e.value.$1, openDrawer: e.value.$2);
         expect(t.allRenderObjects.whereType<RenderParagraph>(), isNotEmpty);
-        expect(_notRoboto(t), isEmpty);
+        expect(_notAppFont(t), isEmpty);
       } finally {
         debugDefaultTargetPlatformOverride = null;
       }
     });
   }
 
-  testWidgets('iOS: a trade toast is the bundled Roboto, not the fallback (monospace, underlined)', (t) async {
+  testWidgets('iOS: a trade toast is the bundled Open Sans, not the fallback (monospace, underlined)', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {
       await t.pumpWidget(MaterialApp(
-        theme: AppTheme.light(Branding.fallback),
+        theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily),
         builder: (c, child) => ToastHost(child: child!),
         home: const Scaffold(body: SizedBox()),
       ));
       ToastHost.show('Order filled', 'BUY 0.10 EURUSD');
       await t.pump(const Duration(milliseconds: 400));
       expect(find.text('Order filled'), findsOneWidget);
-      expect(_notRoboto(t), isEmpty);
+      expect(_notAppFont(t), isEmpty);
       final title = t.renderObject<RenderParagraph>(find.text('Order filled'));
       expect(title.text.style?.decoration, isNot(TextDecoration.underline));
       await t.pump(const Duration(seconds: 10)); // let the toast expire

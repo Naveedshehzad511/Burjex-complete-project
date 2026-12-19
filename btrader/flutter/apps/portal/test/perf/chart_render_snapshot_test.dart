@@ -71,7 +71,7 @@ void main() {
 
   Widget host(GlobalKey key, Widget chart) => MaterialApp(
         key: UniqueKey(),
-        theme: AppTheme.dark(Branding.fallback),
+        theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
         home: Scaffold(body: RepaintBoundary(key: key, child: SizedBox(width: 420, height: 700, child: chart))),
       );
 

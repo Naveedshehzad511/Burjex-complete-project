@@ -38,3 +38,11 @@ flutter:
           weight: 700
         - asset: fonts/Roboto-ExtraBold.ttf
           weight: 800
+    # Open Sans (Steve Matteson), the client app's font: the variable build (wght 300-800, wdth 75-100, plus the
+    # italic file) from google/fonts, SIL OFL 1.1 - see fonts/OpenSans-OFL.txt. Flutter drives the wght axis from
+    # FontWeight, so one file covers every weight. Apps use it as `packages/btrader_core/OpenSans`.
+    - family: OpenSans
+      fonts:
+        - asset: fonts/OpenSans-Variable.ttf
+        - asset: fonts/OpenSans-Italic-Variable.ttf
+          style: italic

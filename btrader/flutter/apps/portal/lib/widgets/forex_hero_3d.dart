@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:btrader_core/btrader_core.dart' show kAppFontFamily;
+import 'package:btrader_core/btrader_core.dart' show kClientFontFamily;
 import 'package:flutter/material.dart';
 
 /// Landing hero for the app: a slowly turning 3D wireframe globe with the Burjex Prime mark at
@@ -84,7 +84,7 @@ class _ForexHero3DState extends State<ForexHero3D> with SingleTickerProviderStat
                 key: ValueKey('landing-hero-title'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  fontFamily: kAppFontFamily,
+                  fontFamily: kClientFontFamily,
                   color: Colors.white,
                   fontSize: 26,
                   fontWeight: FontWeight.w800,
@@ -95,7 +95,7 @@ class _ForexHero3DState extends State<ForexHero3D> with SingleTickerProviderStat
               Text(
                 'Forex  ·  Metals  ·  Crypto  ·  Indices',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontFamily: kAppFontFamily, color: Colors.white.withValues(alpha: 0.78), fontSize: 13.5, letterSpacing: 0.6),
+                style: TextStyle(fontFamily: kClientFontFamily, color: Colors.white.withValues(alpha: 0.78), fontSize: 13.5, letterSpacing: 0.6),
               ),
             ]),
           ),
@@ -360,7 +360,7 @@ class _HeroPainter extends CustomPainter {
       text: TextSpan(
         text: coin.sym,
         style: TextStyle(
-          fontFamily: kAppFontFamily,
+          fontFamily: kClientFontFamily,
           color: Colors.white.withValues(alpha: depth),
           fontSize: rad * (coin.sym.length > 1 ? 0.8 : 1.05),
           fontWeight: FontWeight.w800,

@@ -68,7 +68,7 @@ Future<void> _pump(WidgetTester t, List<Map<String, dynamic>> deals) async {
   addTearDown(c.dispose);
   await t.pumpWidget(UncontrolledProviderScope(
     container: c,
-    child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: const HistoryScreen()),
+    child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: const HistoryScreen()),
   ));
   await t.pumpAndSettle();
 }

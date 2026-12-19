@@ -54,7 +54,7 @@ Future<ProviderContainer> _mount(WidgetTester t, _Api api) async {
 
 Widget _app(ProviderContainer c, Widget home) => UncontrolledProviderScope(
       container: c,
-      child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: home),
+      child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: home),
     );
 
 bool _spinner(WidgetTester t) => find.byType(CircularProgressIndicator).evaluate().isNotEmpty;

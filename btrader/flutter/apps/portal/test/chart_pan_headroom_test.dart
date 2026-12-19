@@ -9,7 +9,7 @@ import 'chart_history_scroll_test.dart' show bars;
 // can bring it in from the edge, by a share of the visible bars - so it follows width and zoom.
 
 Widget _host(double w, Widget chart) => MaterialApp(
-      theme: AppTheme.dark(Branding.fallback),
+      theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
       home: Scaffold(body: Align(alignment: Alignment.topLeft, child: SizedBox(width: w, height: 600, child: chart))),
     );
 

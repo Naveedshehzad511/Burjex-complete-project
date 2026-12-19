@@ -96,7 +96,7 @@ Future<(_FakeApi, ProviderContainer)> _pump(WidgetTester t) async {
   c.read(quotesProvider.notifier).set(_q);
   await t.pumpWidget(UncontrolledProviderScope(
     container: c,
-    child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: const ChartsScreen()),
+    child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: const ChartsScreen()),
   ));
   for (var i = 0; i < 6; i++) {
     await t.pump(const Duration(milliseconds: 100));

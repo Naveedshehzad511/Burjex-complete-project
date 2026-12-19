@@ -59,8 +59,8 @@ class PortalApp extends ConsumerWidget {
       title: brand.appName,
       debugShowCheckedModeBanner: false,
       // iPhone: glass sheets / menus / alerts on top of the normal theme (unchanged on Android and web).
-      theme: withIosGlass(AppTheme.light(brand)),
-      darkTheme: withIosGlass(AppTheme.dark(brand)),
+      theme: withIosGlass(AppTheme.light(brand, fontFamily: kClientFontFamily)),
+      darkTheme: withIosGlass(AppTheme.dark(brand, fontFamily: kClientFontFamily)),
       themeMode: mode,
       routerConfig: router,
       // Outermost: an app older than the minimum build set in the CRM shows only the update page (Android / iPhone).

@@ -109,7 +109,7 @@ Future<_FakeApi> _pump(WidgetTester t, Size size, {void Function(_FakeApi)? seed
   _c.read(quotesProvider.notifier).set(_q);
   await t.pumpWidget(UncontrolledProviderScope(
     container: _c,
-    child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: const ChartsScreen()),
+    child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: const ChartsScreen()),
   ));
   for (var i = 0; i < 8; i++) {
     await t.pump(const Duration(milliseconds: 100));
@@ -364,7 +364,7 @@ void main() {
       final log = <String>[];
       final e = ChartEdit.order(id: 'o1', orderType: 'BUY_LIMIT', side: 'BUY', entry: 99, sl: 95, volume: 0.2);
       await t.pumpWidget(MaterialApp(
-        theme: AppTheme.light(Branding.fallback),
+        theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily),
         home: Scaffold(
           body: PendingPanel(
             edit: e,

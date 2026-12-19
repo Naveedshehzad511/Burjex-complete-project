@@ -209,7 +209,7 @@ void main() {
       bool expanded = true,
       ValueChanged<bool>? onExpandedChanged,
     }) async {
-      final theme = AppTheme.light(Branding.fallback);
+      final theme = AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily);
       await t.pumpWidget(MaterialApp(
         theme: theme,
         home: Scaffold(

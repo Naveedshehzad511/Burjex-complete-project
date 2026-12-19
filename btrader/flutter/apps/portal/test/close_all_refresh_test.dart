@@ -68,7 +68,7 @@ void main() {
     addTearDown(c.dispose);
     await t.pumpWidget(UncontrolledProviderScope(
       container: c,
-      child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: const TradeScreen()),
+      child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: const TradeScreen()),
     ));
     for (var i = 0; i < 6; i++) {
       await t.pump(const Duration(milliseconds: 50));
@@ -122,7 +122,7 @@ void main() {
     addTearDown(c.dispose);
     await t.pumpWidget(UncontrolledProviderScope(
       container: c,
-      child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: const HistoryScreen()),
+      child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: const HistoryScreen()),
     ));
     for (var i = 0; i < 6; i++) {
       await t.pump(const Duration(milliseconds: 50));

@@ -46,7 +46,7 @@ class Stat {
 
 Widget host(Widget chart) => MaterialApp(
       key: UniqueKey(), // a fresh route + page storage per scenario (the chart remembers its zoom there)
-      theme: AppTheme.dark(Branding.fallback),
+      theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
       home: Scaffold(body: SizedBox(width: 420, height: 700, child: chart)),
     );
 

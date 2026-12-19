@@ -97,7 +97,7 @@ void main() {
       c.read(quotesProvider.notifier).set(_q);
       await t.pumpWidget(UncontrolledProviderScope(
         container: c,
-        child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: const ChartsScreen()),
+        child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: const ChartsScreen()),
       ));
       for (var i = 0; i < 8; i++) {
         await t.pump(const Duration(milliseconds: 100));
@@ -153,7 +153,7 @@ void main() {
       c.read(quotesProvider.notifier).set(_q);
       await t.pumpWidget(UncontrolledProviderScope(
         container: c,
-        child: MaterialApp(theme: AppTheme.light(Branding.fallback), home: const ChartsScreen()),
+        child: MaterialApp(theme: AppTheme.light(Branding.fallback, fontFamily: kClientFontFamily), home: const ChartsScreen()),
       ));
       for (var i = 0; i < 8; i++) {
         await t.pump(const Duration(milliseconds: 100));

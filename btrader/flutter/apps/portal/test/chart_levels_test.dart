@@ -55,7 +55,7 @@ void main() {
       final vp = ValueNotifier<({double offset, double slot})>((offset: 0, slot: 1));
       await t.pumpWidget(MaterialApp(
         key: UniqueKey(),
-        theme: AppTheme.dark(Branding.fallback),
+        theme: AppTheme.dark(Branding.fallback, fontFamily: kClientFontFamily),
         home: Scaffold(
           body: SizedBox(
             width: 420,

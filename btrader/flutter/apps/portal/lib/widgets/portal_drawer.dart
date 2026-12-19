@@ -24,7 +24,7 @@ class PortalDrawer extends ConsumerWidget {
   /// About half the viewport, but never so narrow that a label has to shrink or clip, and never
   /// so wide that it behaves like a full-screen page. On a very small screen it can't exceed 90%.
   static double widthFor(double viewport) =>
-      (viewport * 0.5).clamp(math.min(236.0, viewport * 0.9), 320.0);
+      (viewport * 0.5).clamp(math.min(256.0, viewport * 0.9), 320.0);
 
   /// Height of one menu row.
   static const double _rowHeight = 44;

@@ -257,7 +257,7 @@ class _RadialMenuPainter extends CustomPainter {
       _paintIcon(canvas, isObjects ? Icons.category_outlined : (tool == null ? Icons.tune : radialToolIcon(tool)), pos - Offset(0, roomy ? 8 : 0), roomy ? 22 : 20, fg);
       if (roomy) {
         final tp = TextPainter(textDirection: TextDirection.ltr, textAlign: TextAlign.center);
-        tp.text = TextSpan(text: tool?.shortLabel ?? (isObjects ? 'Objects' : 'Settings'), style: TextStyle(fontFamily: kAppFontFamily, fontSize: 9.5, fontWeight: isSel ? FontWeight.w800 : FontWeight.w600, color: fg));
+        tp.text = TextSpan(text: tool?.shortLabel ?? (isObjects ? 'Objects' : 'Settings'), style: TextStyle(fontFamily: kClientFontFamily, fontSize: 9.5, fontWeight: isSel ? FontWeight.w800 : FontWeight.w600, color: fg));
         tp.layout();
         tp.paint(canvas, pos + Offset(-tp.width / 2, 8));
       }
