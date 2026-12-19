@@ -67,6 +67,11 @@ class RustMatchingClient {
     return this.rpc('PATCH', `/v1/positions/${id}`, { tenantId, slPrice, tpPrice, byStaff });
   }
 
+  /** Trailing stop / break-even in points (0 / null = off). An engine without the route answers 404. */
+  setPositionTrailing(tenantId: string, id: string, trailingPoints: number | null, breakEvenPoints: number | null, byStaff = false) {
+    return this.rpc('PATCH', `/v1/positions/${id}/trailing`, { tenantId, trailingPoints, breakEvenPoints, byStaff });
+  }
+
   setPositionOpenPrice(tenantId: string, id: string, openPrice: number) {
     return this.rpc('PATCH', `/v1/positions/${id}/open-price`, { tenantId, openPrice });
   }

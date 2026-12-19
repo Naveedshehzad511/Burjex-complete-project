@@ -1,6 +1,7 @@
 import {
   IsBoolean,
   IsEnum,
+  IsInt,
   IsIn,
   IsISO8601,
   IsNumber,
@@ -44,6 +45,12 @@ export class AbandonOrderDto {
 export class ModifyPositionDto {
   @IsOptional() @IsNumber() slPrice?: number | null;
   @IsOptional() @IsNumber() tpPrice?: number | null;
+}
+
+/** Trailing stop / break-even of an open position, in whole points; 0 or null switches one off. */
+export class PositionTrailingDto {
+  @IsOptional() @IsInt() @Min(0) trailingPoints?: number | null;
+  @IsOptional() @IsInt() @Min(0) breakEvenPoints?: number | null;
 }
 
 export class ModifyOrderDto {

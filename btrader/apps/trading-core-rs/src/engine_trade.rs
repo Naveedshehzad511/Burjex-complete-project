@@ -810,6 +810,7 @@ impl Engine {
             });
         } else {
             self.book.remove(&position_id);
+            self.trailing.remove(&position_id);
         }
         let acct_currency = acct.currency.clone();
         let snap = Snapshot {

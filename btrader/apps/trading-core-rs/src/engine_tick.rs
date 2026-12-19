@@ -418,6 +418,12 @@ impl Engine {
             // Same bid/ask the portal chart sees (Redis tick). Do NOT apply
             // group markup again — that closed BUY SL before the chart line.
             let (bid, ask) = (raw_bid, raw_ask);
+            // Trailing stop / break-even first: it can only move the SL in the client's favour, and the
+            // SL check below then runs on the SL as it is now.
+            let mut p = p;
+            if let Some(sl) = self.apply_trailing(&p, bid, ask, sym.digits) {
+                p.sl_price = Some(sl);
+            }
             let (hit, level) = protective_hit(&p.side, bid, ask, p.sl_price, p.tp_price);
             let Some(hit) = hit else { continue };
             let kind = if hit == "SL" { "sl" } else { "tp" };

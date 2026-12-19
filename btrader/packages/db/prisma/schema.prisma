@@ -924,6 +924,8 @@ model Position {
   closePrice    Decimal?       @db.Decimal(20, 8)
   slPrice       Decimal?       @db.Decimal(20, 8)
   tpPrice       Decimal?       @db.Decimal(20, 8)
+  trailingPoints  Int?                        // trailing stop distance in points; null = off (engine, manual-sql/2026_trailing_stops.sql)
+  breakEvenPoints Int?                        // profit in points that moves the SL to the open price; null = off
 
   marginUsed    Decimal        @default(0) @db.Decimal(28, 8)
   swap          Decimal        @default(0) @db.Decimal(28, 8)

@@ -235,6 +235,32 @@ async fn modify_pos(
     Ok(Json(crate::guard::run_as(staff, st.engine.modify_position(tenant, &id, sl, tp)).await?))
 }
 
+/// Trailing stop / break-even of an open position, in points; 0 or null switches one off. A separate route
+/// on purpose: an engine without it answers 404, so a newer gateway can never have it silently ignored.
+async fn trailing_pos(
+    State(st): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(b): Json<Value>,
+) -> Result<Json<Value>, BtError> {
+    auth(&headers, &st.token)?;
+    let tenant = b.get("tenantId").and_then(|v| v.as_str()).unwrap_or("");
+    let points = |k: &str| -> Result<Option<i64>, BtError> {
+        match b.get(k) {
+            None | Some(Value::Null) => Ok(None),
+            Some(v) => v
+                .as_i64()
+                .or_else(|| v.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64))
+                .map(Some)
+                .ok_or_else(|| BtError::new(crate::error::VALIDATION, format!("{k} must be a whole number of points"))),
+        }
+    };
+    let tr = points("trailingPoints")?;
+    let be = points("breakEvenPoints")?;
+    let staff = b.get("byStaff").and_then(|v| v.as_bool()).unwrap_or(false);
+    Ok(Json(crate::guard::run_as(staff, st.engine.set_trailing(tenant, &id, tr, be)).await?))
+}
+
 async fn cancel(
     State(st): State<AppState>,
     headers: HeaderMap,
@@ -327,6 +353,7 @@ pub fn router(state: AppState) -> Router {
         .route("/v1/close-all", post(close_all))
         .route("/v1/close-scoped", post(close_scoped))
         .route("/v1/positions/{id}", patch(modify_pos))
+        .route("/v1/positions/{id}/trailing", patch(trailing_pos))
         .route("/v1/positions/{id}/open-price", patch(set_open))
         .route("/v1/positions/{id}/cover-more", post(cover_more))
         .route("/v1/orders/{id}", delete(cancel).patch(modify_order))

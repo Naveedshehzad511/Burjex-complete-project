@@ -18,7 +18,7 @@ import { JwtAuthGuard } from '../../common/jwt.guard';
 import { CurrentTenant, CurrentUser, Roles, ForbidReadOnly } from '../../common/decorators';
 import { EngineProvider } from './engine.provider';
 import { AuditService } from '../audit/audit.service';
-import { PlaceOrderDto, AbandonOrderDto, ModifyPositionDto, ModifyOrderDto, ClosePositionDto, CloseScopedDto } from './dto';
+import { PlaceOrderDto, AbandonOrderDto, ModifyPositionDto, ModifyOrderDto, ClosePositionDto, CloseScopedDto, PositionTrailingDto } from './dto';
 import { PORTAL_READ_CACHE_MS, ttlDelPrefix, ttlWrap } from '../../common/ttl-cache';
 import { withTotalCommission } from '../../common/position-commission';
 import { clientIp } from '../../common/client-ip';
@@ -242,6 +242,27 @@ export class TradingController {
     const saved = await this.eng.engine.modifyPosition(t.id, id, dto.slPrice, dto.tpPrice, STAFF_ROLES.has(u?.role));
     ttlDelPrefix(`pos:${t.id}:${accountId}`);
     void this.audit.log(t.id, u.id, 'POSITION_MODIFY', 'position', id, { after: dto });
+    return { ok: true, ...saved };
+  }
+
+  @Patch('positions/:id/trailing')
+  @ForbidReadOnly()
+  @ApiOperation({
+    summary:
+      'Trailing stop / break-even of an open position, in points (0 or null = off). Run by the matching engine; ' +
+      'it only ever moves the SL in the client\'s favour.',
+  })
+  async trailing(@CurrentTenant() t: any, @CurrentUser() u: any, @Param('id') id: string, @Body() dto: PositionTrailingDto) {
+    const accountId = await this.assertPositionAccess(t.id, u, id);
+    const saved = await this.eng.engine.setPositionTrailing(
+      t.id,
+      id,
+      dto.trailingPoints ?? null,
+      dto.breakEvenPoints ?? null,
+      STAFF_ROLES.has(u?.role),
+    );
+    ttlDelPrefix(`pos:${t.id}:${accountId}`);
+    void this.audit.log(t.id, u.id, 'POSITION_MODIFY', 'position', id, { after: { trailing: dto } });
     return { ok: true, ...saved };
   }
 

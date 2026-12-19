@@ -6,6 +6,7 @@ mod engine;
 mod engine_abandon;
 mod engine_ops;
 mod engine_tick;
+mod engine_trailing;
 mod engine_trade;
 mod error;
 mod feed;
@@ -16,6 +17,7 @@ mod policy;
 mod prices;
 mod routing;
 mod sessions;
+mod trailing;
 mod trigger;
 
 use engine::Engine;
@@ -86,6 +88,8 @@ async fn main() {
     let engine = Arc::new(Engine::new(pool, redis_con, prices.clone()));
     let held = engine.hydrate().await.unwrap_or(0);
     tracing::info!(positions = held, "position book hydrated");
+    let trailing = engine.load_trailing().await;
+    tracing::info!(positions = trailing, "trailing stops loaded");
 
     if let Err(e) = feed::run_feed(&redis_url, prices, engine.clone()).await {
         tracing::error!(error=%e, "feed start");
