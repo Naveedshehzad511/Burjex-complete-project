@@ -105,7 +105,8 @@ void main() {
       await frame(30);
     }
     expect(spinnerFrames, 0, reason: 'a loader was shown on $spinnerFrames frames');
-    expect(find.text('No open positions.'), findsOneWidget);
+    // Nothing open: MT5's bare summary with its line under it.
+    expect(find.byKey(const ValueKey('trade-flat-line')), findsOneWidget);
   });
 
   testWidgets('History keeps its rows while it refetches after each close (no loader)', (t) async {

@@ -93,16 +93,18 @@ void main() {
     await t.pump(const Duration(milliseconds: 16)); // one frame
 
     expect(find.textContaining('buy 0.10'), findsNothing, reason: 'the row must not wait for the reload');
-    expect(find.text('No open positions.'), findsOneWidget);
+    // Nothing open: MT5's bare summary (Balance / Equity / Free margin and a line), no Margin rows.
+    expect(find.byKey(const ValueKey('trade-flat-line')), findsOneWidget);
     expect(_row(t, 'Balance'), mt5Money(10050));
     expect(_row(t, 'Equity'), mt5Money(10050), reason: 'the closed trade\'s P/L is not counted twice');
-    expect(_row(t, 'Margin'), mt5Money(0));
+    expect(_row(t, 'Free margin'), mt5Money(10050));
+    expect(find.text('Margin:'), findsNothing);
 
     api.positionsGate!.complete();
     for (var i = 0; i < 6; i++) {
       await t.pump(const Duration(milliseconds: 50));
     }
-    expect(find.text('No open positions.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('trade-flat-line')), findsOneWidget);
   });
 
   testWidgets('a close the server refuses keeps the row and says so', (t) async {

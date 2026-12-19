@@ -60,6 +60,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     final api = ref.read(apiClientProvider);
     final readonly = ref.watch(tradingSessionProvider.select((t) => t.readonly));
     final orders = ref.watch(pendingOrdersProvider).valueOrNull ?? const <PendingOrder>[];
+    // Nothing open: no position (known, not still loading) and no pending order - MT5's bare summary.
+    final flat = (positions.valueOrNull?.isEmpty ?? false) && orders.isEmpty;
 
     Account? base;
     for (final a in accounts) {
@@ -356,7 +358,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
           PopupMenuButton<_Sort>(
             key: const ValueKey('trade-sort'),
             tooltip: 'Sort',
-            icon: const Icon(Icons.swap_vert),
+            // MT5's ↓↑ (down arrow on the left, up arrow on the right).
+            icon: Transform.flip(flipX: true, child: const Icon(Icons.swap_vert)),
             onSelected: (k) => setState(() {
               if (k == _sort) {
                 _desc = !_desc;
@@ -393,6 +396,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
           // const ActiveAccountBar(),
           // const SizedBox(height: 4),
           // ── Account summary rows ──
+          // MT5: with nothing open (no position, no pending order) only Balance / Equity / Free margin and a
+          // line under them; Margin and Margin Level appear once something is open.
           if (acc != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -401,11 +406,13 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 if (reservedV > 0) _row('Pending withdrawal', mt5Money(reservedV)),
                 _row('Equity', mt5Money(equityV)),
                 if (creditV != 0) _row('Credit', mt5Money(creditV)),
-                _row('Margin', mt5Money(marginV)),
-                _row('Free Margin', mt5Money(freeMarginV)),
-                _row('Margin Level (%)', mt5Money(marginLevelV)),
+                if (!flat) _row('Margin', mt5Money(marginV)),
+                _row('Free margin', mt5Money(freeMarginV)),
+                if (!flat) _row('Margin Level (%)', mt5Money(marginLevelV)),
               ]),
             ),
+          if (acc != null && flat)
+            const Padding(padding: EdgeInsets.fromLTRB(16, 10, 16, 0), child: Divider(height: 1, key: ValueKey('trade-flat-line'))),
           if (acc != null)
             MarginWarningBanner(
               margin: marginV,
@@ -415,8 +422,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
               accountLogin: acc.login,
             ),
           const SizedBox(height: 6),
-          // ── Positions ──
-          Container(
+          // ── Positions ── (MT5 shows no Positions bar and no "no positions" text when nothing is open)
+          if (!flat) Container(
             color: _barColor(context),
             padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
             constraints: const BoxConstraints(minHeight: 34),
@@ -555,7 +562,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
           // Background refetches (30s ticker, socket events, a Close All burst) must never blank
           // the list: whenever there is a list, show it, whatever the reload state is. The
           // loader is only for the very first load, when there is nothing to show yet.
-          (positions.hasValue ? AsyncData<List<Position>>(positions.requireValue) : positions).when(
+          if (!flat) (positions.hasValue ? AsyncData<List<Position>>(positions.requireValue) : positions).when(
             skipLoadingOnReload: true,
             skipLoadingOnRefresh: true,
             loading: () => const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
@@ -788,33 +795,37 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
 
   Color _barColor(BuildContext context) => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06);
 
-  // MT5 summary row: label left, bold value right-aligned, no leader dots, compact.
   // MT5 Android: "Balance: ........ 100 000.00" - a regular-weight label, a dotted leader, the figure in medium.
-  Widget _row(String k, String v, {Color? color}) => Builder(builder: (context) {
+  Widget _row(String k, String v, {Color? color}) => LayoutBuilder(builder: (context, box) {
         final on = Theme.of(context).colorScheme.onSurface;
+        // MT5: the label in dark medium weight on the left, the dotted leader filling the middle, the figure in
+        // bold pinned to the right edge. A very long figure shrinks to fit instead of pushing the label away.
         return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 2),
+          padding: const EdgeInsets.symmetric(vertical: 2.5),
           child: Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Flexible(
-                child: Text('$k:',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w400, color: on.withValues(alpha: 0.72)))),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.42),
+              child: Text('$k:',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: on.withValues(alpha: 0.82))),
+            ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(6, 0, 6, 5),
-                child: CustomPaint(size: const Size.fromHeight(1.5), painter: _DotLeader(on.withValues(alpha: 0.35))),
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 5),
+                child: CustomPaint(size: const Size.fromHeight(1.5), painter: _DotLeader(on.withValues(alpha: 0.28))),
               ),
             ),
-            Flexible(
-              flex: 2,
+            ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,
                 child: Text(v,
+                    key: ValueKey('trade-row-$k'),
                     maxLines: 1,
                     style: TextStyle(
-                        fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w500, color: color ?? on, fontFeatures: const [FontFeature.tabularFigures()])),
+                        fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: color ?? on, fontFeatures: const [FontFeature.tabularFigures()])),
               ),
             ),
           ]),
