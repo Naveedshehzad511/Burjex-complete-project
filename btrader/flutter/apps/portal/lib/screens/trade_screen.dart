@@ -19,8 +19,9 @@ const double kPositionTextSize = 16;
 /// MT5-style account summary + open positions. Header shows floating P/L (blue
 /// in profit, red in loss); rows show Balance / Equity / Credit / Margin / Free
 /// margin; an accounts strip switches the active account; open trades list below
-/// is sortable (newest / oldest / by symbol) and scrolls for long lists.
-enum _Sort { newest, oldest, symbol }
+/// is sortable with MT5's ⇅ (order / time / symbol / profit) and scrolls for long lists.
+/// MT5's ⇅ sort keys; tapping the chosen key again flips the direction.
+enum _Sort { order, time, symbol, profit }
 
 class TradeScreen extends ConsumerStatefulWidget {
   const TradeScreen({super.key, this.symbol});
@@ -30,7 +31,8 @@ class TradeScreen extends ConsumerStatefulWidget {
 }
 
 class _TradeScreenState extends ConsumerState<TradeScreen> {
-  _Sort _sort = _Sort.newest;
+  _Sort _sort = _Sort.time;
+  bool _desc = true; // newest first, as before
   /// A bulk close (Close all / profitable / losing) is running: a second tap is ignored until it answers.
   bool _bulkBusy = false;
 
@@ -323,38 +325,54 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        // Trade is a tab, not a pushed page, so an implied back arrow would be
-        // dead weight on first open.
+        // MT5 Android: ☰ account menu, the title, then ⇅ sort and 📄+ new order on the right.
         automaticallyImplyLeading: false,
-        centerTitle: true,
-        title: Text('${mt5Money(fpl)} ${acc?.currency ?? 'USD'}',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: plColor, fontFeatures: const [FontFeature.tabularFigures()])),
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: IconButton(
+          key: const ValueKey('trade-account-menu'),
+          tooltip: 'Accounts',
+          icon: const Icon(Icons.menu),
+          onPressed: () => showAccountMenuSheet(context),
+        ),
+        // No open positions: "Trade", as MT5. With positions: their floating P/L.
+        title: posList.isEmpty
+            ? const Text('Trade', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600))
+            : Text('${mt5Money(fpl)} ${acc?.currency ?? 'USD'}',
+                style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: plColor, fontFeatures: const [FontFeature.tabularFigures()])),
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 10),
-            // 30 px visual circle inside a 48 px touch target.
-            child: Tooltip(
-              message: 'Manage another account',
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () => showManageAccountDialog(context),
-                child: SizedBox(
-                  width: 48,
-                  height: 48,
-                  child: Center(
-                    child: Material(
-                      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-                      shape: const CircleBorder(),
-                      elevation: 1.5,
-                      shadowColor: Colors.black26,
-                      child: const SizedBox(width: 30, height: 30, child: Icon(Icons.add, size: 18)),
-                    ),
-                  ),
+          PopupMenuButton<_Sort>(
+            key: const ValueKey('trade-sort'),
+            tooltip: 'Sort',
+            icon: const Icon(Icons.swap_vert),
+            onSelected: (k) => setState(() {
+              if (k == _sort) {
+                _desc = !_desc;
+              } else {
+                _sort = k;
+                _desc = false;
+              }
+            }),
+            itemBuilder: (_) => [
+              for (final k in _Sort.values)
+                PopupMenuItem(
+                  value: k,
+                  child: Row(children: [
+                    Expanded(child: Text(switch (k) { _Sort.order => 'Order', _Sort.time => 'Time', _Sort.symbol => 'Symbol', _Sort.profit => 'Profit' },
+                        style: TextStyle(fontWeight: k == _sort ? FontWeight.w700 : FontWeight.w400))),
+                    if (k == _sort) Icon(_desc ? Icons.arrow_downward : Icons.arrow_upward, size: 18),
+                  ]),
                 ),
-              ),
-            ),
+            ],
           ),
-          // Top-right ⋮ (sort menu) removed; sorting stays at its default (newest first).
+          if (!readonly)
+            IconButton(
+              key: const ValueKey('trade-new-order'),
+              tooltip: 'New order',
+              icon: const Icon(Icons.note_add_outlined),
+              onPressed: () => TraderNav.openTrade(context, widget.symbol ?? ref.read(chartSymbolProvider)),
+            ),
+          const SizedBox(width: 4),
         ],
       ),
       body: RefreshIndicator(
@@ -529,17 +547,15 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                     child: Center(child: Text('No open positions.', style: TextStyle(color: Theme.of(context).hintColor))));
               }
               final sorted = [...list];
-              switch (_sort) {
-                case _Sort.newest:
-                  sorted.sort((a, b) => b.openedAt.compareTo(a.openedAt));
-                  break;
-                case _Sort.oldest:
-                  sorted.sort((a, b) => a.openedAt.compareTo(b.openedAt));
-                  break;
-                case _Sort.symbol:
-                  sorted.sort((a, b) => a.symbol.compareTo(b.symbol));
-                  break;
-              }
+              double plOf(Position p) =>
+                  resolvePositionPl(p, livePl: livePL, quotes: quotes, symbols: symbols, snap: liveSnap, accountCurrency: acctCcy);
+              int cmp(Position a, Position b) => switch (_sort) {
+                    _Sort.order => _ticketCompare(a.id, b.id),
+                    _Sort.time => a.openedAt.compareTo(b.openedAt),
+                    _Sort.symbol => a.symbol.compareTo(b.symbol),
+                    _Sort.profit => plOf(a).compareTo(plOf(b)),
+                  };
+              sorted.sort((a, b) => _desc ? cmp(b, a) : cmp(a, b));
               final symbolName = ref.watch(symbolNameProvider);
               return Column(children: [
                 for (final p in sorted)
@@ -570,6 +586,12 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     return 5;
   }
 
+  /// Ticket order: numerically when both ids are numbers, else as text.
+  static int _ticketCompare(String a, String b) {
+    final x = int.tryParse(a), y = int.tryParse(b);
+    return (x != null && y != null) ? x.compareTo(y) : a.compareTo(b);
+  }
+
   Future<void> _deleteOrders(String label, bool Function(PendingOrder)? test, int count) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -598,7 +620,13 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     if (orders.isEmpty) return const SizedBox.shrink();
     final hint = Theme.of(context).hintColor;
     final symbolName = ref.watch(symbolNameProvider);
-    final sorted = [...orders]..sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
+    // Same ⇅ choice as the positions (a pending order has no profit: Profit sorts them by time).
+    int cmp(PendingOrder a, PendingOrder b) => switch (_sort) {
+          _Sort.order => _ticketCompare(a.id, b.id),
+          _Sort.symbol => a.symbol.compareTo(b.symbol),
+          _ => (a.createdAt ?? DateTime(0)).compareTo(b.createdAt ?? DateTime(0)),
+        };
+    final sorted = [...orders]..sort((a, b) => _desc ? cmp(b, a) : cmp(a, b));
     final limits = orders.where((o) => o.isLimitKind).length;
     final stops = orders.where((o) => o.isStopKind).length;
     final stopLimits = orders.where((o) => o.isStopLimit).length;

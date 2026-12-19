@@ -314,3 +314,101 @@ class ViewingOtherAccountNotice extends ConsumerWidget {
     );
   }
 }
+
+/// Trade screen ☰ (MT5's account menu): the account signed in right now - number, holder, Real / Demo - the user's
+/// other accounts to switch to, and "Manage accounts" (sign in to another account with its password).
+Future<void> showAccountMenuSheet(BuildContext context) => showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => const _AccountMenuSheet(),
+    );
+
+class _AccountMenuSheet extends ConsumerWidget {
+  const _AccountMenuSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(tradingSessionProvider);
+    final dash = ref.watch(crmDashboardProvider).valueOrNull;
+    final own = dash?.accounts ?? const <CrmAccount>[];
+    final hint = Theme.of(context).hintColor;
+    CrmAccount? cur;
+    for (final a in own) {
+      if (a.login == s.login) cur = a;
+    }
+    final name = s.managed ? s.holderName : (dash?.userName ?? '');
+    final kind = cur == null ? null : '${cur.isDemo ? 'Demo' : 'Real'} · ${cur.plan}';
+    final others = [
+      for (final a in own)
+        if (a.tradingEnabled && a.login != s.login) a,
+    ];
+    return SafeArea(
+      top: false,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.8),
+        child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 16), children: [
+          // The account in use now.
+          Container(
+            key: const ValueKey('account-menu-current'),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Theme.of(context).colorScheme.surfaceContainerHigh,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Row(children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: kNavy,
+                child: Icon(s.readonly ? Icons.visibility_outlined : Icons.person_outline, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  if (name.isNotEmpty)
+                    Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  Row(children: [
+                    Text(s.login == null ? 'No account open' : '#${s.login}',
+                        style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: name.isEmpty ? null : hint)),
+                    if (s.readonly) const InvestorChip(),
+                  ]),
+                  if (kind != null) Text(kind, style: TextStyle(fontSize: 12.5, color: hint)),
+                  if (s.managed) Text('Managed account', style: TextStyle(fontSize: 12.5, color: hint)),
+                ]),
+              ),
+            ]),
+          ),
+          if (others.isNotEmpty) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(4, 16, 4, 4),
+              child: Text('MY ACCOUNTS', style: TextStyle(fontSize: 11, letterSpacing: 0.6, fontWeight: FontWeight.w700, color: hint)),
+            ),
+            for (final a in others)
+              ListTile(
+                key: ValueKey('account-menu-${a.login}'),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                leading: const Icon(Icons.account_balance_wallet_outlined),
+                title: Text('#${a.login}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                subtitle: Text('${a.isDemo ? 'Demo' : 'Real'} · ${a.plan}'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () {
+                  Navigator.pop(context);
+                  ref.read(tradingSessionProvider.notifier).openOwn(a.login);
+                },
+              ),
+          ],
+          const SizedBox(height: 12),
+          FilledButton.tonalIcon(
+            key: const ValueKey('account-menu-manage'),
+            onPressed: () {
+              Navigator.pop(context);
+              showManageAccountDialog(context);
+            },
+            icon: const Icon(Icons.manage_accounts_outlined),
+            label: const Text('Manage accounts'),
+          ),
+        ]),
+      ),
+    );
+  }
+}
