@@ -47,7 +47,9 @@ https://feed.example.com
   | `InpFeedToken` | the provider feed token from step 1 (**required**) |
   | `InpSymbols` | comma list e.g. `EURUSD,XAUUSD`; empty = all Market Watch symbols |
   | `InpFeedHost` | `https://feed.example.com` (must match the allow-listed URL) |
-  | `InpPollMs` / `InpFlushMs` | sample / POST cadence (defaults 100 / 300 ms) |
+  | `InpPollMs` | how often ticks are sampled and posted (default 50 ms, min 20) |
+  | `InpRole` | `all` (default), `ticks` (live prices only) or `history` (candle repair + trade sessions only) |
+  | `InpBgEveryMs` / `InpSlowTickPostMs` | role `all`: at most one repair / sessions POST per 1000 ms, and none right after a tick POST slower than 300 ms |
   | `InpStripSuffix` | usually leave empty — map on the provider instead |
   | `InpVerbose` | log each POST response |
 
@@ -60,8 +62,13 @@ https://feed.example.com
   auto-login; a demo account is fine for a feed-only source).
 - The feed is **that broker's prices** (their spread) — B-Trader applies your own
   markup on top. Use best-spread across providers if you run several.
-- The EA queues changed ticks and flushes every `InpFlushMs`; lower `InpPollMs`
-  for finer granularity, raise `InpFlushMs` to reduce request volume.
+- **Fastest prices (v9):** `WebRequest` blocks the EA until the server answers, so
+  candle repair used to delay live ticks. v9 always sends ticks first and paces the
+  background work. For zero interference, attach the EA to **two** charts: one with
+  `InpRole = ticks`, one with `InpRole = history` (each EA runs in its own thread).
+- The Experts tab logs `tick_post_ms avg / max` every minute: that is the round trip
+  from this terminal to the feed host. If it is high, host the terminal closer to
+  the server (same region / data centre).
 
 ---
 

@@ -1,5 +1,5 @@
 //+------------------------------------------------------------------+
-//|  BTraderFeed.mq5  v8                                              |
+//|  BTraderFeed.mq5  v9                                              |
 //|  Pushes an MT5 client terminal's bid/ask to the B-Trader ingest  |
 //|  endpoint over HTTPS, and repairs chart holes from MT5 history.  |
 //|  NO Manager API — runs on ANY MT5 terminal logged into a broker. |
@@ -32,20 +32,33 @@
 //|   broker makes to its sessions). A symbol whose trading is        |
 //|   disabled, or that has no session, is sent as closed all week.   |
 //|                                                                    |
+//|  ── Live prices first (v9) ──────────────────────────────────    |
+//|   WebRequest blocks the EA until the server answers. Up to v8 a   |
+//|   candle-repair batch (up to 6000 bars) or the sessions list was  |
+//|   posted in the same timer pass as the ticks, so live prices      |
+//|   waited behind it. Now ticks always go first, and at most ONE    |
+//|   background POST (sessions or one repair job) runs per           |
+//|   InpBgEveryMs, never right after a slow tick POST.               |
+//|   For zero interference run TWO copies on two charts: one with    |
+//|   InpRole="ticks", one with InpRole="history". Each EA has its   |
+//|   own thread in MT5, so history never delays a price.             |
+//|   The 60 s stats line now shows how long tick POSTs take.         |
+//|                                                                    |
 //|  ── Terminal setup (REQUIRED) ─────────────────────────────────   |
 //|   Tools > Options > Expert Advisors > tick "Allow WebRequest for   |
 //|   listed URL" and add the InpFeedHost value. Attach the EA to ONE  |
 //|   chart; it streams ALL configured symbols via a timer. Run only   |
-//|   ONE copy of this EA (and no other bridge) against a feed host.   |
+//|   ONE "ticks" (or "all") copy per feed host; a second copy with   |
+//|   InpRole="history" next to it is fine.                           |
 //+------------------------------------------------------------------+
 #property copyright "B-Trader"
-#property version   "8.0"
+#property version   "9.0"
 #property strict
 
 input string InpFeedHost          = "https://feed.burjexprime.net"; // must be allow-listed in the terminal
 input string InpFeedToken         = "";     // Liquidity Provider feed token (or legacy MT5_FEED_TOKEN)
 input string InpSymbols           = "";     // comma list e.g. "EURUSD,XAUUSD"; empty = all Market Watch symbols
-input int    InpPollMs            = 100;    // how often to sample and send ticks (ms)
+input int    InpPollMs            = 50;     // how often to sample and send ticks (ms, min 20)
 input int    InpMaxTickAgeMs      = 5000;   // never send a tick older than this (market-data would reject it)
 input int    InpMaxTicksPerSymbol = 50;     // per poll; when more are waiting only the newest are sent
 input int    InpHttpTimeoutMs     = 3000;   // per POST
@@ -56,6 +69,9 @@ input int    InpRepairWindowMin   = 360;    // recent window re-sent each time (
 input string InpStripSuffix       = "";     // optional LOCAL suffix strip (usually leave empty; map in B-Trader)
 input bool   InpVerbose           = false;  // log each POST result
 input int    InpSessionsEverySec  = 600;    // how often trade sessions are re-sent (also sent at once on a UTC offset change)
+input string InpRole              = "all";  // all | ticks (live prices only) | history (candle repair + sessions only)
+input int    InpBgEveryMs         = 1000;   // role "all": at most one background POST (repair / sessions) per this many ms
+input int    InpSlowTickPostMs    = 300;    // role "all": skip background work in a pass whose tick POST took longer
 
 // Timeframes market-data stores (W1 / MN are rolled up from D1 there).
 const string          TF_CODE[]   = {"1m", "5m", "15m", "30m", "1h", "4h", "1d"};
@@ -79,8 +95,15 @@ int    g_jobTry[];
 int    g_jobHead;
 ulong  g_lastRepair;
 
+// Which jobs this copy runs (InpRole).
+bool   g_doTicks;
+bool   g_doHistory;
+ulong  g_lastBg;          // last background POST (repair / sessions)
+ulong  g_lastTickPostMs;  // duration of the last tick POST
+
 // Stats, logged once a minute.
 long   g_ticksSent, g_ticksTooOld, g_backlogSkips, g_postsOk, g_postsFailed, g_barsSent;
+long   g_tickPosts, g_tickPostMsSum, g_tickPostMsMax;
 ulong  g_lastStats, g_lastErrorLog;
 
 //+------------------------------------------------------------------+
@@ -94,6 +117,20 @@ int OnInit()
    string host = InpFeedHost;
    while(StringLen(host) > 0 && StringSubstr(host, StringLen(host) - 1) == "/")
       host = StringSubstr(host, 0, StringLen(host) - 1);
+   string role = InpRole;
+   StringToLower(role);
+   StringTrimLeft(role);
+   StringTrimRight(role);
+   if(role != "all" && role != "ticks" && role != "history")
+   {
+      Print("BTraderFeed: InpRole must be all, ticks or history.");
+      return(INIT_FAILED);
+   }
+   g_doTicks   = (role != "history");
+   g_doHistory = (role != "ticks");
+   g_lastBg = 0;
+   g_lastTickPostMs = 0;
+
    g_tickUrl   = host + "/ingest";
    g_candleUrl = host + "/ingest/candles";
    g_sessionsUrl = host + "/ingest/sessions";
@@ -129,21 +166,22 @@ int OnInit()
    g_jobHead = 0;
    g_lastRepair = GetTickCount64();
    g_lastStats = GetTickCount64();
-   if(InpRepairCandles) EnqueueRepair(InpBackfillHours * 60);
+   if(g_doHistory && InpRepairCandles) EnqueueRepair(InpBackfillHours * 60);
    g_lastOffsetCheck = GetTickCount64();
    g_lastSessions = 0;
-   SendSessions();
+   if(g_doHistory) SendSessions();
 
-   EventSetMillisecondTimer(MathMax(50, InpPollMs));
-   PrintFormat("BTraderFeed v8: streaming %d symbol(s) -> %s (server UTC offset %ds, candle repair %s)",
-               ArraySize(g_symbols), g_tickUrl, g_offsetSec, InpRepairCandles ? "on" : "off");
+   EventSetMillisecondTimer(MathMax(20, InpPollMs));
+   PrintFormat("BTraderFeed v9 [%s]: %d symbol(s) -> %s (poll %d ms, server UTC offset %ds, candle repair %s)",
+               role, ArraySize(g_symbols), g_tickUrl, MathMax(20, InpPollMs), g_offsetSec,
+               (g_doHistory && InpRepairCandles) ? "on" : "off");
    return(INIT_SUCCEEDED);
 }
 
 void OnDeinit(const int reason)
 {
    EventKillTimer();
-   PrintFormat("BTraderFeed v8 stopped (reason %d).", reason);
+   PrintFormat("BTraderFeed v9 stopped (reason %d).", reason);
 }
 
 //+------------------------------------------------------------------+
@@ -152,23 +190,61 @@ void OnDeinit(const int reason)
 //+------------------------------------------------------------------+
 void OnTimer()
 {
-   SendTicks();
+   CheckOffset();
+   if(g_doTicks) SendTicks();
+   if(g_doHistory) RunBackground();
 
-   // Trade sessions: on a schedule, and at once when the broker's UTC offset changes (DST switch).
-   ulong nowT = GetTickCount64();
-   if(nowT - g_lastOffsetCheck >= 60000)
+   if(GetTickCount64() - g_lastStats >= 60000)
    {
-      g_lastOffsetCheck = nowT;
-      int off = ServerOffsetSec();
-      if(off != g_offsetSec)
-      {
-         PrintFormat("BTraderFeed v8: server UTC offset changed %ds -> %ds; re-sending trade sessions", g_offsetSec, off);
-         g_offsetSec = off;
-         g_lastSessions = 0;
-      }
+      long avg = g_tickPosts > 0 ? g_tickPostMsSum / g_tickPosts : 0;
+      PrintFormat("BTraderFeed v9: last 60s ticks_sent=%I64d too_old=%I64d backlog_skips=%I64d posts_ok=%I64d posts_failed=%I64d repair_bars=%I64d tick_post_ms avg=%I64d max=%I64d",
+                  g_ticksSent, g_ticksTooOld, g_backlogSkips, g_postsOk, g_postsFailed, g_barsSent, avg, g_tickPostMsMax);
+      g_ticksSent = g_ticksTooOld = g_backlogSkips = g_postsOk = g_postsFailed = g_barsSent = 0;
+      g_tickPosts = g_tickPostMsSum = g_tickPostMsMax = 0;
+      g_lastStats = GetTickCount64();
    }
+}
+
+//+------------------------------------------------------------------+
+//|  Broker UTC offset (DST): checked once a minute in every role -   |
+//|  tick times use it. No POST here.                                 |
+//+------------------------------------------------------------------+
+void CheckOffset()
+{
+   ulong nowT = GetTickCount64();
+   if(nowT - g_lastOffsetCheck < 60000) return;
+   g_lastOffsetCheck = nowT;
+   int off = ServerOffsetSec();
+   if(off != g_offsetSec)
+   {
+      PrintFormat("BTraderFeed v9: server UTC offset changed %ds -> %ds; re-sending trade sessions", g_offsetSec, off);
+      g_offsetSec = off;
+      g_lastSessions = 0;
+   }
+}
+
+//+------------------------------------------------------------------+
+//|  Sessions + candle repair. With role "all" these share the timer  |
+//|  with the ticks, so at most ONE background POST per InpBgEveryMs, |
+//|  and none in a pass whose tick POST was slow: a big repair batch  |
+//|  must never hold up a live price.                                 |
+//+------------------------------------------------------------------+
+void RunBackground()
+{
+   ulong nowT = GetTickCount64();
+   if(g_doTicks)
+   {
+      if(g_lastTickPostMs > (ulong)MathMax(0, InpSlowTickPostMs)) return;
+      if(g_lastBg != 0 && nowT - g_lastBg < (ulong)MathMax(0, InpBgEveryMs)) return;
+   }
+
+   // Trade sessions: on a schedule, and at once when the broker's UTC offset changes (see CheckOffset).
    if(g_lastSessions == 0 || nowT - g_lastSessions >= (ulong)MathMax(60, InpSessionsEverySec) * 1000)
+   {
+      g_lastBg = GetTickCount64();
       SendSessions();
+      return; // one background POST per pass
+   }
 
    if(InpRepairCandles)
    {
@@ -179,15 +255,9 @@ void OnTimer()
          EnqueueRepair(InpRepairWindowMin);
          g_lastRepair = now;
       }
+      // Always called: with no job left it only empties the finished job list (no POST).
+      if(JobsLeft() > 0) g_lastBg = GetTickCount64();
       RunRepairJob();
-   }
-
-   if(GetTickCount64() - g_lastStats >= 60000)
-   {
-      PrintFormat("BTraderFeed v8: last 60s ticks_sent=%I64d too_old=%I64d backlog_skips=%I64d posts_ok=%I64d posts_failed=%I64d repair_bars=%I64d",
-                  g_ticksSent, g_ticksTooOld, g_backlogSkips, g_postsOk, g_postsFailed, g_barsSent);
-      g_ticksSent = g_ticksTooOld = g_backlogSkips = g_postsOk = g_postsFailed = g_barsSent = 0;
-      g_lastStats = GetTickCount64();
    }
 }
 
@@ -241,9 +311,19 @@ void SendTicks()
       }
    }
 
-   if(count == 0) return;
+   if(count == 0)
+   {
+      g_lastTickPostMs = 0; // nothing posted: background work may run
+      return;
+   }
    // A failed batch is dropped on purpose: by the next attempt these prices are old.
-   if(Post(g_tickUrl, "{\"ticks\":[" + batch + "]}")) g_ticksSent += count;
+   ulong t0 = GetTickCount64();
+   bool ok = Post(g_tickUrl, "{\"ticks\":[" + batch + "]}");
+   g_lastTickPostMs = GetTickCount64() - t0;
+   g_tickPosts++;
+   g_tickPostMsSum += (long)g_lastTickPostMs;
+   if((long)g_lastTickPostMs > g_tickPostMsMax) g_tickPostMsMax = (long)g_lastTickPostMs;
+   if(ok) g_ticksSent += count;
 }
 
 //+------------------------------------------------------------------+
@@ -391,7 +471,7 @@ void SendSessions()
    if(n == 0) return;
    if(Post(g_sessionsUrl, "{\"offsetSec\":" + IntegerToString(g_offsetSec) + ",\"symbols\":[" + body + "]}"))
    {
-      if(InpVerbose) PrintFormat("BTraderFeed v8: trade sessions sent for %d symbol(s)", n);
+      if(InpVerbose) PrintFormat("BTraderFeed v9: trade sessions sent for %d symbol(s)", n);
    }
    else
       g_lastSessions = GetTickCount64() - (ulong)MathMax(60, InpSessionsEverySec) * 1000 + 60000; // retry in about a minute
