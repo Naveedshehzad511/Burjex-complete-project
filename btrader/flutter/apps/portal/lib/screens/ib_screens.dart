@@ -169,14 +169,14 @@ class IbDashboardScreen extends ConsumerWidget {
                 child: Column(children: [
                   Row(children: [
                     _statTile(context, 'Commission', '${_money(d['monthly_commission'])} USD', valueColor: _kGreen),
-                    if (!hideFunding) _statTile(context, 'Net', _monthMoney(d, 'team_net_month')),
+                    if (!hideFunding) _statTile(context, 'Team net', _monthMoney(d, 'team_net_month')),
                   ]),
                   if (!hideFunding) ...[ // iPhone / iPad: no deposit / withdrawal figures
                     const Divider(height: 22),
                     Row(children: [
-                      _statTile(context, 'Deposits', _monthMoney(d, 'team_deposits_month'),
+                      _statTile(context, 'Team deposits', _monthMoney(d, 'team_deposits_month'),
                           valueColor: _kGreen, path: '/ib/team-deposits', keyPrefix: 'ib-month-'),
-                      _statTile(context, 'Withdrawals', _monthMoney(d, 'team_withdrawals_month'),
+                      _statTile(context, 'Team withdrawals', _monthMoney(d, 'team_withdrawals_month'),
                           valueColor: _kRed, path: '/ib/team-withdrawals', keyPrefix: 'ib-month-'),
                     ]),
                   ],

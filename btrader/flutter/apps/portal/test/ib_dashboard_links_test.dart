@@ -51,7 +51,7 @@ void main() {
     ]);
     await t.pumpWidget(ProviderScope(overrides: [crmDioProvider.overrideWithValue(dio)], child: MaterialApp.router(routerConfig: router)));
     await t.pumpAndSettle();
-    expect(find.text('Team deposits'), findsOneWidget);
+    expect(find.text('Team deposits'), findsNWidgets(2)); // this month and lifetime
     await t.tap(find.byKey(const ValueKey('ib-stat-/ib/team-deposits')));
     await t.pumpAndSettle();
     expect(opened, ['deposits']);

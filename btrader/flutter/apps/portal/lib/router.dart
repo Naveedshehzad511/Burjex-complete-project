@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'crm/crm.dart';
+import 'screens/report_screens.dart';
 import 'screens/terminal_screen.dart';
 import 'screens/account_pages.dart';
 import 'screens/crm_pages.dart';
@@ -124,6 +125,11 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/support/new', builder: (_, __) => const NewTicketScreen()),
       GoRoute(path: '/support/chat', builder: (_, __) => const SupportChatScreen()),
       GoRoute(path: '/support/tickets/:number', builder: (_, state) => TicketDetailScreen(number: state.pathParameters['number'] ?? '')),
+      // My Data reports have their own screens; every other /p/:key page is the generic CRM one.
+      GoRoute(path: '/p/report-deposits', builder: (_, __) => const FundingReportScreen(kind: 'deposits')),
+      GoRoute(path: '/p/report-withdrawals', builder: (_, __) => const FundingReportScreen(kind: 'withdrawals')),
+      GoRoute(path: '/p/report-deals', builder: (_, __) => const DealReportScreen()),
+      GoRoute(path: '/p/report-summary', builder: (_, __) => const SummaryReportScreen()),
       GoRoute(path: '/p/:key', builder: (_, state) => CrmDataScreen(pageKey: state.pathParameters['key'] ?? '')),
       GoRoute(path: '/soon/:title', builder: (_, state) => ComingSoonScreen(title: state.pathParameters['title'] ?? '')),
       ShellRoute(
