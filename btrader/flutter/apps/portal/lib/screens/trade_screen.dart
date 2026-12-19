@@ -768,7 +768,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                     TextSpan(children: [
                       TextSpan(text: symbolName(o.symbol), style: const TextStyle(fontWeight: FontWeight.w700)),
                       const TextSpan(text: ' '),
-                      TextSpan(text: o.kindLabel, style: TextStyle(color: o.side == 'BUY' ? tc.buy : tc.sell, fontWeight: FontWeight.w400)),
+                      TextSpan(text: o.kindLabel, style: TextStyle(color: o.side == 'BUY' ? tc.up : tc.down, fontWeight: FontWeight.w500)),
                     ]),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -989,7 +989,8 @@ class _TradeTile extends StatelessWidget {
                   const TextSpan(text: ' '),
                   TextSpan(
                       text: '${p.side.toLowerCase()} ${p.volume.toStringAsFixed(2)}',
-                      style: TextStyle(color: p.side == 'BUY' ? tc.buy : tc.sell, fontWeight: FontWeight.w400)),
+                      // The same blue / red the chart's BUY / SELL panel flashes on a tick, a touch bolder.
+                      style: TextStyle(color: p.side == 'BUY' ? tc.up : tc.down, fontWeight: FontWeight.w500)),
                 ]),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
