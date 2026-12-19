@@ -31,6 +31,16 @@ export class PlaceOrderDto {
   @IsOptional() @IsString() clientOrderId?: string;
 }
 
+/** The app gave up waiting for an order: same fields as the order, identified by its clientOrderId. */
+export class AbandonOrderDto {
+  @IsString() accountId!: string;
+  @IsString() clientOrderId!: string;
+  @IsString() symbol!: string;
+  @IsEnum(['BUY', 'SELL']) side!: 'BUY' | 'SELL';
+  @IsEnum(ORDER_TYPES) type!: (typeof ORDER_TYPES)[number];
+  @IsNumber() @IsPositive() volume!: number;
+}
+
 export class ModifyPositionDto {
   @IsOptional() @IsNumber() slPrice?: number | null;
   @IsOptional() @IsNumber() tpPrice?: number | null;

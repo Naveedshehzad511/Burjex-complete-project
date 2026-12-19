@@ -186,7 +186,8 @@ void main() {
       await t.pump();
       expect(api.orders.length, 2, reason: 'the next click goes straight out');
       await _unmount(t, c);
-      await t.pump(const Duration(seconds: 5));
+      // The second order is never answered here: let its 10 s wait and the settle step run out.
+      for (var i = 0; i < 80; i++) await t.pump(const Duration(seconds: 1));
     });
   });
 

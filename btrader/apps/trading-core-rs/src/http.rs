@@ -87,6 +87,35 @@ async fn place(State(st): State<AppState>, headers: HeaderMap, Json(b): Json<Pla
 }
 
 #[derive(Deserialize)]
+struct AbandonBody {
+    #[serde(rename = "tenantId")]
+    tenant_id: String,
+    #[serde(rename = "accountId")]
+    account_id: String,
+    #[serde(rename = "clientOrderId")]
+    client_order_id: String,
+    symbol: String,
+    side: String,
+    #[serde(rename = "type", default)]
+    order_type: String,
+    #[serde(default)]
+    volume: f64,
+}
+
+/// The app stopped waiting for an order: return it if it exists, else make sure it never executes.
+async fn abandon(State(st): State<AppState>, headers: HeaderMap, Json(b): Json<AbandonBody>) -> Result<Json<Value>, BtError> {
+    auth(&headers, &st.token)?;
+    let out = st
+        .engine
+        .abandon_order(&b.tenant_id, &b.account_id, &b.client_order_id, &b.symbol, &b.side, &b.order_type, b.volume)
+        .await?;
+    Ok(Json(match out {
+        crate::engine_abandon::Abandon::Existing(r) => json!({ "found": true, "order": r.json() }),
+        crate::engine_abandon::Abandon::Cancelled => json!({ "found": false, "cancelled": true }),
+    }))
+}
+
+#[derive(Deserialize)]
 struct TenantBody {
     #[serde(rename = "tenantId")]
     tenant_id: String,
@@ -293,6 +322,7 @@ pub fn router(state: AppState) -> Router {
     Router::new()
         .route("/health", get(health))
         .route("/v1/place", post(place))
+        .route("/v1/abandon", post(abandon))
         .route("/v1/positions/{id}/close", post(close))
         .route("/v1/close-all", post(close_all))
         .route("/v1/close-scoped", post(close_scoped))

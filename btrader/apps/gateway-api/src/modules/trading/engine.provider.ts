@@ -44,6 +44,17 @@ class RustMatchingClient {
     return this.rpc('POST', '/v1/place', { tenantId, ...req, type: req.type, byStaff });
   }
 
+  /**
+   * The app stopped waiting for an order (no answer in its time limit). Returns `{found: true, order}` when it
+   * exists (placed - or settled earlier), else records it as rejected so it can never execute: `{found: false}`.
+   */
+  abandonOrder(
+    tenantId: string,
+    req: { accountId: string; clientOrderId: string; symbol: string; side: string; type: string; volume: number },
+  ) {
+    return this.rpc('POST', '/v1/abandon', { tenantId, ...req });
+  }
+
   modifyOrder(tenantId: string, id: string, dto: any, byStaff = false) {
     return this.rpc('PATCH', `/v1/orders/${id}`, { tenantId, ...dto, byStaff });
   }

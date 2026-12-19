@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:btrader_core/btrader_core.dart';
 
+import '../state/order_submit.dart';
 import '../widgets/account_panel.dart';
 import '../widgets/big_figure_price.dart';
 import '../widgets/trade_toast.dart';
@@ -10,17 +11,6 @@ import '../session/sessions.dart';
 import '../state/pending_orders.dart';
 
 /// Pull a human-readable message out of a Dio/API error (e.g. "market closed").
-String _errMessage(Object e) {
-  try {
-    final d = (e as dynamic).response?.data;
-    if (d is Map) {
-      final m = d['message'] ?? (d['error'] is Map ? d['error']['message'] : d['error']);
-      if (m is String && m.trim().isNotEmpty) return m;
-    }
-  } catch (_) {/* fall through */}
-  return 'Please try again';
-}
-
 /// Order ticket supporting every order type plus one-click market execution.
 class NewOrderScreen extends ConsumerStatefulWidget {
   const NewOrderScreen({super.key, this.symbol});
@@ -127,33 +117,40 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
     // multiple trades back-to-back. Each result shows a non-blocking toast.
     if (!oneClick) setState(() => _busy = true);
     try {
-      final res = await ref.read(apiClientProvider).post('/orders', req.toJson());
-      if (res['accepted'] == true) {
-        SoundService.instance.orderPlaced('${res['orderId'] ?? ''}', res['positionId']?.toString());
-        // Show the trade the backend just confirmed, then reconcile once (coalesced across a
-        // burst of one-click orders) instead of restarting a refetch per order.
-        final shown = ref.read(openPositionsProvider.notifier).addConfirmedFill(
-              res,
-              accountId: accountId,
-              symbol: sym,
-              digits: spec?.digits ?? 5,
-              side: side,
-              volume: vol,
-              slPrice: req.slPrice,
-              tpPrice: req.tpPrice,
-            );
-        ref.read(accountsRefreshProvider).request();
-        ref.read(positionsRefreshProvider).request();
-        // A working order lands in the pending book; a market fill does not touch it.
-        if (!shown) ref.read(pendingOrdersProvider.notifier).reload();
-        ToastHost.show('$side $sym  ${vol.toStringAsFixed(2)}', 'Filled @ ${res['fillPrice'] ?? '—'}', accent: accent);
-      } else {
-        SoundService.instance.error();
-        ToastHost.show('Order rejected', '${res['reason'] ?? ''}', accent: tc.loss);
+      final api = ref.read(apiClientProvider);
+      final outcome = await submitOrder(
+        (path, body) => api.post(path, body),
+        req,
+        onSlow: () => ToastHost.show('Checking your order…', 'No answer yet — confirming with the server.', accent: accent),
+      );
+      switch (outcome) {
+        case OrderPlaced(:final res):
+          SoundService.instance.orderPlaced('${res['orderId'] ?? ''}', res['positionId']?.toString());
+          // Show the trade the backend just confirmed, then reconcile once (coalesced across a
+          // burst of one-click orders) instead of restarting a refetch per order.
+          final shown = ref.read(openPositionsProvider.notifier).addConfirmedFill(
+                res,
+                accountId: accountId,
+                symbol: sym,
+                digits: spec?.digits ?? 5,
+                side: side,
+                volume: vol,
+                slPrice: req.slPrice,
+                tpPrice: req.tpPrice,
+              );
+          ref.read(accountsRefreshProvider).request();
+          ref.read(positionsRefreshProvider).request();
+          // A working order lands in the pending book; a market fill does not touch it.
+          if (!shown) ref.read(pendingOrdersProvider.notifier).reload();
+          ToastHost.show('$side $sym  ${vol.toStringAsFixed(2)}', 'Filled @ ${res['fillPrice'] ?? '—'}', accent: accent);
+        case OrderNotPlaced(:final reason, :final timedOut):
+          SoundService.instance.error();
+          ToastHost.show(timedOut ? 'Order failed — not placed' : 'Order rejected', reason, accent: tc.loss);
+        case OrderUnconfirmed():
+          ref.read(positionsRefreshProvider).request();
+          ref.read(pendingOrdersProvider.notifier).reload();
+          ToastHost.show('Order not confirmed', 'Connection problem — check your positions before trading again.', accent: tc.loss);
       }
-    } catch (e) {
-      SoundService.instance.error();
-      ToastHost.show('Order failed', _errMessage(e), accent: tc.loss);
     } finally {
       if (mounted && !oneClick) setState(() => _busy = false);
     }

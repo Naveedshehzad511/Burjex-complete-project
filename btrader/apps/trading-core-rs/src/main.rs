@@ -3,6 +3,7 @@
 mod books;
 mod calc;
 mod engine;
+mod engine_abandon;
 mod engine_ops;
 mod engine_tick;
 mod engine_trade;

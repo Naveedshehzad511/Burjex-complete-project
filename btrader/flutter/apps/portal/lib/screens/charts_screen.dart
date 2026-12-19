@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../nav.dart';
+import '../state/order_submit.dart';
 import '../state/chart_colors.dart';
 import '../state/chart_settings.dart';
 import '../state/trade_history.dart';
@@ -279,6 +280,13 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
         return;
       }
     }
+    // Taken now, not after the wait: the answer can arrive after this chart is closed, and a
+    // placed order must still sound and show up then.
+    final positions = ref.read(openPositionsProvider.notifier);
+    final positionsRefresh = ref.read(positionsRefreshProvider);
+    final accountsRefresh = ref.read(accountsRefreshProvider);
+    final api = ref.read(apiClientProvider);
+    final digits = _spec()?.digits ?? 5;
     // Not a lock: every click is its own request and the buttons stay usable, so a burst of
     // clicks becomes a burst of independent orders (each with its own clientOrderId).
     try {
@@ -293,38 +301,54 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
         slPrice: sl,
         tpPrice: tp,
       );
-      final res =
-          await ref.read(apiClientProvider).post('/orders', req.toJson());
-      if (res['accepted'] == true) {
+      final outcome = await submitOrder(
+        (path, body) => api.post(path, body),
+        req,
+        onSlow: () => ToastHost.show('Checking your order…', 'No answer yet — confirming with the server.',
+            accent: side == 'BUY' ? tc.buy : tc.sell),
+      );
+      if (outcome is OrderUnconfirmed) {
+        positionsRefresh.request();
+        ToastHost.show('Order not confirmed', 'Connection problem — check your positions before trading again.',
+            accent: tc.loss);
+        return;
+      }
+      if (outcome is OrderNotPlaced) {
+        SoundService.instance.error();
+        ToastHost.show(outcome.timedOut ? 'Order failed — not placed' : 'Order rejected', outcome.reason,
+            accent: tc.loss);
+        return;
+      }
+      final res = (outcome as OrderPlaced).res;
+      {
         // Feedback first — the instant the server confirms — then refresh state.
         SoundService.instance.orderPlaced('${res['orderId'] ?? ''}', res['positionId']?.toString());
         // The backend has confirmed this fill: show it now, then reconcile with the server
         // (one coalesced refetch for a whole burst, not one restart per order).
-        ref.read(openPositionsProvider.notifier).addConfirmedFill(
+        positions.addConfirmedFill(
               res,
               accountId: accountId,
               symbol: sym,
-              digits: _spec()?.digits ?? 5,
+              digits: digits,
               side: side,
               volume: vol,
               slPrice: sl,
               tpPrice: tp,
             );
-        ref.read(accountsRefreshProvider).request();
-        ref.read(positionsRefreshProvider).request();
+        accountsRefresh.request();
+        positionsRefresh.request();
         // Chart BUY / SELL confirms by sound only (no popup) — the filled line and
         // P/L label on the chart are the visual confirmation. Errors below still toast.
         // Like MT5: the market order window closes once the trade is done.
         if (m != null && identical(_edit, m) && mounted)
           setState(() => _edit = null);
-      } else {
-        SoundService.instance.error();
-        ToastHost.show('Order rejected', '${res['reason'] ?? ''}',
-            accent: tc.loss);
       }
     } catch (e) {
-      SoundService.instance.error();
-      ToastHost.show('Order failed', _errMessage(e), accent: tc.loss);
+      // submitOrder never throws for the order itself (every server answer, timeout and lost
+      // connection is an outcome above), so this is a local error - possibly AFTER the order was
+      // placed. Never "Order failed" here: show what the server really has instead.
+      debugPrint('chart order: $e');
+      positionsRefresh.request();
     }
   }
 
@@ -703,14 +727,19 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
           timeInForce: e.timeInForce,
           expiresAt: e.expiresAt,
         );
-        final res = await api.post('/orders', req.toJson());
-        if (res['accepted'] != true) {
-          SoundService.instance.error();
+        final outcome = await submitOrder((path, body) => api.post(path, body), req);
+        if (outcome is OrderUnconfirmed) {
+          ref.read(pendingOrdersProvider.notifier).reload();
           if (mounted)
-            setState(() =>
-                _serverError = '${res['reason'] ?? 'The order was rejected.'}');
+            setState(() => _serverError = 'Connection problem — the order could not be confirmed. Check your orders before placing it again.');
           return;
         }
+        if (outcome is OrderNotPlaced) {
+          SoundService.instance.error();
+          if (mounted) setState(() => _serverError = outcome.reason);
+          return;
+        }
+        final res = (outcome as OrderPlaced).res;
         SoundService.instance.orderPlaced('${res['orderId'] ?? ''}', res['positionId']?.toString());
         if (ref.read(chartSettingsProvider).tradeNotifications) ToastHost.show('${e.typeLabel} placed',
             '${e.volume!.toStringAsFixed(2)} @ ${e.entry}',

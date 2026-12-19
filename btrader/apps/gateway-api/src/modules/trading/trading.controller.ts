@@ -18,7 +18,7 @@ import { JwtAuthGuard } from '../../common/jwt.guard';
 import { CurrentTenant, CurrentUser, Roles, ForbidReadOnly } from '../../common/decorators';
 import { EngineProvider } from './engine.provider';
 import { AuditService } from '../audit/audit.service';
-import { PlaceOrderDto, ModifyPositionDto, ModifyOrderDto, ClosePositionDto, CloseScopedDto } from './dto';
+import { PlaceOrderDto, AbandonOrderDto, ModifyPositionDto, ModifyOrderDto, ClosePositionDto, CloseScopedDto } from './dto';
 import { PORTAL_READ_CACHE_MS, ttlDelPrefix, ttlWrap } from '../../common/ttl-cache';
 import { withTotalCommission } from '../../common/position-commission';
 import { clientIp } from '../../common/client-ip';
@@ -120,6 +120,25 @@ export class TradingController {
     void this.audit.log(t.id, u.id, 'ORDER_PLACE', 'order', res.orderId, { after: res, ip: tradeClientIp(req) ?? clientIp(req) });
     if (res?.accepted && res.orderId) {
       recordTradeIp([{ tenantId: t.id, accountId: (dto as any).accountId, kind: 'OPEN', orderId: res.orderId, positionId: res.positionId }], req);
+    }
+    return res;
+  }
+
+  /**
+   * The app got no answer to an order in time. Settles it for good, under the engine's account lock:
+   * already placed → that order is returned (the app shows it as placed); not placed → it is recorded as
+   * rejected under the same clientOrderId, so the original request can never execute later.
+   */
+  @Post('orders/abandon')
+  @ForbidReadOnly()
+  @ApiOperation({ summary: 'Settle an order the app stopped waiting for (by clientOrderId).' })
+  async abandon(@CurrentTenant() t: any, @CurrentUser() u: any, @Body() dto: AbandonOrderDto) {
+    await this.assertAccountAccess(t.id, u, dto.accountId);
+    const symbol = await this.stripGroupSuffix(t.id, dto.accountId, dto.symbol);
+    const res = await this.eng.engine.abandonOrder(t.id, { ...dto, symbol });
+    if (res?.found === false) {
+      ttlDelPrefix(`orders:${t.id}:${dto.accountId}`);
+      void this.audit.log(t.id, u.id, 'ORDER_ABANDON', 'order', dto.clientOrderId, { after: res });
     }
     return res;
   }
