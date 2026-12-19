@@ -101,105 +101,114 @@ class _DrawingsSheet extends ConsumerWidget {
       top: false,
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.85),
-        child: SingleChildScrollView(
-          padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 4),
-              child: Text('Drawing tools', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            ),
-            for (final g in DrawingGroup.values) ...[
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                child: Text(g.label.toUpperCase(),
-                    style: TextStyle(
-                        fontSize: 11,
-                        letterSpacing: 0.6,
-                        fontWeight: FontWeight.w700,
-                        color: Theme.of(context).hintColor)),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          // Pinned header with a back arrow (MT5 style) so the sheet can be left without swiping.
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 0, 16, 4),
+            child: Row(children: [
+              IconButton(
+                key: const ValueKey('drawings-back'),
+                tooltip: 'Back',
+                icon: const Icon(Icons.arrow_back),
+                onPressed: () => Navigator.pop(context),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final t in DrawingType.values)
-                    if (t.group == g) toolChip(t),
-                ]),
-              ),
-            ],
-            const SizedBox(height: 10),
-            const Divider(height: 1),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
-              child: Row(children: [
-                Text('On $symbol',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).hintColor)),
-                const Spacer(),
-                if (mine.isNotEmpty)
-                  TextButton.icon(
-                    onPressed: () => ctrl.clearSymbol(symbol),
-                    icon: const Icon(Icons.delete_sweep_outlined, size: 18),
-                    label: const Text('Clear'),
+              const SizedBox(width: 4),
+              const Expanded(child: Text('Drawing tools', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700))),
+            ]),
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                for (final g in DrawingGroup.values) ...[
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+                    child: Text(g.label.toUpperCase(),
+                        style:
+                            TextStyle(fontSize: 11, letterSpacing: 0.6, fontWeight: FontWeight.w700, color: Theme.of(context).hintColor)),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Wrap(spacing: 6, runSpacing: 6, children: [
+                      for (final t in DrawingType.values)
+                        if (t.group == g) toolChip(t),
+                    ]),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 8, 4),
+                  child: Row(children: [
+                    Text('On $symbol', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Theme.of(context).hintColor)),
+                    const Spacer(),
+                    if (mine.isNotEmpty)
+                      TextButton.icon(
+                        onPressed: () => ctrl.clearSymbol(symbol),
+                        icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                        label: const Text('Clear'),
+                      ),
+                  ]),
+                ),
+                if (mine.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
+                    child: Text('No drawings yet. Pick a tool above, then tap or drag on the chart to place it.',
+                        textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor)),
+                  )
+                else
+                  Builder(
+                    builder: (_) => ListView.separated(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      itemCount: mine.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (_, i) {
+                        final d = mine[i];
+                        return ListTile(
+                          dense: true,
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+                          leading: InkWell(
+                            onTap: () => _pickColor(context, (c) => ctrl.updateColor(d.id, c)),
+                            borderRadius: BorderRadius.circular(4),
+                            child: Container(
+                              width: 26,
+                              height: 26,
+                              decoration: BoxDecoration(
+                                color: Color(d.colorArgb),
+                                borderRadius: BorderRadius.circular(5),
+                                border: Border.all(color: Theme.of(context).dividerColor),
+                              ),
+                              child: const Icon(Icons.edit, size: 13, color: Colors.white),
+                            ),
+                          ),
+                          title: Text(d.displayName,
+                              style: TextStyle(fontWeight: FontWeight.w600, color: d.hidden ? Theme.of(context).hintColor : null)),
+                          subtitle: Text(d.summary(digits)),
+                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                            // MT5's eye: hide the object without deleting it.
+                            IconButton(
+                              key: ValueKey('drawing-eye-${d.id}'),
+                              tooltip: d.hidden ? 'Show' : 'Hide',
+                              icon: Icon(d.hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
+                              onPressed: () => ctrl.setHidden(d.id, !d.hidden),
+                            ),
+                            IconButton(
+                              tooltip: 'Remove',
+                              icon: const Icon(Icons.close, size: 20),
+                              onPressed: () => ctrl.remove(d.id),
+                            ),
+                          ]),
+                        );
+                      },
+                    ),
+                  ),
+                const SizedBox(height: 12),
               ]),
             ),
-            if (mine.isEmpty)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
-                child: Text('No drawings yet. Pick a tool above, then tap or drag on the chart to place it.',
-                    textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor)),
-              )
-            else
-              Builder(
-                builder: (_) => ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
-                  itemCount: mine.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1),
-                  itemBuilder: (_, i) {
-                    final d = mine[i];
-                    return ListTile(
-                      dense: true,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-                      leading: InkWell(
-                        onTap: () => _pickColor(context, (c) => ctrl.updateColor(d.id, c)),
-                        borderRadius: BorderRadius.circular(4),
-                        child: Container(
-                          width: 26,
-                          height: 26,
-                          decoration: BoxDecoration(
-                            color: Color(d.colorArgb),
-                            borderRadius: BorderRadius.circular(5),
-                            border: Border.all(color: Theme.of(context).dividerColor),
-                          ),
-                          child: const Icon(Icons.edit, size: 13, color: Colors.white),
-                        ),
-                      ),
-                      title: Text(d.displayName,
-                          style: TextStyle(
-                              fontWeight: FontWeight.w600, color: d.hidden ? Theme.of(context).hintColor : null)),
-                      subtitle: Text(d.summary(digits)),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        // MT5's eye: hide the object without deleting it.
-                        IconButton(
-                          key: ValueKey('drawing-eye-${d.id}'),
-                          tooltip: d.hidden ? 'Show' : 'Hide',
-                          icon: Icon(d.hidden ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 20),
-                          onPressed: () => ctrl.setHidden(d.id, !d.hidden),
-                        ),
-                        IconButton(
-                          tooltip: 'Remove',
-                          icon: const Icon(Icons.close, size: 20),
-                          onPressed: () => ctrl.remove(d.id),
-                        ),
-                      ]),
-                    );
-                  },
-                ),
-              ),
-            const SizedBox(height: 12),
-          ]),
-        ),
+          ),
+        ]),
       ),
     );
   }
