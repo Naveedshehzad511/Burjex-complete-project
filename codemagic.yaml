@@ -3,7 +3,7 @@
 #
 # One-time setup (needs the client's Apple Developer account):
 #   1. App Store Connect > Apps > "+" > New App. Bundle ID = com.burjexprime.mobile (permanent once used).
-#      Copy the app's numeric "Apple ID" (App Information) into APP_STORE_APPLE_ID below.
+#      Its numeric "Apple ID" (App Information) is APP_STORE_APPLE_ID below.
 #   2. App Store Connect > Users and Access > Integrations > App Store Connect API > generate a key
 #      (role: App Manager or Admin). Download the .p8 once; note the Key ID and Issuer ID.
 #   3. Codemagic (codemagic.io) > Teams > Integrations > App Store Connect > add that key and name it
@@ -29,7 +29,7 @@ workflows:
         bundle_identifier: com.burjexprime.mobile
       vars:
         APP_DIR: btrader/flutter/apps/portal
-        APP_STORE_APPLE_ID: "0000000000" # TODO: numeric Apple ID of the app in App Store Connect
+        APP_STORE_APPLE_ID: "6802927763" # Burjex Prime in App Store Connect (App Information > Apple ID)
         # The App Store has 2.0.1 live (team Burjex Prime Ltd, 549WP6843N); a new iOS version must be higher. Android
         # numbers its versions separately (1.0.x on Play).
         IOS_VERSION: "2.0.2"
