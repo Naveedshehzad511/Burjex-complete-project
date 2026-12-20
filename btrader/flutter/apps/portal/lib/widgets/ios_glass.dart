@@ -14,6 +14,13 @@ import 'package:flutter/material.dart';
 /// Tests switch it with `debugDefaultTargetPlatformOverride`.
 bool get iosGlass => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
 
+/// Lot size as shown on screen: MT5 iOS drops trailing zeros ("0.2", "1"); Android and web keep two decimals.
+String lotText(double v) {
+  final t = v.toStringAsFixed(2);
+  if (!iosGlass || !t.contains('.')) return t;
+  return t.replaceFirst(RegExp(r'\.?0+$'), '');
+}
+
 /// All glass look values in one place (never in screens).
 class GlassTheme {
   static const double blur = 22;
@@ -167,15 +174,18 @@ class GlassTabBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final light = Theme.of(context).brightness == Brightness.light;
+    final sel = light ? const Color(0xFF006BEF) : const Color(0xFF3D8BFF);
+    final ink = light ? Colors.black : cs.onSurface;
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 6),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
         child: GlassSurface(
-          padding: const EdgeInsets.all(5),
+          padding: const EdgeInsets.all(4),
           child: SizedBox(
-            height: 56,
+            height: 48,
             child: Row(children: [
               for (var i = 0; i < items.length; i++)
                 Expanded(
@@ -196,16 +206,18 @@ class GlassTabBar extends StatelessWidget {
                         ),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Icon(i == selectedIndex ? items[i].$2 : items[i].$1,
-                              size: 24, color: i == selectedIndex ? cs.primary : cs.onSurface),
+                              size: 23, color: i == selectedIndex ? sel : ink),
                           const SizedBox(height: 2),
+                          // MT5 iOS: small semibold labels, black, the selected tab in iOS blue.
                           Text(items[i].$3,
                               maxLines: 1,
                               overflow: TextOverflow.fade,
                               softWrap: false,
                               style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: i == selectedIndex ? FontWeight.w700 : FontWeight.w500,
-                                  color: i == selectedIndex ? cs.primary : cs.onSurface)),
+                                  fontSize: 10.5,
+                                  letterSpacing: 0,
+                                  fontWeight: FontWeight.w600,
+                                  color: i == selectedIndex ? sel : ink)),
                         ]),
                       ),
                     ),

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import '../widgets/ios_glass.dart';
 
 /// The chart elements whose colour the user can change (Chart Settings > Colors), in MT5's order and groups.
 enum ChartColorKey {
@@ -74,6 +75,11 @@ const kDefaultChartColors = <ChartColorKey, Color>{
 /// The default colour of [k], or null where the theme's own colour stays the default.
 Color? chartDefaultColor(ChartColorKey k, Brightness b) {
   if (b == Brightness.dark && (k == ChartColorKey.foreground || k == ChartColorKey.grid)) return null;
+  // iPhone (MT5 iOS): darker scale text and a slightly stronger dotted grid on the white chart.
+  if (iosGlass && b == Brightness.light) {
+    if (k == ChartColorKey.foreground) return const Color(0xFF2B2C2E);
+    if (k == ChartColorKey.grid) return const Color(0xFFE2E2E4);
+  }
   return kDefaultChartColors[k];
 }
 

@@ -89,7 +89,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
   // Volume lives in chartTradeProvider (one value for SELL / BUY and new orders).
   double get _volume => ref.read(chartTradeProvider).volume;
   late final TextEditingController _volCtrl = TextEditingController(
-      text: ref.read(chartTradeProvider).volume.toStringAsFixed(2));
+      text: lotText(ref.read(chartTradeProvider).volume));
   final _volFocus = FocusNode();
   final _scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -216,7 +216,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
 
   void _syncVolField(double v, {bool force = false}) {
     if (_volFocus.hasFocus && !force) return;
-    final t = v.toStringAsFixed(2);
+    final t = lotText(v);
     if (_volCtrl.text == t) return;
     _volCtrl.text = t;
     _volCtrl.selection = TextSelection.collapsed(offset: t.length);
@@ -918,7 +918,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
   (String, Color) _entryLabel(Position p, Map<String, double> livePl, Map<String, Tick> quotes, List<TradeSymbol> symbols, TradeColors tc,
       {bool showPl = true}) {
     // Chart Settings > Profit/loss off: the label is just "BUY 0.10" (the position itself is untouched).
-    if (!showPl) return ('${p.side} ${p.volume.toStringAsFixed(2)}', Theme.of(context).colorScheme.onSurface);
+    if (!showPl) return ('${p.side} ${lotText(p.volume)}', Theme.of(context).colorScheme.onSurface);
     final pl = resolvePositionPl(p,
         livePl: livePl,
         quotes: quotes,
@@ -932,7 +932,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
         : plShown < 0
             ? tc.loss
             : (_lvNeutral ?? Theme.of(context).colorScheme.onSurface);
-    return ('${p.side} ${p.volume.toStringAsFixed(2)}, ${pl >= 0 ? '+' : '-'}${pl.abs().toStringAsFixed(2)} ${_lvCur ?? _accountCurrency() ?? 'USD'}', color);
+    return ('${p.side} ${lotText(p.volume)}, ${pl >= 0 ? '+' : '-'}${pl.abs().toStringAsFixed(2)} ${_lvCur ?? _accountCurrency() ?? 'USD'}', color);
   }
 
   /// [symbol] defaults to the primary chart's symbol; [includeDraft] is false
@@ -1002,7 +1002,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       final sl = (showSlTp || editing) ? (editing ? edit.sl : o.sl) : null;
       final tp = (showSlTp || editing) ? (editing ? edit.tp : o.tp) : null;
       final label = (editing
-              ? '${edit.typeLabel} ${(edit.volume ?? o.volume).toStringAsFixed(2)}'
+              ? '${edit.typeLabel} ${lotText(edit.volume ?? o.volume)}'
               : o.label)
           .toUpperCase();
       // Chart Settings > Trade orders off hides the order's own lines (not its SL / TP, which follow SL/TP levels).
@@ -1056,7 +1056,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     if (includeDraft && edit != null && edit.isDraft) {
       if (!edit.isMarket) {
         out.add(ChartLevel(edit.entry ?? 0, lineOf(edit.isBuy, ChartColorKey.buyLine, ChartColorKey.sellLine),
-            '${edit.typeLabel} ${(edit.volume ?? _volume).toStringAsFixed(2)}${edit.isStopLimit ? ' · Stop' : ''}'.toUpperCase(),
+            '${edit.typeLabel} ${lotText(edit.volume ?? _volume)}${edit.isStopLimit ? ' · Stop' : ''}'.toUpperCase(),
             id: 'draft',
             kind: LevelKind.draft,
             textColor: textOf(edit.isBuy),
@@ -1501,12 +1501,32 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     // right. Tapping the timeframe swaps the row for the full timeframe strip.
     // iPhone: the crosshair "+" and the Buy / Sell panel switch a little bigger (client's request).
     final iosBig = iosGlass ? 1.15 : 1.0;
+    // iPhone (MT5 iOS): thin dark-grey glyphs - crosshair, an italic ƒ and the objects mark.
+    const iosInk = Color(0xFF383838);
     final Widget crosshairBtn = tool(Icons.add, 'Crosshair', () => setState(() => _crosshair = !_crosshair), active: _crosshair,
-        child: Icon(Icons.add, size: toolIcon * iosBig, color: _crosshair ? cs.primary : null));
+        child: iosGlass
+            ? Mt5CrosshairIcon(size: 19, color: _crosshair ? cs.primary : iosInk)
+            : Icon(Icons.add, size: toolIcon * iosBig, color: _crosshair ? cs.primary : null));
     final Widget indicatorsBtn = tool(Icons.functions, 'Indicators', () => showIndicatorsSheet(context),
-        child: Badge(isLabelVisible: activeIndicators > 0, label: Text('$activeIndicators'), child: Icon(Icons.functions, size: toolIcon)));
-    final Widget chartTypeBtn =
-        tool(Icons.timeline, 'Chart type', () => _showChartSettings(context), active: _type != ChartType.candles);
+        child: Badge(
+            isLabelVisible: activeIndicators > 0,
+            label: Text('$activeIndicators'),
+            child: iosGlass
+                ? const Text('ƒ', style: TextStyle(fontSize: 22, height: 1, fontStyle: FontStyle.italic, fontWeight: FontWeight.w400, color: iosInk))
+                : Icon(Icons.functions, size: toolIcon)));
+    // iPhone: MT5 iOS has Objects here (chart type stays in Settings on the chart's menu); Android / web keep chart type.
+    final Widget chartTypeBtn = iosGlass
+        ? tool(Icons.category_outlined, 'Objects', () => showDrawingsSheet(
+              context,
+              symbol: _symbol,
+              digits: digits,
+              onSelectTool: (t) => setState(() {
+                _activeTool = t;
+                _pendingAnchors = [];
+              }),
+            ),
+            child: const Mt5ObjectsIcon(key: ValueKey('mt5-objects-icon'), size: 19, color: iosInk))
+        : tool(Icons.timeline, 'Chart type', () => _showChartSettings(context), active: _type != ChartType.candles);
     final Widget tfBtn = TextButton(
       key: const ValueKey('tf-current'),
       onPressed: () => setState(() => _tfStripOpen = true),
@@ -1514,7 +1534,10 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
           minimumSize: Size(40, 36 * uiK),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: const EdgeInsets.symmetric(horizontal: 6)),
-      child: Text(selectedTf.mt5Label, style: TextStyle(fontSize: 15 * uiK, fontWeight: FontWeight.w800, color: cs.onSurface)),
+      child: Text(selectedTf.mt5Label,
+          style: iosGlass
+              ? const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: 0, color: Color(0xFF2F2F2F))
+              : TextStyle(fontSize: 15 * uiK, fontWeight: FontWeight.w800, color: cs.onSurface)),
     );
     // iPhone: the same MT5 red / blue order mark and Buy / Sell panel switch as Android / web (no highlight).
     final Widget orderBtn = tool(Icons.pending_actions_outlined, draftOpen ? 'Close order panel' : 'New order', _toggleOrderPanel,
@@ -1551,9 +1574,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                   tfBtn,
                   const Spacer(),
                   crosshairBtn,
-                  const SizedBox(width: 6),
                   indicatorsBtn,
-                  const SizedBox(width: 6),
                   chartTypeBtn,
                   const Spacer(),
                   orderBtn,
@@ -1785,9 +1806,10 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   style: TextStyle(
-                      fontWeight: FontWeight.w500,
-                      fontSize: 14 * uiK,
-                      color: cs.onSurface,
+                      fontWeight: iosGlass ? FontWeight.w400 : FontWeight.w500,
+                      fontSize: iosGlass ? 15.5 : 14 * uiK,
+                      letterSpacing: iosGlass ? 0 : null,
+                      color: iosGlass && cs.brightness == Brightness.light ? Colors.black : cs.onSurface,
                       fontFeatures: const [FontFeature.tabularFigures()]),
                   decoration: const InputDecoration(
                       isDense: true,
@@ -2565,6 +2587,9 @@ class TimeframeStrip extends StatelessWidget {
   }
 }
 
+/// MT5 iOS symbol blue (chart caption).
+const kMt5IosSymbol = Color(0xFF0068FE);
+
 /// Chart caption, top-left over the chart (MT5): "EURUSD ▾ M1", the description
 /// and "Market closed" when the session is shut. Only the first line is tappable
 /// (it opens the symbol list); the rest lets gestures through to the chart.
@@ -2596,8 +2621,13 @@ class _SymbolCaption extends StatelessWidget {
 
   Widget _build(BuildContext context, Color? fg, int? buyPct) {
     final cs = Theme.of(context).colorScheme;
-    final sub =
-        TextStyle(fontSize: 11.5, height: 1.2, color: (fg ?? cs.onSurface).withValues(alpha: 0.85));
+    // iPhone (MT5 iOS): "BTCUSD ▾ M5" in regular weight - the symbol and arrow in blue - over a dark grey description.
+    final ios = iosGlass;
+    final light = cs.brightness == Brightness.light;
+    final symColor = ios && light ? kMt5IosSymbol : cs.primary;
+    final sub = ios
+        ? TextStyle(fontSize: 12.5, height: 1.25, letterSpacing: 0, color: fg ?? cs.onSurface)
+        : TextStyle(fontSize: 11.5, height: 1.2, color: (fg ?? cs.onSurface).withValues(alpha: 0.85));
     return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
@@ -2611,14 +2641,16 @@ class _SymbolCaption extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(symbol,
                     style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w800,
-                        color: cs.primary)),
-                Icon(Icons.arrow_drop_down, size: 16, color: cs.primary),
+                        fontSize: ios ? 12.5 : 13,
+                        fontWeight: ios ? FontWeight.w400 : FontWeight.w800,
+                        letterSpacing: ios ? 0 : null,
+                        color: symColor)),
+                Icon(Icons.arrow_drop_down, size: ios ? 15 : 16, color: symColor),
                 Text(tf,
                     style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
+                        fontSize: ios ? 12.5 : 12,
+                        fontWeight: ios ? FontWeight.w400 : FontWeight.w600,
+                        letterSpacing: ios ? 0 : null,
                         color: fg ?? cs.onSurface)),
               ]),
             ),
@@ -2875,8 +2907,13 @@ class _DealCard extends StatefulWidget {
 /// from [TradeColors] so it can never be mistaken for a real up/down tick.
 const _kMarketClosedGrey = Color(0xFF6B7280);
 
+/// MT5 iOS one-click panel colours: an up tick paints both buttons blue, a down tick red.
+const kMt5IosUp = Color(0xFF006DFF);
+const kMt5IosDown = Color(0xFFEC4744);
+
 class _DealCardState extends State<_DealCard> {
   Color? _flash;
+  Color? _last;
   Timer? _revert;
 
   @override
@@ -2897,6 +2934,8 @@ class _DealCardState extends State<_DealCard> {
     // Ignore symbol switches / feed restarts (a jump that big is not a tick).
     if (o > 0 && (n - o).abs() / o >= 0.05) return;
     _flash = n > o ? widget.up : widget.down;
+    // MT5 iOS: both buttons take the colour of the last tick and keep it (blue up, red down).
+    _last = n > o ? kMt5IosUp : kMt5IosDown;
     _revert?.cancel();
     _revert = Timer(const Duration(milliseconds: 700), () {
       if (mounted) setState(() => _flash = null);
@@ -2917,7 +2956,11 @@ class _DealCardState extends State<_DealCard> {
     // back to its side colour (red SELL / blue BUY), never to grey: grey means only
     // "not tradable" (market closed or no live feed for kFeedGrace), so a pause
     // between ticks can no longer look like the buttons were disabled.
-    final fill = !widget.tradable ? _kMarketClosedGrey : (_flash ?? widget.base);
+    final fill = !widget.tradable
+        ? _kMarketClosedGrey
+        : iosGlass
+            ? (_last ?? kMt5IosUp)
+            : (_flash ?? widget.base);
     return Opacity(
       opacity: active || widget.locked ? 1 : 0.6,
       child: Material(
@@ -2930,9 +2973,10 @@ class _DealCardState extends State<_DealCard> {
                 Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(widget.label,
                   style: TextStyle(
-                      fontSize: widget.large ? 10 : 9,
+                      fontSize: widget.large ? (iosGlass ? 9.5 : 10) : 9,
                       height: 1.1,
-                      fontWeight: widget.large ? FontWeight.w500 : null,
+                      letterSpacing: iosGlass ? 0 : null,
+                      fontWeight: widget.large ? (iosGlass ? FontWeight.w400 : FontWeight.w500) : null,
                       color: Colors.white)),
               Expanded(
                 child: Align(
@@ -2946,7 +2990,10 @@ class _DealCardState extends State<_DealCard> {
                             value: widget.price!,
                             digits: widget.digits,
                             color: Colors.white,
-                            baseSize: widget.large ? 13 : 12,
+                            baseSize: widget.large ? (iosGlass ? 14 : 13) : 12,
+                            // MT5 iOS: the leading figures regular, the big pips semibold.
+                            weight: iosGlass ? FontWeight.w400 : FontWeight.w600,
+                            bigWeight: iosGlass ? FontWeight.w600 : FontWeight.w700,
                             // The app's font, like the rest of the chart's figures.
                             fontFamily: widget.large ? DefaultTextStyle.of(context).style.fontFamily : null),
                   ),
@@ -2972,7 +3019,10 @@ class _StepIcon extends StatelessWidget {
       borderRadius: BorderRadius.circular(8),
       child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          child: Icon(icon, size: 18, color: Theme.of(context).hintColor)),
+          // iPhone (MT5 iOS): black chevrons, a touch bigger.
+          child: Icon(icon,
+              size: iosGlass ? 21 : 18,
+              color: iosGlass && Theme.of(context).brightness == Brightness.light ? Colors.black : Theme.of(context).hintColor)),
     );
     return tooltip == null ? btn : Tooltip(message: tooltip!, child: btn);
   }

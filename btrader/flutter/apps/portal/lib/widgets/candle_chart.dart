@@ -10,6 +10,7 @@ import '../state/chart_colors.dart';
 import '../state/trade_history.dart';
 import 'drawing_geometry.dart';
 import 'drawing_style.dart';
+import 'ios_glass.dart';
 import 'radial_chart_menu.dart';
 
 /// [bar] is the MT5 OHLC bar chart (only offered by the Chart Settings screen on the apps).
@@ -494,9 +495,9 @@ const double _kMaxHeadroomFraction = 0.6;
 
 /// Time-axis label size: one step above the price ladder's 9 so "29 Oct 04:22" stays readable on a phone,
 /// and still fits the 18px time strip.
-const double _kTimeFont = 12; // MT5 size (was 10)
+double get _kTimeFont => iosGlass ? 12.8 : 12; // MT5 size (was 10)
 /// Price-scale labels and the price tags on it, MT5 size (was 9 / 9.5).
-const double _kPriceFont = 13; // was 12, a little smaller than MT5 on iPhone
+double get _kPriceFont => iosGlass ? 13.6 : 13; // was 12, a little smaller than MT5 on iPhone
 /// The coloured price boxes on the axis (live Bid / Ask, positions, pending orders, SL / TP): a little smaller than
 /// the axis figures so a box sits neatly on its line.
 const double _kTagFont = 11.5;
@@ -2083,6 +2084,18 @@ class _LevelsPainter extends CustomPainter {
   }
 
   void _tag(Canvas c, double chartW, double yy, String txt, Color color) {
+    if (iosGlass) {
+      // MT5 iOS: an outlined box on the chart background with the price in the line's colour.
+      final t = _TextCache.get(txt, _kTagFont, color, FontWeight.w500);
+      final rect = Rect.fromLTWH(chartW + 1.5, yy - t.height / 2 - 1.5, axisW - 3, t.height + 3);
+      c.drawRect(rect, Paint()..color = surface);
+      c.drawRect(rect, Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1);
+      t.paint(c, Offset(chartW + 5, yy - t.height / 2));
+      return;
+    }
     final t = _TextCache.get(txt, _kTagFont, Colors.white, FontWeight.w600);
     // The pill fits the text (+1.5 px above and below), centred on the price.
     final rect = Rect.fromLTWH(chartW + 1, yy - t.height / 2 - 1.5, axisW - 2, t.height + 3);
@@ -2286,7 +2299,7 @@ class _CandlePainter extends CustomPainter {
       }
       // No tick where the price lands on the frame's top / bottom edge — it would poke out
       // past the corner (the frame line itself already marks that position).
-      if (yy > 2 && yy < plotBottom - 2) canvas.drawLine(Offset(chartW, yy), Offset(chartW + 4, yy), tickPaint);
+      if (!iosGlass && yy > 2 && yy < plotBottom - 2) canvas.drawLine(Offset(chartW, yy), Offset(chartW + 4, yy), tickPaint);
       // Keep the first / last ladder price fully inside the frame instead of letting the
       // top / bottom rule strike through it.
       final lp = _TextCache.get(p.toStringAsFixed(digits), _kPriceFont, text);
@@ -2462,7 +2475,13 @@ class _CandlePainter extends CustomPainter {
     final bidPx = livePrice ?? candles.last.c;
     final bidY = y(bidPx);
     if (bidY >= priceTop && bidY <= priceTop + chartH) {
-      _hline(canvas, bidY, chartW, bid, width: 0.65);
+      // iPhone (MT5 iOS): the Bid line is a fine red dotted line (in the user's colour if they picked one), the
+      // price box stays in the Bid colour.
+      if (iosGlass) {
+        _hlineDotted(canvas, bidY, chartW, bid == kDefaultChartColors[ChartColorKey.bidLine] ? const Color(0xFFB4504C) : bid);
+      } else {
+        _hline(canvas, bidY, chartW, bid, width: 0.65);
+      }
       _quoteTag(canvas, chartW, bidY, bidPx.toStringAsFixed(digits), bid);
       final cd = countdown;
       if (cd != null) {
@@ -3081,6 +3100,15 @@ class _CandlePainter extends CustomPainter {
       }
     } else {
       c.drawLine(Offset(0, yy), Offset(w, yy), p);
+    }
+  }
+
+  void _hlineDotted(Canvas c, double yy, double w, Color color) {
+    final p = Paint()
+      ..color = color.withValues(alpha: 0.85)
+      ..strokeWidth = 0.9;
+    for (double x = 0; x < w; x += 4) {
+      c.drawLine(Offset(x, yy), Offset(math.min(x + 1.5, w), yy), p);
     }
   }
 

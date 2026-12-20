@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:btrader_core/btrader_core.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../widgets/ios_glass.dart';
 
 /// A working (pending) order resting in the book.
 class PendingOrder {
@@ -70,7 +71,7 @@ class PendingOrder {
       'STOP_LIMIT' => side == 'BUY' ? 'Buy Stop Limit' : 'Sell Stop Limit',
       _ => t,
     };
-    return '$name ${volume.toStringAsFixed(2)}';
+    return '$name ${lotText(volume)}';
   }
 
   static double? _dn(dynamic v) => v == null ? null : double.tryParse('$v');

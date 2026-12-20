@@ -62,6 +62,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     final orders = ref.watch(pendingOrdersProvider).valueOrNull ?? const <PendingOrder>[];
     // Nothing open: no position (known, not still loading) and no pending order - MT5's bare summary.
     final flat = (positions.valueOrNull?.isEmpty ?? false) && orders.isEmpty;
+    final showPositions = iosGlass ? !(positions.valueOrNull?.isEmpty ?? false) : !flat;
 
     Account? base;
     for (final a in accounts) {
@@ -337,8 +338,68 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     final fpl = floatingV;
     final plColor = mt5PlColor(context, fpl);
 
+    // iPhone: MT5 iOS header - a round button each side and the title centred (the currency, or the
+    // floating P/L while trades are open). + opens the accounts menu (the ☰ of Android); the card opens a new order.
+    final iosTitle = posList.isEmpty ? (acc?.currency ?? 'USD') : '${mt5Money(fpl)} ${acc?.currency ?? 'USD'}';
+    final PreferredSizeWidget? iosBar = !iosGlass
+        ? null
+        : PreferredSize(
+            preferredSize: const Size.fromHeight(60),
+            child: SafeArea(
+              bottom: false,
+              child: SizedBox(
+                height: 60,
+                child: Row(children: [
+                  const SizedBox(width: 17),
+                  if (!readonly)
+                    _IosRoundButton(
+                      key: const ValueKey('trade-new-order'),
+                      tooltip: 'New order',
+                      icon: Icons.payment_outlined,
+                      onTap: () => TraderNav.openTrade(context, widget.symbol ?? ref.read(chartSymbolProvider)),
+                    )
+                  else
+                    const SizedBox(width: 40),
+                  Expanded(
+                    child: PopupMenuButton<_Sort>(
+                      key: const ValueKey('trade-sort'),
+                      tooltip: 'Sort',
+                      onSelected: (k) => setState(() {
+                        if (k == _sort) {
+                          _desc = !_desc;
+                        } else {
+                          _sort = k;
+                          _desc = false;
+                        }
+                      }),
+                      itemBuilder: (_) => _sortItems(),
+                      child: Center(
+                        child: Text(iosTitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                fontFamily: kMt5TitleFont,
+                                fontSize: 18.5,
+                                fontWeight: FontWeight.w700,
+                                color: posList.isEmpty ? Colors.black : plColor,
+                                fontFeatures: const [FontFeature.tabularFigures()])),
+                      ),
+                    ),
+                  ),
+                  _IosRoundButton(
+                    key: const ValueKey('trade-account-menu'),
+                    tooltip: 'Accounts',
+                    icon: Icons.add,
+                    onTap: () => showAccountMenuSheet(context),
+                  ),
+                  const SizedBox(width: 17),
+                ]),
+              ),
+            ),
+          );
+
     return Scaffold(
-      appBar: AppBar(
+      appBar: iosBar ?? AppBar(
         // MT5 Android: ☰ account menu, the title, then ⇅ sort and 📄+ new order on the right.
         automaticallyImplyLeading: false,
         centerTitle: false,
@@ -368,17 +429,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 _desc = false;
               }
             }),
-            itemBuilder: (_) => [
-              for (final k in _Sort.values)
-                PopupMenuItem(
-                  value: k,
-                  child: Row(children: [
-                    Expanded(child: Text(switch (k) { _Sort.order => 'Order', _Sort.time => 'Time', _Sort.symbol => 'Symbol', _Sort.profit => 'Profit' },
-                        style: TextStyle(fontWeight: k == _sort ? FontWeight.w700 : FontWeight.w400))),
-                    if (k == _sort) Icon(_desc ? Icons.arrow_downward : Icons.arrow_upward, size: 18),
-                  ]),
-                ),
-            ],
+            itemBuilder: (_) => _sortItems(),
           ),
           if (!readonly)
             IconButton(
@@ -406,9 +457,9 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 if (reservedV > 0) _row('Pending withdrawal', mt5Money(reservedV)),
                 _row('Equity', mt5Money(equityV)),
                 if (creditV != 0) _row('Credit', mt5Money(creditV)),
-                if (!flat) _row('Margin', mt5Money(marginV)),
-                _row('Free margin', mt5Money(freeMarginV)),
-                if (!flat) _row('Margin Level (%)', mt5Money(marginLevelV)),
+                if (iosGlass ? posList.isNotEmpty : !flat) _row('Margin', mt5Money(marginV)),
+                _row(iosGlass ? 'Free Margin' : 'Free margin', mt5Money(freeMarginV)),
+                if (iosGlass ? posList.isNotEmpty : !flat) _row('Margin Level (%)', mt5Money(marginLevelV)),
               ]),
             ),
           if (acc != null && flat)
@@ -423,12 +474,13 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             ),
           const SizedBox(height: 6),
           // ── Positions ── (MT5 shows no Positions bar and no "no positions" text when nothing is open)
-          if (!flat) Container(
+          // iPhone (MT5 iOS): no Positions bar while there is no open trade, even with pending orders.
+          if (showPositions) Container(
             color: _barColor(context),
-            padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-            constraints: const BoxConstraints(minHeight: 28),
+            padding: EdgeInsets.fromLTRB(iosGlass ? 17 : 16, 0, 8, 0),
+            constraints: BoxConstraints(minHeight: iosGlass ? 23 : 28),
             child: Row(children: [
-              Text('Positions', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85))),
+              Text('Positions', style: _barText(context)),
               const Spacer(),
               // MT5's "..." on the Positions bar - Close all lives in this menu.
               // valueOrNull keeps the last list while a background refetch runs, so the
@@ -564,7 +616,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
           // Background refetches (30s ticker, socket events, a Close All burst) must never blank
           // the list: whenever there is a list, show it, whatever the reload state is. The
           // loader is only for the very first load, when there is nothing to show yet.
-          if (!flat) (positions.hasValue ? AsyncData<List<Position>>(positions.requireValue) : positions).when(
+          if (showPositions) (positions.hasValue ? AsyncData<List<Position>>(positions.requireValue) : positions).when(
             skipLoadingOnReload: true,
             skipLoadingOnRefresh: true,
             loading: () => const Padding(padding: EdgeInsets.all(30), child: Center(child: CircularProgressIndicator())),
@@ -606,6 +658,18 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
       ),
     );
   }
+
+  List<PopupMenuEntry<_Sort>> _sortItems() => [
+        for (final k in _Sort.values)
+          PopupMenuItem(
+            value: k,
+            child: Row(children: [
+              Expanded(child: Text(switch (k) { _Sort.order => 'Order', _Sort.time => 'Time', _Sort.symbol => 'Symbol', _Sort.profit => 'Profit' },
+                  style: TextStyle(fontWeight: k == _sort ? FontWeight.w700 : FontWeight.w400))),
+              if (k == _sort) Icon(_desc ? Icons.arrow_downward : Icons.arrow_upward, size: 18),
+            ]),
+          ),
+      ];
 
   int _digitsFor(PendingOrder o, List<TradeSymbol> symbols) {
     if (o.digits != null) return o.digits!;
@@ -725,15 +789,15 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
         color: _barColor(context),
-        padding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
-        constraints: const BoxConstraints(minHeight: 28),
+        padding: EdgeInsets.fromLTRB(iosGlass ? 17 : 16, 0, 8, 0),
+        constraints: BoxConstraints(minHeight: iosGlass ? 23 : 28),
         child: Row(children: [
-          Text('Orders', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.85))),
+          Text('Orders', style: _barText(context)),
           const Spacer(),
           if (!readonly)
             PopupMenuButton<String>(
               tooltip: 'Orders menu',
-              style: IconButton.styleFrom(minimumSize: const Size(40, 28), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              style: IconButton.styleFrom(minimumSize: Size(40, iosGlass ? 23 : 28), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
               icon: Icon(Icons.more_horiz, color: hint),
               onSelected: (v) {
                 switch (v) {
@@ -759,7 +823,19 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
       for (final o in sorted)
         InkWell(
           onTap: () => showOrder(o),
-          child: Padding(
+          child: iosGlass
+              ? _IosRow(
+                  symbol: symbolName(o.symbol),
+                  tag: o.kindLabel,
+                  tagColor: o.side == 'BUY' ? kIosMt5Blue : kIosMt5Red,
+                  line2: '${mt5Volume(o.volume)} / 0 at ${price(o.entry, _digitsFor(o, symbols))}'
+                      '${o.isStopLimit && o.limit != null ? ' (limit ${price(o.limit!, _digitsFor(o, symbols))})' : ''}',
+                  line3: (o.sl != null || o.tp != null)
+                      ? 'SL ${o.sl != null ? price(o.sl!, _digitsFor(o, symbols)) : '—'} · TP ${o.tp != null ? price(o.tp!, _digitsFor(o, symbols)) : '—'}'
+                      : null,
+                  right: const Text('placed', style: TextStyle(fontSize: 17.5, letterSpacing: 0, fontWeight: FontWeight.w400, color: kIosMt5Placed)),
+                )
+              : Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
             child: Row(children: [
               Expanded(
@@ -796,10 +872,44 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     ]);
   }
 
-  Color _barColor(BuildContext context) => Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06);
+  Color _barColor(BuildContext context) =>
+      iosGlass && Theme.of(context).brightness == Brightness.light ? kIosMt5Bar : Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.06);
+
+  /// Section bar title: MT5 iOS is a bold condensed black "Orders"; Android a medium grey one.
+  TextStyle _barText(BuildContext context) {
+    final on = Theme.of(context).colorScheme.onSurface;
+    return iosGlass
+        ? TextStyle(fontFamily: kMt5TitleFont, fontSize: 14.5, fontWeight: FontWeight.w700, color: on)
+        : TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: on.withValues(alpha: 0.85));
+  }
 
   Widget _row(String k, String v, {Color? color}) => LayoutBuilder(builder: (context, box) {
         final on = Theme.of(context).colorScheme.onSurface;
+        if (iosGlass) {
+          // MT5 iOS: label semibold, figure bold, both black, no dotted leader, tight rows.
+          final ink = Theme.of(context).brightness == Brightness.light ? Colors.black : on;
+          return Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2),
+            child: Row(children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
+                child: Text('$k:', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: ink)),
+              ),
+              const Spacer(),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.48),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Text(v,
+                      key: ValueKey('trade-row-$k'),
+                      maxLines: 1,
+                      style: TextStyle(fontSize: 16, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w700, color: color ?? ink, fontFeatures: const [FontFeature.tabularFigures()])),
+                ),
+              ),
+            ]),
+          );
+        }
         // The same colour and font as the "Trade" title above, for the label and the figure alike.
         final ink = Theme.of(context).appBarTheme.foregroundColor ?? on;
         // MT5: label and figure both bold and black.
@@ -975,6 +1085,18 @@ class _TradeTile extends StatelessWidget {
     const tab = [FontFeature.tabularFigures()];
     // MT5 position row: "SYMBOL, side vol" over the open price, P/L on the right.
     // Fonts are compact and everything shrinks/ellipsizes instead of overflowing.
+    if (iosGlass) {
+      return InkWell(
+        onTap: onTap,
+        child: _IosRow(
+          symbol: display,
+          tag: '${p.side.toLowerCase()} ${mt5Volume(p.volume)}',
+          tagColor: p.side == 'BUY' ? kIosMt5Blue : kIosMt5Red,
+          line2: cur != null ? '${price(p.openPrice, p.digits)} → ${price(cur!, p.digits)}' : price(p.openPrice, p.digits),
+          right: Text(mt5Money(pl), style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w500, color: plColor, fontFeatures: tab)),
+        ),
+      );
+    }
     return InkWell(
       onTap: onTap,
       child: Padding(
@@ -1038,4 +1160,95 @@ class _DotLeader extends CustomPainter {
 
   @override
   bool shouldRepaint(_DotLeader old) => old.color != color;
+}
+
+// ── MT5 iOS look (iPhone only) ──
+const kIosMt5Blue = Color(0xFF0062FF);
+const kIosMt5Red = Color(0xFFE5332A);
+const kIosMt5Placed = Color(0xFF0B3A73);
+const kIosMt5Bar = Color(0xFFF5F5F5);
+const kIosMt5Grey = Color(0xFF3C3C3C);
+
+/// MT5 lot size: no trailing zeros ("0.2", "1", "0.05").
+String mt5Volume(double v) {
+  var t = v.toStringAsFixed(2);
+  if (t.contains('.')) t = t.replaceFirst(RegExp(r'\.?0+$'), '');
+  return t;
+}
+
+/// One MT5 iOS trade / order row: "SYMBOL tag" (bold condensed, the tag blue or red), a grey second line,
+/// and a figure on the right.
+class _IosRow extends StatelessWidget {
+  const _IosRow({required this.symbol, required this.tag, required this.tagColor, required this.line2, required this.right, this.line3});
+  final String symbol, tag, line2;
+  final String? line3;
+  final Color tagColor;
+  final Widget right;
+
+  @override
+  Widget build(BuildContext context) {
+    final light = Theme.of(context).brightness == Brightness.light;
+    final ink = light ? Colors.black : Theme.of(context).colorScheme.onSurface;
+    final grey = light ? kIosMt5Grey : Theme.of(context).hintColor;
+    const tab = [FontFeature.tabularFigures()];
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(17, 8, 17, 8),
+      child: Row(children: [
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text.rich(
+              TextSpan(children: [
+                TextSpan(text: symbol, style: TextStyle(color: ink)),
+                const TextSpan(text: ' '),
+                TextSpan(text: tag, style: TextStyle(color: tagColor, fontWeight: FontWeight.w600)),
+              ]),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontFamily: kMt5TitleFont, fontSize: 17.5, height: 1.2, letterSpacing: -0.1, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 2),
+            Text(line2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, height: 1.2, letterSpacing: 0, color: grey, fontFeatures: tab)),
+            if (line3 != null)
+              Text(line3!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: grey, fontFeatures: tab)),
+          ]),
+        ),
+        const SizedBox(width: 8),
+        right,
+      ]),
+    );
+  }
+}
+
+/// MT5 iOS round header button: a white circle with a soft edge and shadow.
+class _IosRoundButton extends StatelessWidget {
+  const _IosRoundButton({super.key, required this.icon, required this.tooltip, required this.onTap});
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final light = Theme.of(context).brightness == Brightness.light;
+    return Tooltip(
+      message: tooltip,
+      child: Semantics(
+        button: true,
+        label: tooltip,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: light ? Colors.white : const Color(0xFF2A2D35),
+              border: Border.all(color: Colors.black.withValues(alpha: 0.06), width: 0.8),
+              boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 2))],
+            ),
+            child: Icon(icon, size: 23, color: light ? const Color(0xFF3A3A3A) : Colors.white),
+          ),
+        ),
+      ),
+    );
+  }
 }

@@ -86,3 +86,76 @@ class _PanelPainter extends CustomPainter {
   @override
   bool shouldRepaint(_PanelPainter o) => o.sell != sell || o.buy != buy;
 }
+
+/// MT5 iOS crosshair: four thin strokes with an open centre.
+class Mt5CrosshairIcon extends StatelessWidget {
+  const Mt5CrosshairIcon({super.key, required this.size, this.color});
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _CrosshairPainter(color ?? IconTheme.of(context).color ?? Theme.of(context).colorScheme.onSurface));
+}
+
+class _CrosshairPainter extends CustomPainter {
+  _CrosshairPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 1.4
+      ..strokeCap = StrokeCap.round;
+    final o = s.center(Offset.zero);
+    final r = s.shortestSide / 2 - 1, g = s.shortestSide * 0.16;
+    c.drawLine(Offset(o.dx - r, o.dy), Offset(o.dx - g, o.dy), p);
+    c.drawLine(Offset(o.dx + g, o.dy), Offset(o.dx + r, o.dy), p);
+    c.drawLine(Offset(o.dx, o.dy - r), Offset(o.dx, o.dy - g), p);
+    c.drawLine(Offset(o.dx, o.dy + g), Offset(o.dx, o.dy + r), p);
+  }
+
+  @override
+  bool shouldRepaint(_CrosshairPainter old) => old.color != color;
+}
+
+/// MT5 iOS objects (drawings) glyph: a triangle with a small circle on its top-left corner.
+class Mt5ObjectsIcon extends StatelessWidget {
+  const Mt5ObjectsIcon({super.key, required this.size, this.color});
+  final double size;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.square(size), painter: _ObjectsPainter(color ?? IconTheme.of(context).color ?? Theme.of(context).colorScheme.onSurface));
+}
+
+class _ObjectsPainter extends CustomPainter {
+  _ObjectsPainter(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas c, Size s) {
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4
+      ..strokeJoin = StrokeJoin.round;
+    final w = s.width, h = s.height;
+    // Triangle from the lower left to the right edge.
+    c.drawPath(
+        Path()
+          ..moveTo(w * 0.08, h * 0.92)
+          ..lineTo(w * 0.55, h * 0.30)
+          ..lineTo(w * 0.94, h * 0.92)
+          ..close(),
+        p);
+    // Circle overlapping its top, and a short base line inside (MT5's "shapes" mark).
+    c.drawCircle(Offset(w * 0.62, h * 0.30), w * 0.22, p);
+    c.drawLine(Offset(w * 0.30, h * 0.92), Offset(w * 0.30, h * 0.62), p);
+  }
+
+  @override
+  bool shouldRepaint(_ObjectsPainter old) => old.color != color;
+}

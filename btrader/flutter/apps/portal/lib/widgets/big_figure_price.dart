@@ -11,7 +11,10 @@ class BigFigurePrice extends StatelessWidget {
     required this.color,
     this.baseSize = 15,
     this.fontFamily,
+    this.weight = FontWeight.w600,
+    this.bigWeight = FontWeight.w700,
   });
+  final FontWeight weight, bigWeight;
   final double value;
   final int digits;
   final Color color;
@@ -26,7 +29,7 @@ class BigFigurePrice extends StatelessWidget {
     final base = TextStyle(
       fontFamily: fontFamily,
       color: color,
-      fontWeight: FontWeight.w600,
+      fontWeight: weight,
       fontFeatures: const [FontFeature.tabularFigures()],
     );
     return RichText(
@@ -34,7 +37,7 @@ class BigFigurePrice extends StatelessWidget {
         style: base.copyWith(fontSize: baseSize),
         children: [
           TextSpan(text: f.normal),
-          TextSpan(text: f.big, style: base.copyWith(fontSize: baseSize * 1.6, fontWeight: FontWeight.w700)),
+          TextSpan(text: f.big, style: base.copyWith(fontSize: baseSize * 1.6, fontWeight: bigWeight)),
           if (f.sup.isNotEmpty)
             WidgetSpan(
               alignment: PlaceholderAlignment.top,
