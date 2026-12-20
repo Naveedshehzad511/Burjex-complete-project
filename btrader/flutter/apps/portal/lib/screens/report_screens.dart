@@ -128,7 +128,7 @@ class _Kpi extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: color)),
+            child: Text(value, style: TextStyle(fontSize: 16, fontWeight: appW800, color: color)),
           ),
           if (sub != null) Text(sub!, style: TextStyle(fontSize: 11, color: Theme.of(context).hintColor)),
         ]),
@@ -151,7 +151,7 @@ Widget _kpiCard(List<Widget> kpis, {Key? key}) {
 
 Widget _section(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(2, 18, 2, 8),
-      child: Text(t, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+      child: Text(t, style: TextStyle(fontSize: 16, fontWeight: appW800)),
     );
 
 Widget _detailRow(BuildContext context, String k, String v, {Color? color}) => Padding(
@@ -172,7 +172,7 @@ void _showDetails(BuildContext context, String title, List<Widget> rows) {
       child: ConstrainedBox(
         constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(20, 0, 20, 20), children: [
-          Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text(title, style: TextStyle(fontSize: 18, fontWeight: appW800)),
           const SizedBox(height: 10),
           ...rows,
         ]),
@@ -425,7 +425,7 @@ class _FundingRow extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text('${deposit ? '+' : '−'}${reportMoney(_amt(r))}', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: amountColor)),
+            Text('${deposit ? '+' : '−'}${reportMoney(_amt(r))}', style: TextStyle(fontWeight: appW800, fontSize: 14.5, color: amountColor)),
             const SizedBox(height: 4),
             _StatusPill(_statusOf(r)),
           ]),
@@ -608,7 +608,7 @@ class _DealRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text.rich(TextSpan(children: [
-                TextSpan(text: d.symbol ?? '—', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                TextSpan(text: d.symbol ?? '—', style: TextStyle(fontWeight: appW800, fontSize: 14)),
                 TextSpan(text: '  $side ${d.volume?.toStringAsFixed(2) ?? ''}', style: TextStyle(color: side == 'buy' ? tc.up : tc.down, fontWeight: FontWeight.w600, fontSize: 13)),
               ])),
               const SizedBox(height: 2),
@@ -616,7 +616,7 @@ class _DealRow extends StatelessWidget {
               Text(_dateTimeFmt.format(closed), style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
             ]),
           ),
-          Text(_signed(net), style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: pl)),
+          Text(_signed(net), style: TextStyle(fontWeight: appW800, fontSize: 15, color: pl)),
         ]),
       ),
     );

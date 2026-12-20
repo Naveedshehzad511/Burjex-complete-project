@@ -2,7 +2,8 @@ import 'dart:convert';
 
 import 'dart:async';
 
-import 'package:btrader_core/btrader_core.dart' show BtConfig;
+import 'package:btrader_core/btrader_core.dart' show BtConfig, appW800, appFigures, kTabularFigures;
+import '../widgets/ios_glass.dart';
 import 'package:dio/dio.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/foundation.dart';
@@ -431,8 +432,8 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
                   m.kind == DepositKind.gateway
                       ? '${m.cardTitle} (${m.name})'
                       : m.name,
-                  style: const TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w800, color: kNavy)),
+                  style: TextStyle(
+                      fontSize: 17, fontWeight: appW800, color: kNavy)),
               const SizedBox(height: 12),
               if (m.kind == DepositKind.manual) _BankDetails(method: m),
               if (m.kind == DepositKind.crypto) _CryptoDetails(method: m),
@@ -499,7 +500,7 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
                     const TextSpan(text: 'You will send '),
                     TextSpan(
                         text: '${portalMoney(m.localAmount(amt)!)} ${m.currency}',
-                        style: const TextStyle(fontWeight: FontWeight.w800)),
+                        style: TextStyle(fontWeight: appW800)),
                     TextSpan(
                         text:
                             '\nRate: 1 USD = ${portalMoney(m.exchangeRate)} ${m.currency}',
@@ -626,8 +627,8 @@ class _MethodCard extends StatelessWidget {
                     alignment: Alignment.center,
                     child: icon.isEmpty
                         ? Text(initials,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800,
+                            style: TextStyle(
+                                fontWeight: appW800,
                                 fontSize: 12,
                                 color: kNavy))
                         : Image.network(icon,
@@ -635,8 +636,8 @@ class _MethodCard extends StatelessWidget {
                             height: 48,
                             fit: BoxFit.cover,
                             errorBuilder: (_, __, ___) => Text(initials,
-                                style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
+                                style: TextStyle(
+                                    fontWeight: appW800,
                                     fontSize: 12,
                                     color: kNavy))),
                   ),
@@ -645,8 +646,8 @@ class _MethodCard extends StatelessWidget {
                       textAlign: TextAlign.center,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontWeight: FontWeight.w800,
+                      style: TextStyle(
+                          fontWeight: appW800,
                           fontSize: 14,
                           color: kNavy)),
                   if (m.badge.isNotEmpty)
@@ -713,7 +714,7 @@ class _DetailRow extends StatelessWidget {
                 text: shown,
                 style: TextStyle(
                     fontWeight: FontWeight.w600,
-                    fontFamily: mono ? 'monospace' : null,
+                    fontFamily: mono && !iosGlass ? 'monospace' : null,
                     fontSize: mono ? 12.5 : null)),
           ])),
         ),
@@ -744,8 +745,8 @@ class _BankDetails extends StatelessWidget {
     final m = method;
     return InfoCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Bank Details',
-            style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
+        Text('Bank Details',
+            style: TextStyle(fontWeight: appW800, color: kNavy)),
         const SizedBox(height: 6),
         _DetailRow('Bank Name', m.bankName),
         _DetailRow('Account Name', m.accountName),
@@ -768,8 +769,8 @@ class _CryptoDetails extends StatelessWidget {
     final m = method;
     return InfoCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const Text('Crypto payment details',
-            style: TextStyle(fontWeight: FontWeight.w800, color: kNavy)),
+        Text('Crypto payment details',
+            style: TextStyle(fontWeight: appW800, color: kNavy)),
         const SizedBox(height: 6),
         _DetailRow('Currency', m.currency),
         _DetailRow('Network', m.network),
@@ -830,9 +831,9 @@ class _GatewaySession extends StatelessWidget {
     return ListView(padding: const EdgeInsets.all(16), children: [
       InfoCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const Text('Send cryptocurrency',
+          Text('Send cryptocurrency',
               style: TextStyle(
-                  fontWeight: FontWeight.w800, fontSize: 16, color: kNavy)),
+                  fontWeight: appW800, fontSize: 16, color: kNavy)),
           const SizedBox(height: 6),
           Text(
               'Complete the payment on the provider\'s page. Your balance is credited once the network confirms it.',

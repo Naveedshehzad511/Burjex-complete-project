@@ -72,7 +72,7 @@ class MoversSection extends ConsumerWidget {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 22),
       Row(children: [
-        Expanded(child: Text(_gainers ? 'Top Gainers' : 'Top Losers', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+        Expanded(child: Text(_gainers ? 'Top Gainers' : 'Top Losers', style: TextStyle(fontSize: 18, fontWeight: appW800))),
         // A failed refresh, or a side the server sent empty: these are the last good cards, from then.
         if (data != null && (state.stale || (_gainers ? data.gainersAsOf : data.losersAsOf) != data.asOf))
           _StaleNote(asOf: _gainers ? data.gainersAsOf : data.losersAsOf)
@@ -173,7 +173,7 @@ class _MoverCard extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(mover.symbol, maxLines: 1, style: TextStyle(fontSize: 14.5 * scale, fontWeight: FontWeight.w800)),
+              child: Text(mover.symbol, maxLines: 1, style: TextStyle(fontSize: 14.5 * scale, fontWeight: appW800)),
             ),
           ),
         ]),
@@ -183,13 +183,13 @@ class _MoverCard extends StatelessWidget {
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(mover.price.toStringAsFixed(mover.digits), maxLines: 1, style: TextStyle(fontSize: 17 * scale, fontWeight: FontWeight.w800)),
+          child: Text(mover.price.toStringAsFixed(mover.digits), maxLines: 1, style: TextStyle(fontSize: 17 * scale, fontWeight: appW800)),
         ),
         const SizedBox(height: 2),
         FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text('${up ? '▲' : '▼'} $pct', maxLines: 1, style: TextStyle(fontSize: 12.5 * scale, fontWeight: FontWeight.w800, color: color)),
+          child: Text('${up ? '▲' : '▼'} $pct', maxLines: 1, style: TextStyle(fontSize: 12.5 * scale, fontWeight: appW800, color: color)),
         ),
       ]),
     );

@@ -580,7 +580,7 @@ class _PendingPanelState extends State<PendingPanel> {
         );
       }
       return Row(children: [
-        Text(widget.symbolLabel, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: cs.primary)),
+        Text(widget.symbolLabel, style: TextStyle(fontSize: 16, fontWeight: appW800, color: cs.primary)),
         Icon(Icons.unfold_more, size: 18, color: cs.primary),
         const Spacer(),
         _CircleIconButton(label: 'SL', color: tc.loss, filled: e.sl != null, onTap: widget.busy ? null : (e.sl == null ? widget.onAddSl : widget.onRemoveSl)),
@@ -602,7 +602,7 @@ class _PendingPanelState extends State<PendingPanel> {
     // never hides the price you're trading at once the ticket is open).
     Widget header() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Text(widget.symbolLabel, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: cs.primary)),
+            Text(widget.symbolLabel, style: TextStyle(fontSize: 16, fontWeight: appW800, color: cs.primary)),
             IconButton(
               key: const ValueKey('panel-toggle'),
               tooltip: expanded ? 'Collapse order panel' : 'Expand order panel',
@@ -673,7 +673,7 @@ class _PendingPanelState extends State<PendingPanel> {
                   focusNode: _fVol,
                   textAlign: TextAlign.center,
                   keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  style: TextStyle(fontSize: 16, fontWeight: appW800),
                   onChanged: (v) {
                     e.volume = _parse(v);
                     widget.onChanged();
@@ -797,7 +797,7 @@ class _PendingPanelState extends State<PendingPanel> {
                   foregroundColor: Colors.white,
                   minimumSize: Size.fromHeight(height),
                   shape: const StadiumBorder(),
-                  textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+                  textStyle: TextStyle(fontSize: 14, fontWeight: appW800),
                 ),
                 child: FittedBox(fit: BoxFit.scaleDown, child: Text(widget.busy ? 'Working…' : (side == 'BUY' ? 'Buy by Market' : 'Sell by Market'), maxLines: 1)),
               ),
@@ -814,7 +814,7 @@ class _PendingPanelState extends State<PendingPanel> {
             side: BorderSide(color: cs.primary, width: 1.6),
             minimumSize: Size.fromHeight(height),
             shape: const StadiumBorder(),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            textStyle: TextStyle(fontSize: 16, fontWeight: appW800),
           ),
           child: Text(widget.busy ? 'Working…' : (widget.closePositionLabel ?? 'Close position')),
         );
@@ -828,7 +828,7 @@ class _PendingPanelState extends State<PendingPanel> {
             foregroundColor: Colors.white,
             minimumSize: Size.fromHeight(height),
             shape: const StadiumBorder(),
-            textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+            textStyle: TextStyle(fontSize: 16, fontWeight: appW800),
           ),
           child: Text(widget.busy ? 'Working…' : 'Delete order'),
         );
@@ -841,7 +841,7 @@ class _PendingPanelState extends State<PendingPanel> {
           foregroundColor: Colors.white,
           minimumSize: Size.fromHeight(height),
           shape: const StadiumBorder(),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          textStyle: TextStyle(fontSize: 16, fontWeight: appW800),
         ),
         child: Text(widget.busy ? 'Working…' : placeLabel),
       );
@@ -1018,7 +1018,7 @@ class _ModeTab extends StatelessWidget {
           maxLines: 1,
           style: TextStyle(
             fontSize: 14,
-            fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+            fontWeight: selected ? appW800 : FontWeight.w600,
             color: selected ? color : cs.onSurface.withValues(alpha: 0.65),
           ),
         ),
@@ -1047,7 +1047,7 @@ class _CircleIconButton extends StatelessWidget {
           height: 34,
           alignment: Alignment.center,
           decoration: BoxDecoration(shape: BoxShape.circle, color: filled ? color.withValues(alpha: 0.22) : null, border: Border.all(color: color, width: 1.4)),
-          child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: color)),
+          child: Text(label, style: TextStyle(fontSize: 11, fontWeight: appW800, color: color)),
         ),
       );
 }

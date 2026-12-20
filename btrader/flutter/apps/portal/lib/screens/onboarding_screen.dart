@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
-import 'package:btrader_core/btrader_core.dart' show kAppFontFamily;
+import 'package:btrader_core/btrader_core.dart' show kAppFontFamily, appW800, appFigures;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -85,9 +85,9 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Padding(
+          Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-            child: Align(alignment: Alignment.centerLeft, child: Text('Need help?', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+            child: Align(alignment: Alignment.centerLeft, child: Text('Need help?', style: TextStyle(fontSize: 18, fontWeight: appW800))),
           ),
           for (final (icon, label, route) in const [
             (Icons.login, 'Sign in to my account', '/login'),
@@ -119,10 +119,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 420),
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                    const Text('Welcome to Burjex Prime',
+                    Text('Welcome to Burjex Prime',
                         key: ValueKey('web-landing-title'),
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: _kPrimary)),
+                        style: TextStyle(fontSize: 28, fontWeight: appW800, color: _kPrimary)),
                     const SizedBox(height: 6),
                     Text('Sign in or create your account', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: Colors.grey.shade700)),
                     const SizedBox(height: 28),
@@ -200,7 +200,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                   ),
                   SizedBox(height: heroH, width: double.infinity, child: const LandingHero(key: ValueKey('landing-hero'))),
-                  const SizedBox(
+                  SizedBox(
                     height: headlineH,
                     child: Padding(
                       padding: EdgeInsets.symmetric(horizontal: 20),
@@ -211,7 +211,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                           child: Text('Zero Spreads – Instant Withdrawal',
                               key: ValueKey('landing-tagline'),
                               maxLines: 1,
-                              style: TextStyle(fontFamily: kAppFontFamily, color: _kInk, fontSize: 23, fontWeight: FontWeight.w800, height: 1.15)),
+                              style: TextStyle(fontFamily: kAppFontFamily, fontFeatures: appFigures, color: _kInk, fontSize: 23, fontWeight: appW800, height: 1.15)),
                         ),
                       ]),
                     ),

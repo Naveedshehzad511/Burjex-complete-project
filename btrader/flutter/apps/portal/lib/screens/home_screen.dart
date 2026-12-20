@@ -117,7 +117,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               if (list.isNotEmpty) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(4, 8, 4, 4),
-                  child: Text(demo ? 'Demo' : 'Real', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                  child: Text(demo ? 'Demo' : 'Real', style: TextStyle(fontSize: 13, fontWeight: appW800)),
                 ),
                 for (final a in list)
                   ListTile(
@@ -208,7 +208,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
                         child: Text(name.isEmpty ? 'Dashboard' : name,
-                            maxLines: 1, style: TextStyle(fontSize: titleSize, fontWeight: FontWeight.w800, height: 1.1, letterSpacing: -0.4)),
+                            maxLines: 1, style: TextStyle(fontSize: titleSize, fontWeight: appW800, height: 1.1, letterSpacing: -0.4)),
                       ),
                     ]);
                   }),
@@ -435,7 +435,7 @@ class _OfflineCard extends StatelessWidget {
         child: Column(children: [
           Icon(Icons.wifi_off_rounded, size: 34, color: Theme.of(context).hintColor),
           const SizedBox(height: 10),
-          const Text('Waiting for connection', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          Text('Waiting for connection', style: TextStyle(fontSize: 16, fontWeight: appW800)),
           const SizedBox(height: 4),
           Text('Your dashboard will load automatically as soon as the network is back.',
               textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor)),
@@ -686,7 +686,7 @@ class _TotalLine extends ConsumerWidget {
             onTap: () => context.push('/open-account?type=${demo ? 'demo' : 'real'}'),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              child: Text('+ Open Account', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Theme.of(context).colorScheme.primary)),
+              child: Text('+ Open Account', style: TextStyle(fontSize: 13, fontWeight: appW800, color: Theme.of(context).colorScheme.primary)),
             ),
           ),
         ),
@@ -697,12 +697,12 @@ class _TotalLine extends ConsumerWidget {
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text(hidden ? '••••••' : '\$${money(_net(metrics.balance, metrics.pendingWithdraw))}',
-                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+                style: TextStyle(fontSize: 26, fontWeight: appW800, letterSpacing: -0.6)),
           ),
         ),
         const SizedBox(width: 10),
         if (!hidden)
-          Text('${up ? '▲' : '▼'} ${_signed(openPnl)}', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pnlColor)),
+          Text('${up ? '▲' : '▼'} ${_signed(openPnl)}', style: TextStyle(fontSize: 14, fontWeight: appW800, color: pnlColor)),
       ]),
       if (metrics.pendingWithdraw > 0)
         Text('${_pendingLabel()} ${hidden ? '••••' : money(metrics.pendingWithdraw)}', style: TextStyle(fontSize: 12, color: hint)),
@@ -773,7 +773,7 @@ class _WalletCard extends ConsumerWidget {
             FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: Text(value, maxLines: 1, style: TextStyle(color: color ?? Colors.white, fontSize: 15, fontWeight: FontWeight.w800)),
+              child: Text(value, maxLines: 1, style: TextStyle(color: color ?? Colors.white, fontSize: 15, fontWeight: appW800)),
             ),
           ]),
         );
@@ -815,7 +815,7 @@ class _WalletCard extends ConsumerWidget {
                     borderRadius: BorderRadius.circular(8),
                     onTap: onPick,
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      Flexible(child: Text('#${a.login}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800))),
+                      Flexible(child: Text('#${a.login}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: appW800))),
                       if (onPick != null) const Icon(Icons.keyboard_arrow_down, size: 18, color: Colors.white),
                     ]),
                   ),
@@ -827,7 +827,7 @@ class _WalletCard extends ConsumerWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                   decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.16), borderRadius: BorderRadius.circular(8)),
                   child: Text(a.plan.isEmpty ? (a.isDemo ? 'DEMO' : 'REAL') : a.plan.toUpperCase(),
-                      maxLines: 1, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1)),
+                      maxLines: 1, style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: appW800, letterSpacing: 1)),
                 ),
               ]),
               if (!live) ...[
@@ -842,7 +842,7 @@ class _WalletCard extends ConsumerWidget {
                   child: FittedBox(
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
-                    child: Text(v(_net(a.balance, pending)), style: const TextStyle(color: Colors.white, fontSize: 26, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+                    child: Text(v(_net(a.balance, pending)), style: TextStyle(color: Colors.white, fontSize: 26, fontWeight: appW800, letterSpacing: -0.6)),
                   ),
                 ),
                 const SizedBox(width: 6),
@@ -983,7 +983,7 @@ class _KycBanner extends StatelessWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w800)),
+                Text(title, style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: appW800)),
                 const SizedBox(height: 2),
                 Text(sub, style: TextStyle(color: Colors.white.withValues(alpha: 0.72), fontSize: 12)),
               ]),
@@ -992,7 +992,7 @@ class _KycBanner extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(color: _kGold, borderRadius: BorderRadius.circular(10)),
-              child: const Text('Verify', style: TextStyle(color: Color(0xFF1F1300), fontWeight: FontWeight.w800, fontSize: 13)),
+              child: Text('Verify', style: TextStyle(color: Color(0xFF1F1300), fontWeight: appW800, fontSize: 13)),
             ),
           ]),
         ),

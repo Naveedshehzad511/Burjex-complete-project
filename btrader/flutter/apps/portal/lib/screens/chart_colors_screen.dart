@@ -190,7 +190,7 @@ class _ChartColorsScreenState extends ConsumerState<ChartColorsScreen> {
             TextButton(
               key: const ValueKey('cc-save'),
               onPressed: _save,
-              child: const Text('SAVE', style: TextStyle(fontWeight: FontWeight.w800)),
+              child: Text('SAVE', style: TextStyle(fontWeight: appW800)),
             ),
           ],
         ),

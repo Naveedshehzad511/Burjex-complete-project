@@ -8,6 +8,7 @@ import '../security/app_lock.dart' show systemInteraction;
 import '../state/crypto_policy.dart';
 import '../main.dart' show kNavy;
 import '../widgets/portal_ui.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 // ── What the CRM offers (the website's lists are the fallback when the admin has configured none) ──
 
@@ -121,7 +122,7 @@ class KycScreen extends ConsumerWidget {
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 const Text('Verification status', style: TextStyle(fontSize: 13, color: Colors.grey)),
                 const SizedBox(height: 4),
-                Text('${d['kyc_status'] ?? 'PENDING'}', style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: kNavy)),
+                Text('${d['kyc_status'] ?? 'PENDING'}', style: TextStyle(fontSize: 22, fontWeight: appW800, color: kNavy)),
                 if (reason.isNotEmpty) ...[const SizedBox(height: 8), Text(reason, style: const TextStyle(color: Color(0xFFC62828)))],
               ]),
             ),
@@ -228,7 +229,7 @@ class _Sheet extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
         child: ListView(shrinkWrap: true, padding: const EdgeInsets.fromLTRB(16, 0, 16, 20), children: [
-          Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          Text(title, style: TextStyle(fontSize: 20, fontWeight: appW800)),
           const SizedBox(height: 14),
           ...children,
         ]),

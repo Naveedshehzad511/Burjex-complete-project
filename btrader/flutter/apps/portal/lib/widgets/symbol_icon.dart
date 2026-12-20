@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 /// The round icon in front of a symbol (Quotes list, market movers), chosen from the symbol itself:
 ///
@@ -73,7 +74,7 @@ class SymbolIcon extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(shape: BoxShape.circle, color: c),
       alignment: Alignment.center,
-      child: Text(t, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * (t.length > 2 ? 0.3 : 0.38))),
+      child: Text(t, style: TextStyle(color: Colors.white, fontWeight: appW800, fontSize: size * (t.length > 2 ? 0.3 : 0.38))),
     );
   }
 }
@@ -100,7 +101,7 @@ class _Coin extends StatelessWidget {
       ),
       alignment: Alignment.center,
       child: Text(label,
-          style: TextStyle(fontSize: size * 0.36, fontWeight: FontWeight.w900, color: metal == 'xau' ? const Color(0xFF7C4A03) : const Color(0xFF334155))),
+          style: TextStyle(fontSize: size * 0.36, fontWeight: appW900, color: metal == 'xau' ? const Color(0xFF7C4A03) : const Color(0xFF334155))),
     );
   }
 }

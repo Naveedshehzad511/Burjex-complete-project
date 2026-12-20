@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:btrader_core/btrader_core.dart' show BtConfig;
+import 'package:btrader_core/btrader_core.dart' show BtConfig, appW800, appFigures, kTabularFigures;
+import '../widgets/ios_glass.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:file_picker/file_picker.dart';
@@ -163,7 +164,7 @@ class SupportScreen extends ConsumerWidget {
                     smallSize: 10,
                     child: Icon(Icons.chat_bubble_outline, color: cs.primary, size: 28),
                   ),
-                  title: const Text('Live Chat', style: TextStyle(fontWeight: FontWeight.w800)),
+                  title: Text('Live Chat', style: TextStyle(fontWeight: appW800)),
                   subtitle: Text(unread ? 'Support replied to you' : 'Chat with our support team'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () async {
@@ -185,7 +186,7 @@ class SupportScreen extends ConsumerWidget {
             ),
             const SizedBox(height: 18),
             Row(children: [
-              const Expanded(child: Text('My tickets', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17))),
+              Expanded(child: Text('My tickets', style: TextStyle(fontWeight: appW800, fontSize: 17))),
               FilledButton.icon(
                 key: const ValueKey('support-new-ticket'),
                 style: FilledButton.styleFrom(backgroundColor: kNavy, foregroundColor: Colors.white),
@@ -255,7 +256,7 @@ class _TicketCard extends ConsumerWidget {
             ]),
             const SizedBox(height: 6),
             Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-              Text('${ticket['ticket_number'] ?? ''}', style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
+              Text('${ticket['ticket_number'] ?? ''}', style: TextStyle(fontSize: 12, fontFamily: iosGlass ? null : 'monospace', fontFeatures: iosGlass ? kTabularFigures : null)),
               _Chip('${ticket['priority_label'] ?? priority}', _priorityColor(priority)),
               Text('${ticket['category_label'] ?? ''}', style: const TextStyle(fontSize: 12)),
             ]),
@@ -493,10 +494,10 @@ class _TicketDetailScreenState extends ConsumerState<TicketDetailScreen> {
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
               child: InfoCard(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text('${ticket['subject'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text('${ticket['subject'] ?? ''}', style: TextStyle(fontWeight: appW800, fontSize: 16)),
                   const SizedBox(height: 6),
                   Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-                    Text('${ticket['ticket_number'] ?? ''}', style: const TextStyle(fontSize: 12, fontFamily: 'monospace')),
+                    Text('${ticket['ticket_number'] ?? ''}', style: TextStyle(fontSize: 12, fontFamily: iosGlass ? null : 'monospace', fontFeatures: iosGlass ? kTabularFigures : null)),
                     _Chip('${ticket['status_label'] ?? status}', _statusColor(status)),
                     _Chip('${ticket['priority_label'] ?? priority}', _priorityColor(priority)),
                     Text('${ticket['category_label'] ?? ''}', style: const TextStyle(fontSize: 12)),
@@ -832,7 +833,7 @@ class _ChatStart extends StatelessWidget {
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Icon(Icons.forum_outlined, size: 56, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 12),
-            const Text('How can we help?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+            Text('How can we help?', style: TextStyle(fontWeight: appW800, fontSize: 18)),
             const SizedBox(height: 18),
             if (enabled)
               FilledButton(

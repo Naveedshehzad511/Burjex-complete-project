@@ -13,6 +13,7 @@ import 'cashback_screen.dart' show CashbackSummary, cashbackSummaryProvider;
 import 'deposit_screen.dart' show portalMoney;
 import 'kyc_screen.dart' show kycStatusProvider;
 import 'security_screens.dart' show confirmIdentity;
+import 'package:btrader_core/btrader_core.dart';
 
 // ── Validation (pure, so it is the same everywhere and testable) ─────────────────────────────────
 
@@ -460,7 +461,7 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
                               : 'AVAILABLE TO WITHDRAW · ${acct.label}',
                       style: const TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
-                  Text(figure, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: kNavy)),
+                  Text(figure, style: TextStyle(fontSize: 26, fontWeight: appW800, color: kNavy)),
                   if (acct != null) ...[
                     const SizedBox(height: 4),
                     Text('Balance ${acct.balance.toStringAsFixed(2)} ${acct.currency}. Open positions reduce what can be withdrawn.',
@@ -520,7 +521,7 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
                     padding: const EdgeInsets.only(top: 8, left: 4),
                     child: Text.rich(TextSpan(children: [
                       const TextSpan(text: 'You will receive '),
-                      TextSpan(text: '${portalMoney(local)} ${m.currency}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      TextSpan(text: '${portalMoney(local)} ${m.currency}', style: TextStyle(fontWeight: appW800)),
                       TextSpan(
                           text: '\nRate: 1 USD = ${portalMoney(m.exchangeRate)} ${m.currency}',
                           style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),

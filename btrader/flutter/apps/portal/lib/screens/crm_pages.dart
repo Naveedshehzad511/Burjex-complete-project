@@ -7,6 +7,7 @@ import '../crm/crm.dart';
 import '../main.dart' show kNavy;
 import '../state/crypto_policy.dart';
 import '../widgets/portal_ui.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 /// One menu destination backed by a CRM GET endpoint.
 class CrmPageDef {
@@ -122,14 +123,14 @@ class CrmDataScreen extends ConsumerWidget {
       if (inner.isEmpty) continue;
       out
         ..add(const SizedBox(height: 14))
-        ..add(Text(_pretty(e.key), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)))
+        ..add(Text(_pretty(e.key), style: TextStyle(fontSize: 16, fontWeight: appW800)))
         ..add(const SizedBox(height: 8))
         ..add(InfoCard(child: Column(children: inner)));
     }
     for (final e in lists.entries) {
       out
         ..add(const SizedBox(height: 14))
-        ..add(Text(_pretty(e.key), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)))
+        ..add(Text(_pretty(e.key), style: TextStyle(fontSize: 16, fontWeight: appW800)))
         ..add(const SizedBox(height: 8))
         ..addAll(_cards(context, e.value));
     }
@@ -219,7 +220,7 @@ class ComingSoonScreen extends StatelessWidget {
             child: Column(mainAxisSize: MainAxisSize.min, children: [
               const Icon(Icons.hourglass_empty, size: 54, color: kNavy),
               const SizedBox(height: 14),
-              Text(title, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+              Text(title, style: TextStyle(fontSize: 22, fontWeight: appW800)),
               const SizedBox(height: 8),
               Text('This section is coming soon.', style: TextStyle(color: Theme.of(context).hintColor)),
             ]),

@@ -11,6 +11,7 @@ import '../main.dart' show kNavy;
 import '../state/crypto_policy.dart' show allowInternalTransfer, hideFunding;
 import '../widgets/portal_ui.dart';
 import '../widgets/state_views.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 /// Cashback: what the client earned back on the trading cost (spread and / or commission) of their closed trades on
 /// real accounts. The CRM works out and credits every amount; this app only shows the balance and history and, on
@@ -312,7 +313,7 @@ class _BalanceCard extends ConsumerWidget {
         const SizedBox(height: 6),
         FittedBox(
           child: Text(_money(x.available, x.currency),
-              style: const TextStyle(color: Colors.white, fontSize: 32, fontWeight: FontWeight.w800)),
+              style: TextStyle(color: Colors.white, fontSize: 32, fontWeight: appW800)),
         ),
         const SizedBox(height: 12),
         // Two rows of two, so the labels fit on narrow phones too.
@@ -395,7 +396,7 @@ class CashbackRow extends StatelessWidget {
           const SizedBox(width: 10),
           Text(
             e.status == 'FAILED' || e.status == 'REJECTED' ? '0.00' : _signed(e.amount),
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: amountColor),
+            style: TextStyle(fontWeight: appW800, fontSize: 14.5, color: amountColor),
           ),
         ]),
       ),
@@ -627,7 +628,7 @@ class CashbackEntryScreen extends StatelessWidget {
         Center(
           child: Text(
             '${failed ? '0.00' : _signed(e.amount)} USD',
-            style: TextStyle(fontSize: 34, fontWeight: FontWeight.w800, color: e.isEarn ? _gain(context) : null),
+            style: TextStyle(fontSize: 34, fontWeight: appW800, color: e.isEarn ? _gain(context) : null),
           ),
         ),
         const SizedBox(height: 4),
@@ -776,7 +777,7 @@ class _TransferSheetState extends ConsumerState<_TransferSheet> {
     return Padding(
       padding: EdgeInsets.fromLTRB(16, 0, 16, 20 + MediaQuery.viewInsetsOf(context).bottom),
       child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        const Text('Transfer cashback', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+        Text('Transfer cashback', style: TextStyle(fontSize: 19, fontWeight: appW800)),
         const SizedBox(height: 14),
         Row(children: [seg('To Wallet', true), const SizedBox(width: 8), seg('To Account', false)]),
         const SizedBox(height: 14),

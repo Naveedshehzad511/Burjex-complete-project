@@ -1248,13 +1248,13 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                 maxHeight: MediaQuery.of(ctx).size.height * 0.85),
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Padding(
+                Padding(
                   padding: EdgeInsets.fromLTRB(16, 4, 16, 4),
                   child: Align(
                       alignment: Alignment.centerLeft,
                       child: Text('Charts',
                           style: TextStyle(
-                              fontSize: 18, fontWeight: FontWeight.w800))),
+                              fontSize: 18, fontWeight: appW800))),
                 ),
                 ListTile(
                   enabled: canAddMore,
@@ -1537,7 +1537,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       child: Text(selectedTf.mt5Label,
           style: iosGlass
               ? const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: 0, color: Color(0xFF2F2F2F))
-              : TextStyle(fontSize: 15 * uiK, fontWeight: FontWeight.w800, color: cs.onSurface)),
+              : TextStyle(fontSize: 15 * uiK, fontWeight: appW800, color: cs.onSurface)),
     );
     // iPhone: the same MT5 red / blue order mark and Buy / Sell panel switch as Android / web (no highlight).
     final Widget orderBtn = tool(Icons.pending_actions_outlined, draftOpen ? 'Close order panel' : 'New order', _toggleOrderPanel,
@@ -1632,7 +1632,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
               'tt-tf-${tf.name}',
               tf.mt5Label,
               Text(tf.mt5Label,
-                  style: TextStyle(fontSize: 13, fontWeight: tf == selectedTf ? FontWeight.w800 : FontWeight.w500, color: tf == selectedTf ? cs.primary : cs.onSurface)),
+                  style: TextStyle(fontSize: 13, fontWeight: tf == selectedTf ? appW800 : FontWeight.w500, color: tf == selectedTf ? cs.primary : cs.onSurface)),
               () => pickTf(tf),
             ),
           deskSep(),
@@ -1724,7 +1724,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                         child: Text(selectedTf.mt5Label,
                             style: TextStyle(
                                 fontSize: 15 * uiK,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: appW800,
                                 color: cs.onSurface)),
                       ),
                       // MT5's red / blue order mark (Android / web). Same action as before.
@@ -2374,7 +2374,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
           padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('${exit ? 'Exit' : 'Entry'} · ${t.isBuy ? 'Buy' : 'Sell'} ${t.volume.toStringAsFixed(2)} ${t.symbol}',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                style: TextStyle(fontSize: 17, fontWeight: appW800)),
             const SizedBox(height: 8),
             row('Direction', t.isBuy ? 'Buy' : 'Sell', color: t.isBuy ? tc.buy : tc.sell),
             row('Symbol', t.symbol),
@@ -2528,7 +2528,7 @@ class TimeframeStrip extends StatelessWidget {
       // Measured in the heaviest weight, so picking another timeframe never moves the others.
       double textWidth(Timeframe tf, double fs) {
         final tp = TextPainter(
-          text: TextSpan(text: tf.mt5Label, style: TextStyle(fontFamily: kAppFontFamily, fontSize: fs, fontWeight: FontWeight.w800)),
+          text: TextSpan(text: tf.mt5Label, style: TextStyle(fontFamily: kAppFontFamily, fontFeatures: appFigures, fontSize: fs, fontWeight: appW800)),
           textDirection: TextDirection.ltr,
           textScaler: scaler,
         )..layout();
@@ -2564,7 +2564,7 @@ class TimeframeStrip extends StatelessWidget {
                   softWrap: false,
                   style: TextStyle(
                     fontSize: fs,
-                    fontWeight: tf == selected ? FontWeight.w800 : FontWeight.w600,
+                    fontWeight: tf == selected ? appW800 : FontWeight.w600,
                     color: tf == selected ? cs.primary : cs.onSurface.withValues(alpha: 0.8),
                   ),
                 ),
@@ -2642,7 +2642,7 @@ class _SymbolCaption extends StatelessWidget {
                 Text(symbol,
                     style: TextStyle(
                         fontSize: ios ? 12.5 : 13,
-                        fontWeight: ios ? FontWeight.w400 : FontWeight.w800,
+                        fontWeight: ios ? FontWeight.w400 : appW800,
                         letterSpacing: ios ? 0 : null,
                         color: symColor)),
                 Icon(Icons.arrow_drop_down, size: ios ? 15 : 16, color: symColor),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../crm/onboarding_slides.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 /// Onboarding card image from `assets/branding/{1,2,3,4}.png` (or jpg/webp).
 /// Drop replacement artwork in that folder using those file names.
@@ -67,7 +68,7 @@ class RemoteBrandingSlide extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: Text(slide.title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: _ink, fontSize: 26, fontWeight: FontWeight.w800, height: 1.2)),
+                style: TextStyle(color: _ink, fontSize: 26, fontWeight: appW800, height: 1.2)),
           ),
         if (slide.description.trim().isNotEmpty)
           Padding(

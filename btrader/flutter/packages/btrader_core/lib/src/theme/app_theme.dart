@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import '../models/branding.dart';
 
@@ -50,6 +51,42 @@ class TradeColors extends ThemeExtension<TradeColors> {
 /// Android (which has Roboto built in; iOS fell back to San Francisco, visibly bolder). Text painted straight on
 /// a canvas (TextPainter) does not inherit the theme and must name it itself.
 const String kAppFontFamily = 'packages/btrader_core/Roboto';
+
+/// The iPhone app (not the website, not Android). The MT5 type rules below apply to it only.
+bool get appIsIos => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+
+/// Extra-bold weights: on iPhone the MT5 scale stops at 700 (400 text, 500 secondary labels, 600 headings,
+/// 700 symbols / prices / balances); Android and the website keep their original weights.
+FontWeight get appW800 => appIsIos ? FontWeight.w700 : FontWeight.w800;
+FontWeight get appW900 => appIsIos ? FontWeight.w700 : FontWeight.w900;
+
+/// Tabular (fixed-width) digits, so prices, balances and P/L line up digit for digit (MT5).
+const List<FontFeature> kTabularFigures = [FontFeature.tabularFigures()];
+
+/// Digits for text painted on a canvas (it does not inherit the theme): tabular on iPhone.
+List<FontFeature>? get appFigures => appIsIos ? kTabularFigures : null;
+
+/// iPhone text theme: Roboto with MT5's weights - headings 600, body 400, labels 500 - and tabular digits.
+TextTheme iosTextTheme(TextTheme base) {
+  TextStyle? s(TextStyle? t, FontWeight w) => t?.copyWith(fontFamily: kAppFontFamily, fontWeight: w, fontFeatures: kTabularFigures);
+  return base.copyWith(
+    displayLarge: s(base.displayLarge, FontWeight.w600),
+    displayMedium: s(base.displayMedium, FontWeight.w600),
+    displaySmall: s(base.displaySmall, FontWeight.w600),
+    headlineLarge: s(base.headlineLarge, FontWeight.w600),
+    headlineMedium: s(base.headlineMedium, FontWeight.w600),
+    headlineSmall: s(base.headlineSmall, FontWeight.w600),
+    titleLarge: s(base.titleLarge, FontWeight.w600),
+    titleMedium: s(base.titleMedium, FontWeight.w600),
+    titleSmall: s(base.titleSmall, FontWeight.w600),
+    bodyLarge: s(base.bodyLarge, FontWeight.w400),
+    bodyMedium: s(base.bodyMedium, FontWeight.w400),
+    bodySmall: s(base.bodySmall, FontWeight.w400),
+    labelLarge: s(base.labelLarge, FontWeight.w500),
+    labelMedium: s(base.labelMedium, FontWeight.w500),
+    labelSmall: s(base.labelSmall, FontWeight.w500),
+  );
+}
 
 /// Builds light and dark Material 3 themes seeded from the tenant's brand color,
 /// so every broker brand gets its own look with one source of truth.

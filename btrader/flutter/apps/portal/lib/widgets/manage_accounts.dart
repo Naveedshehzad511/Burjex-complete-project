@@ -6,6 +6,7 @@ import '../main.dart' show kNavy;
 import '../session/sessions.dart';
 import 'portal_ui.dart';
 import 'password_field.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 const _kInvestorBg = Color(0xFFFFF1E0);
 const _kInvestorFg = Color(0xFF9A5B00);
@@ -17,7 +18,7 @@ class InvestorChip extends StatelessWidget {
         margin: const EdgeInsets.only(left: 6),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
         decoration: BoxDecoration(color: _kInvestorBg, borderRadius: BorderRadius.circular(8)),
-        child: const Text('Investor', style: TextStyle(color: _kInvestorFg, fontSize: 11, fontWeight: FontWeight.w800)),
+        child: Text('Investor', style: TextStyle(color: _kInvestorFg, fontSize: 11, fontWeight: appW800)),
       );
 }
 
@@ -140,7 +141,7 @@ class _ManageAccountDialogState extends ConsumerState<_ManageAccountDialog> {
             // The user's own accounts: one tap back to full trading access.
             if (own.isNotEmpty) ...[
               const SizedBox(height: 22),
-              const Text('My accounts', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Text('My accounts', style: TextStyle(fontSize: 16, fontWeight: appW800)),
               const SizedBox(height: 8),
               for (final a in own)
                 Container(
@@ -156,7 +157,7 @@ class _ManageAccountDialogState extends ConsumerState<_ManageAccountDialog> {
                       key: ValueKey('own-${a.login}'),
                       dense: true,
                       onTap: _busy ? null : () => _openOwn(a.login),
-                      title: Text('My account #${a.login}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                      title: Text('My account #${a.login}', style: TextStyle(fontWeight: appW800, fontSize: 15)),
                       subtitle: Text('${a.isDemo ? 'Demo' : 'Real'}  ·  Full access'),
                       trailing: active.login == a.login && !active.managed ? const Icon(Icons.check, color: kNavy) : null,
                     ),
@@ -165,7 +166,7 @@ class _ManageAccountDialogState extends ConsumerState<_ManageAccountDialog> {
             ],
             if (saved.isNotEmpty) ...[
               const SizedBox(height: 22),
-              const Text('Saved accounts', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              Text('Saved accounts', style: TextStyle(fontSize: 16, fontWeight: appW800)),
               const SizedBox(height: 8),
               for (final a in saved)
                 Container(
@@ -181,7 +182,7 @@ class _ManageAccountDialogState extends ConsumerState<_ManageAccountDialog> {
                       dense: true,
                       onTap: _busy ? null : () => _openSaved(a),
                       title: Row(children: [
-                        Flexible(child: Text(a.holderName.isEmpty ? 'Account' : a.holderName, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
+                        Flexible(child: Text(a.holderName.isEmpty ? 'Account' : a.holderName, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: appW800, fontSize: 15))),
                         if (a.readonly) const InvestorChip(),
                       ]),
                       subtitle: Text('Account: ${a.login}  ·  Balance: ${a.balance.toStringAsFixed(2)}${a.isDemo ? '  ·  Demo' : ''}'),

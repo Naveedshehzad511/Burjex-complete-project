@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../security/app_lock.dart' show systemInteraction;
+import 'package:btrader_core/btrader_core.dart';
 
 
 /// What an IB sends to a prospect: their own Partner Code and referral link, as the dashboard holds them.
@@ -132,7 +133,7 @@ class _IbQrSheetState extends State<_IbQrSheet> {
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('Scan to register', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          Text('Scan to register', style: TextStyle(fontSize: 18, fontWeight: appW800)),
           const SizedBox(height: 4),
           Text('Opens the Burjex Prime registration page with your Partner Code.',
               textAlign: TextAlign.center, style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor)),
@@ -154,7 +155,7 @@ class _IbQrSheetState extends State<_IbQrSheet> {
           ),
           if (widget.code.isNotEmpty) ...[
             const SizedBox(height: 12),
-            Text('Partner Code  ${widget.code}', style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 0.6)),
+            Text('Partner Code  ${widget.code}', style: TextStyle(fontWeight: appW800, letterSpacing: 0.6)),
           ],
           const SizedBox(height: 16),
           Row(children: [

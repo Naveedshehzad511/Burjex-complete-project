@@ -10,6 +10,7 @@ import '../widgets/portal_ui.dart';
 import 'security_screens.dart';
 import '../widgets/password_field.dart';
 import '../state/cache_for.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 // ── Open account ────────────────────────────────────────────────────────────
 
@@ -229,7 +230,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
           return ListView(padding: const EdgeInsets.all(16), children: [
             InfoCard(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(u.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
+                Text(u.name, style: TextStyle(fontSize: 22, fontWeight: appW800)),
                 const SizedBox(height: 4),
                 Text(u.email, style: const TextStyle(fontSize: 15)),
                 const SizedBox(height: 10),
@@ -312,7 +313,7 @@ class WalletScreen extends ConsumerWidget {
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('WALLET AVAILABLE', style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600)),
               const SizedBox(height: 6),
-              Text('${x.walletBalance.toStringAsFixed(2)} USD', style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kNavy)),
+              Text('${x.walletBalance.toStringAsFixed(2)} USD', style: TextStyle(fontSize: 28, fontWeight: appW800, color: kNavy)),
             ]),
           ),
           const SizedBox(height: 16),

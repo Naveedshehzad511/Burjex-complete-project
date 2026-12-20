@@ -7,6 +7,7 @@ import '../crm/crm.dart';
 import '../main.dart' show kNavy;
 import '../widgets/portal_ui.dart';
 import '../state/cache_for.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 /// Legal Agreements and Trading Platform pages, built from the CRM's
 /// admin-managed content (Settings → Legal Agreements / Trading Platform).
@@ -100,7 +101,7 @@ class LegalAgreementsScreen extends ConsumerWidget {
             sections
               ..add(Padding(
                 padding: const EdgeInsets.fromLTRB(2, 18, 2, 8),
-                child: Text(label, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                child: Text(label, style: TextStyle(fontSize: 15, fontWeight: appW800)),
               ))
               ..add(InfoCard(
                 padding: EdgeInsets.zero,
@@ -133,7 +134,7 @@ class LegalAgreementsScreen extends ConsumerWidget {
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       Text(_s(d['name']).isEmpty ? 'Legal Agreements' : _s(d['name']),
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                          style: TextStyle(fontSize: 18, fontWeight: appW800)),
                       if (tagline.isNotEmpty)
                         Text(tagline, style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor)),
                     ]),
@@ -254,7 +255,7 @@ class _PlatformCard extends StatelessWidget {
               const SizedBox(width: 12),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(p.name.isEmpty ? 'Trading Platform' : p.name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  Text(p.name.isEmpty ? 'Trading Platform' : p.name, style: TextStyle(fontSize: 16, fontWeight: appW800)),
                   if (p.tagline.isNotEmpty)
                     Text(p.tagline, style: TextStyle(fontSize: 12.5, color: Theme.of(context).hintColor)),
                 ]),

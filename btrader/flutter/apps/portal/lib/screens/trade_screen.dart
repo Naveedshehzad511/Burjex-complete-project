@@ -378,9 +378,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                                fontFamily: kMt5TitleFont,
-                                fontSize: 18.5,
-                                fontWeight: FontWeight.w700,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w600,
                                 color: posList.isEmpty ? Colors.black : plColor,
                                 fontFeatures: const [FontFeature.tabularFigures()])),
                       ),
@@ -879,7 +878,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
   TextStyle _barText(BuildContext context) {
     final on = Theme.of(context).colorScheme.onSurface;
     return iosGlass
-        ? TextStyle(fontFamily: kMt5TitleFont, fontSize: 14.5, fontWeight: FontWeight.w700, color: on)
+        ? TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on)
         : TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: on.withValues(alpha: 0.85));
   }
 
@@ -1052,7 +1051,7 @@ class _PositionDetails extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(border: Border.all(color: Theme.of(context).dividerColor), borderRadius: BorderRadius.circular(6)),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-        row(Text(_ticket(), style: value.copyWith(fontWeight: FontWeight.w800)), 'Open:', dateTime(p.openedAt)),
+        row(Text(_ticket(), style: value.copyWith(fontWeight: appW800)), 'Open:', dateTime(p.openedAt)),
         pair('S/L:', p.slPrice != null ? price(p.slPrice!, p.digits) : '-', 'Swap:', mt5Money(p.swap)),
         pair('T/P:', p.tpPrice != null ? price(p.tpPrice!, p.digits) : '-', 'Commission:', mt5Money(p.commission)),
         // Margin is hidden for now; to restore, replace the Closed row below with:
@@ -1204,7 +1203,7 @@ class _IosRow extends StatelessWidget {
               ]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontFamily: kMt5TitleFont, fontSize: 17.5, height: 1.2, letterSpacing: -0.1, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 16.5, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 2),
             Text(line2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, height: 1.2, letterSpacing: 0, color: grey, fontFeatures: tab)),

@@ -10,6 +10,7 @@ import '../state/crypto_policy.dart';
 import '../screens/ib_screens.dart' show IbState, ibStateProvider;
 import '../session/sessions.dart';
 import 'app_version.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 /// Side menu — same structure as the existing portal: expandable My Fund, IB
 /// Programme, My Data and Account groups, then the single-page entries, the
@@ -133,7 +134,7 @@ class PortalDrawer extends ConsumerWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontSize: 19,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: appW800,
                         color: accent)),
               ),
               IconButton.filled(
@@ -215,9 +216,9 @@ class PortalDrawer extends ConsumerWidget {
                     const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                 leading:
                     Icon(Icons.headset_mic_outlined, size: 26, color: accent),
-                title: const Text('Need Help?',
+                title: Text('Need Help?',
                     style:
-                        TextStyle(fontWeight: FontWeight.w800, fontSize: 15.5)),
+                        TextStyle(fontWeight: appW800, fontSize: 15.5)),
                 subtitle: Text('Live chat and support tickets.',
                     style: TextStyle(
                         fontSize: 13,

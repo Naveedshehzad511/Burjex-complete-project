@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 import '../models/branding.dart';
+import 'app_theme.dart';
 
 /// White-label brand mark. Renders the tenant's [Branding.logoUrl] when set,
 /// otherwise a colored tile with the first letter of the app name — so every
 /// surface follows the tenant's branding with no hardcoded logo.
 class BrandLogo extends StatelessWidget {
-  const BrandLogo({super.key, required this.branding, this.size = 40});
+  BrandLogo({super.key, required this.branding, this.size = 40});
 
   final Branding branding;
   final double size;
@@ -45,7 +46,7 @@ class BrandLogo extends StatelessWidget {
       alignment: Alignment.center,
       child: Text(
         letter,
-        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: size * 0.6, height: 1.0),
+        style: TextStyle(color: Colors.white, fontWeight: appW800, fontSize: size * 0.6, height: 1.0),
       ),
     );
   }

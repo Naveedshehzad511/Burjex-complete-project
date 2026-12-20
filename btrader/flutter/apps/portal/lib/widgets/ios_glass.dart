@@ -2,6 +2,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 /// iPhone / iPad "Liquid Glass" look, drawn by Flutter.
 ///
@@ -12,7 +13,7 @@ import 'package:flutter/material.dart';
 /// Liquid Glass. Everything glass goes through [GlassSurface] / [showGlassMenu] and the values
 /// in [GlassTheme], so native iOS 26 glass can later replace them in one place.
 /// Tests switch it with `debugDefaultTargetPlatformOverride`.
-bool get iosGlass => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+bool get iosGlass => appIsIos;
 
 /// Lot size as shown on screen: MT5 iOS drops trailing zeros ("0.2", "1"); Android and web keep two decimals.
 String lotText(double v) {
@@ -240,6 +241,9 @@ ThemeData withIosGlass(ThemeData t) {
   const top = RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(GlassTheme.menuRadius + 2)));
   final round = RoundedRectangleBorder(borderRadius: BorderRadius.circular(GlassTheme.menuRadius));
   return t.copyWith(
+    // MT5 typography on iPhone: Roboto, weights 400 / 500 / 600 / 700, tabular digits.
+    textTheme: iosTextTheme(t.textTheme),
+    primaryTextTheme: iosTextTheme(t.primaryTextTheme),
     bottomSheetTheme: t.bottomSheetTheme.copyWith(
       backgroundColor: fill,
       modalBackgroundColor: fill,

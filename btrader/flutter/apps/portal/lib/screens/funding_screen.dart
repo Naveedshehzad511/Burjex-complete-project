@@ -8,6 +8,7 @@ import '../crm/crm.dart';
 import '../security/app_lock.dart' show systemInteraction;
 import '../main.dart' show kNavy;
 import '../widgets/portal_ui.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 class _Gateway {
   const _Gateway(this.id, this.name, this.method, this.instructions, this.needsProof, this.minAmount);
@@ -153,7 +154,7 @@ class _FundingScreenState extends ConsumerState<FundingScreen> {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Text('WALLET AVAILABLE', style: TextStyle(fontSize: 12, color: Colors.grey, fontWeight: FontWeight.w600)),
                   const SizedBox(height: 6),
-                  Text('${m.wallet.toStringAsFixed(2)} USD', style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: kNavy)),
+                  Text('${m.wallet.toStringAsFixed(2)} USD', style: TextStyle(fontSize: 26, fontWeight: appW800, color: kNavy)),
                 ]),
               ),
               const SizedBox(height: 8),

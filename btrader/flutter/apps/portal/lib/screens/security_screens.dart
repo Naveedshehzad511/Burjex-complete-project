@@ -10,6 +10,7 @@ import '../security/app_lock.dart';
 import '../main.dart' show kNavy;
 import '../widgets/portal_ui.dart';
 import '../state/start_route.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 const _kGreen = Color(0xFF22C55E);
 
@@ -115,7 +116,7 @@ class _PinEntryViewState extends State<PinEntryView> {
             const SizedBox(height: 12),
             Icon(Icons.lock_outline, size: 36, color: cs.primary),
             const SizedBox(height: 14),
-            Text(widget.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+            Text(widget.title, textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: appW800)),
             if (widget.subtitle != null) ...[
               const SizedBox(height: 6),
               Padding(
@@ -202,7 +203,7 @@ class _LockScreenState extends ConsumerState<LockScreen> {
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
           child: InfoCard(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('Sign out?', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              Text('Sign out?', style: TextStyle(fontWeight: appW800, fontSize: 15)),
               const SizedBox(height: 6),
               Text('You will be signed out and ${faceLockLabel()} turned off. Sign in again with your email and password to set it up again.',
                   textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor)),
@@ -253,12 +254,12 @@ class _LockScreenState extends ConsumerState<LockScreen> {
                         Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Image.asset('assets/branding/logo_mark.png', height: 24, errorBuilder: (_, __, ___) => const SizedBox()),
                           const SizedBox(width: 8),
-                          const Text('Burjex Prime', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: kNavy)),
+                          Text('Burjex Prime', style: TextStyle(fontSize: 15, fontWeight: appW800, color: kNavy)),
                         ]),
                         const SizedBox(height: 22),
                         const _FaceScanArt(key: ValueKey('lock-face-art')),
                         const SizedBox(height: 22),
-                        const Text('Burjex Prime is locked', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                        Text('Burjex Prime is locked', style: TextStyle(fontSize: 20, fontWeight: appW800)),
                         const SizedBox(height: 6),
                         Text('Unlock with ${faceLockLabel()}.', style: TextStyle(color: Theme.of(context).hintColor)),
                         if (_faceError != null) ...[
@@ -406,7 +407,7 @@ class _ForgotPinFlowState extends ConsumerState<ForgotPinFlow> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Icon(Icons.mark_email_unread_outlined, size: 44, color: Theme.of(context).colorScheme.primary),
           const SizedBox(height: 14),
-          const Text('Forgot your PIN?', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+          Text('Forgot your PIN?', style: TextStyle(fontSize: 20, fontWeight: appW800)),
           const SizedBox(height: 6),
           Text(
             _step == 0 ? 'We will email a 6-digit code to your registered address. You stay signed in.' : 'Enter the 6-digit code we emailed you.',
@@ -655,12 +656,12 @@ class _SecuritySetupScreenState extends ConsumerState<SecuritySetupScreen> {
                 Row(mainAxisAlignment: MainAxisAlignment.center, children: [
                   Image.asset('assets/branding/logo_mark.png', height: 26, errorBuilder: (_, __, ___) => const SizedBox()),
                   const SizedBox(width: 8),
-                  const Text('Burjex Prime', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: kNavy, letterSpacing: 0.3)),
+                  Text('Burjex Prime', style: TextStyle(fontSize: 16, fontWeight: appW800, color: kNavy, letterSpacing: 0.3)),
                 ]),
                 const SizedBox(height: 22),
                 const Center(child: _FaceScanArt(key: ValueKey('security-setup-art'))),
                 const SizedBox(height: 22),
-                const Text('Secure your account', textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800)),
+                Text('Secure your account', textAlign: TextAlign.center, style: TextStyle(fontSize: 24, fontWeight: appW800)),
                 const SizedBox(height: 8),
                 Text('Add a quick lock so only you can open Burjex Prime and see your balance and trades.',
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.4, color: hint)),
@@ -749,12 +750,12 @@ class _SetupOption extends StatelessWidget {
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Wrap(crossAxisAlignment: WrapCrossAlignment.center, spacing: 8, runSpacing: 4, children: [
-                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                  Text(title, style: TextStyle(fontSize: 16, fontWeight: appW800)),
                   if (badge != null)
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(color: _kGreen.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(20)),
-                      child: Text(badge!, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF15803D))),
+                      child: Text(badge!, style: TextStyle(fontSize: 11, fontWeight: appW800, color: Color(0xFF15803D))),
                     ),
                 ]),
                 const SizedBox(height: 3),
@@ -917,7 +918,7 @@ class _SecuritySettingsCardState extends ConsumerState<SecuritySettingsCard> {
       showDragHandle: true,
       builder: (ctx) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 4), child: Align(alignment: Alignment.centerLeft, child: Text('Auto-lock', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)))),
+          Padding(padding: EdgeInsets.fromLTRB(20, 0, 20, 4), child: Align(alignment: Alignment.centerLeft, child: Text('Auto-lock', style: TextStyle(fontSize: 18, fontWeight: appW800)))),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
             child: Text('Lock the app after it has been in the background for:', style: TextStyle(fontSize: 13, color: Theme.of(ctx).hintColor)),
@@ -953,7 +954,7 @@ class _SecuritySettingsCardState extends ConsumerState<SecuritySettingsCard> {
           child: Row(children: [
             Icon(Icons.shield_outlined, size: 20, color: Theme.of(context).colorScheme.primary),
             const SizedBox(width: 8),
-            const Text('Security', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            Text('Security', style: TextStyle(fontSize: 18, fontWeight: appW800)),
           ]),
         ),
         const SizedBox(height: 10),

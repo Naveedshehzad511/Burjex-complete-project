@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:btrader_core/btrader_core.dart' show kAppFontFamily;
+import 'package:btrader_core/btrader_core.dart' show kAppFontFamily, appW800, appFigures;
 import 'package:flutter/material.dart';
 
 /// Animated hero of the app landing, on white: a rendered 3D scene (glossy candlesticks, a brand
@@ -172,7 +172,7 @@ class _LandingBrandState extends State<LandingBrand> with TickerProviderStateMix
                     child: Text('BURJEX PRIME',
                         key: const ValueKey('landing-hero-title'),
                         maxLines: 1,
-                        style: TextStyle(fontFamily: kAppFontFamily, color: widget.color, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 2.5)),
+                        style: TextStyle(fontFamily: kAppFontFamily, fontFeatures: appFigures, color: widget.color, fontSize: 16, fontWeight: appW800, letterSpacing: 2.5)),
                   ),
                 ),
               ),

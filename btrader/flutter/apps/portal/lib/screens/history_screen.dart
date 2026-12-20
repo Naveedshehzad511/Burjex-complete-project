@@ -281,12 +281,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         padding: const EdgeInsets.symmetric(vertical: 1.5),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
           // Same type as the Trade screen's account summary.
-          Text(k, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600, fontSize: 16, height: 1.2)),
+          Text(k, style: TextStyle(fontWeight: bold ? appW800 : FontWeight.w600, fontSize: 16, height: 1.2)),
           Text(v,
               style: TextStyle(
                   fontSize: 16,
                   height: 1.2,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: appW800,
                   color: color,
                   fontFeatures: const [FontFeature.tabularFigures()])),
         ]),
@@ -329,7 +329,7 @@ class _HistoryRow extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: d.symbol == null ? '—' : symbolName(d.symbol!), style: const TextStyle(fontWeight: FontWeight.w800)),
+                      TextSpan(text: d.symbol == null ? '—' : symbolName(d.symbol!), style: TextStyle(fontWeight: appW800)),
                       const TextSpan(text: ' '),
                       TextSpan(text: '$side ${d.volume?.toStringAsFixed(2) ?? ''}', style: TextStyle(color: side == 'buy' ? tc.up : tc.down, fontWeight: FontWeight.w600)),
                     ]),
@@ -364,7 +364,7 @@ class _HistoryRow extends StatelessWidget {
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Balance', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            Text('Balance', style: TextStyle(fontWeight: appW800, fontSize: 16)),
             // iPhone / iPad: the comment may name the deposit / withdrawal, so the direction is shown instead.
             Text(hideFunding ? (amt >= 0 ? 'Balance in' : 'Balance out') : (displayComment(d.comment).isEmpty ? d.type : displayComment(d.comment)), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, color: faint)),
           ]),
@@ -413,7 +413,7 @@ class _DealDetails extends StatelessWidget {
             SizedBox(
               width: valueW,
               child: Text(v1,
-                  maxLines: 1, overflow: TextOverflow.ellipsis, style: boldV1 ? valueStyle.copyWith(fontWeight: FontWeight.w800) : valueStyle),
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: boldV1 ? valueStyle.copyWith(fontWeight: appW800) : valueStyle),
             ),
             SizedBox(width: label2W, child: Text(l2, style: labelStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
             Expanded(child: Text(v2, maxLines: 1, overflow: TextOverflow.ellipsis, style: valueStyle)),
@@ -440,7 +440,7 @@ class _DealDetails extends StatelessWidget {
           child: Row(children: [
             SizedBox(
               width: labelW + valueW,
-              child: Text(_ticket(), maxLines: 1, overflow: TextOverflow.ellipsis, style: valueStyle.copyWith(fontWeight: FontWeight.w800)),
+              child: Text(_ticket(), maxLines: 1, overflow: TextOverflow.ellipsis, style: valueStyle.copyWith(fontWeight: appW800)),
             ),
             SizedBox(width: label2W, child: Text('Open:', style: labelStyle, maxLines: 1, overflow: TextOverflow.ellipsis)),
             Expanded(child: Text(open, maxLines: 1, overflow: TextOverflow.ellipsis, style: valueStyle)),

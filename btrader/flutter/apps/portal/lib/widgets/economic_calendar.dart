@@ -8,6 +8,7 @@ import '../state/market_news.dart';
 import 'market_news.dart' show newsLinkLauncherProvider;
 import 'news_feed_view.dart';
 import 'portal_ui.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 /// Builds the calendar view; replaced in tests (a web view needs a real device).
 typedef CalendarViewBuilder = Widget Function({
@@ -177,7 +178,7 @@ class _EconomicCalendarSectionState extends ConsumerState<EconomicCalendarSectio
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 22),
-      const Text('News & Events', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+      Text('News & Events', style: TextStyle(fontSize: 18, fontWeight: appW800)),
       const SizedBox(height: 12),
       body,
     ]);

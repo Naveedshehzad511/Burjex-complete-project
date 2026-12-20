@@ -7,6 +7,7 @@ import '../state/market_info.dart';
 import 'economic_calendar.dart';
 import 'market_news.dart';
 import 'portal_ui.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 /// Home -> "News & Events": the economic calendar and the headlines drawn by the app itself from the platform's own
 /// copy (see `state/market_info.dart`). Nothing waits on TradingView, so the lists are on screen at once. With no
@@ -41,7 +42,7 @@ class _SectionTitle extends StatelessWidget {
   final Widget? trailing;
   @override
   Widget build(BuildContext context) => Row(children: [
-        Expanded(child: Text(text, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
+        Expanded(child: Text(text, style: TextStyle(fontSize: 18, fontWeight: appW800))),
         if (trailing != null) trailing!,
       ]);
 }
@@ -133,7 +134,7 @@ class _EventRow extends StatelessWidget {
           padding: const EdgeInsets.only(right: 12),
           child: Text.rich(TextSpan(children: [
             TextSpan(text: '$label ', style: TextStyle(color: hint)),
-            TextSpan(text: v ?? '—', style: TextStyle(fontWeight: strong ? FontWeight.w800 : FontWeight.w600, color: theme.colorScheme.onSurface)),
+            TextSpan(text: v ?? '—', style: TextStyle(fontWeight: strong ? appW800 : FontWeight.w600, color: theme.colorScheme.onSurface)),
           ])),
         );
     return Opacity(
@@ -154,7 +155,7 @@ class _EventRow extends StatelessWidget {
             margin: const EdgeInsets.only(right: 10, top: 1),
             decoration: BoxDecoration(color: kNavy.withValues(alpha: theme.brightness == Brightness.dark ? 0.5 : 0.08), borderRadius: BorderRadius.circular(6)),
             child: Text(e.currency.isNotEmpty ? e.currency : e.country,
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: theme.brightness == Brightness.dark ? Colors.white : kNavy)),
+                style: TextStyle(fontSize: 11, fontWeight: appW800, color: theme.brightness == Brightness.dark ? Colors.white : kNavy)),
           ),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -216,7 +217,7 @@ class _CalendarFeedSectionState extends ConsumerState<CalendarFeedSection> {
           rows.add(Padding(
             padding: const EdgeInsets.only(top: 6, bottom: 2),
             child: Text(label.toUpperCase(),
-                style: TextStyle(fontSize: 11, letterSpacing: 0.8, fontWeight: FontWeight.w800, color: Theme.of(context).hintColor)),
+                style: TextStyle(fontSize: 11, letterSpacing: 0.8, fontWeight: appW800, color: Theme.of(context).hintColor)),
           ));
           day = label;
         }

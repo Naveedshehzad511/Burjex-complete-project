@@ -13,6 +13,7 @@ import '../main.dart' show kNavy;
 import '../widgets/ib_share.dart';
 import '../widgets/portal_ui.dart';
 import '../state/cache_for.dart';
+import 'package:btrader_core/btrader_core.dart';
 
 /// Purpose-built screens for the IB Programme, replacing the generic
 /// label/value dump ([CrmDataScreen]) that showed every `/ib/*` endpoint as a
@@ -36,14 +37,14 @@ String _money(dynamic v) {
 
 Widget _sectionTitle(String t) => Padding(
       padding: const EdgeInsets.fromLTRB(2, 18, 2, 8),
-      child: Text(t, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+      child: Text(t, style: TextStyle(fontSize: 16, fontWeight: appW800)),
     );
 
 Widget _statTile(BuildContext context, String label, String value, {Color? valueColor, String? path, String keyPrefix = 'ib-stat-'}) {
   final tile = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     Text(label, style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor, fontWeight: FontWeight.w600)),
     const SizedBox(height: 3),
-    Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: valueColor)),
+    Text(value, style: TextStyle(fontSize: 15, fontWeight: appW800, color: valueColor)),
   ]);
   // A tile with a [path] opens its detailed list (the menu no longer repeats it).
   return Expanded(
@@ -144,7 +145,7 @@ class IbDashboardScreen extends ConsumerWidget {
                     const Icon(Icons.groups_outlined, size: 56),
                     const SizedBox(height: 14),
                     Text(d['pending_application'] == true ? 'Your IB application is under review' : 'You are not an Introducing Broker yet',
-                        textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                        textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: appW800)),
                     const SizedBox(height: 18),
                     FilledButton(onPressed: () => context.go('/ib/apply'), style: navyButton(), child: Text(d['pending_application'] == true ? 'View application' : 'Apply to become an IB')),
                   ]),
@@ -246,7 +247,7 @@ Widget _copyRow(BuildContext context, String? label, String value, String copied
               child: Text(value,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: label != null ? FontWeight.w800 : FontWeight.w400, letterSpacing: label != null ? 0.6 : 0)),
+                  style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: label != null ? appW800 : FontWeight.w400, letterSpacing: label != null ? 0.6 : 0)),
             ),
           ]),
         ),
@@ -287,7 +288,7 @@ class _IbWalletCard extends StatelessWidget {
         Text('IB WALLET AVAILABLE', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1)),
         const SizedBox(height: 6),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(_money(d['ib_wallet_available']), style: const TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, height: 1.1)),
+          Text(_money(d['ib_wallet_available']), style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: appW800, height: 1.1)),
           const SizedBox(width: 8),
           Padding(padding: const EdgeInsets.only(bottom: 5), child: Text('USD', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 14))),
         ]),
@@ -322,7 +323,7 @@ class _IbWalletCard extends StatelessWidget {
               FilledButton(
                 onPressed: () => context.push('/ib/apply'),
                 style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: kNavy, minimumSize: const Size(0, 40)),
-                child: const Text('Apply', style: TextStyle(fontWeight: FontWeight.w800)),
+                child: Text('Apply', style: TextStyle(fontWeight: appW800)),
               ),
             ],
           ]),
@@ -413,7 +414,7 @@ class _IbProgressCard extends StatelessWidget {
             tag(context, '${p['next_level'] ?? ''}'),
           ],
           const Spacer(),
-          Text('${p['commission_rate'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+          Text('${p['commission_rate'] ?? ''}', style: TextStyle(fontWeight: appW800, fontSize: 13)),
         ]),
         const SizedBox(height: 14),
         _bar(context, p['primary_label'] == 'Referrals' ? 'Referrals' : (p['primary_label'] ?? 'Progress'),
@@ -625,7 +626,7 @@ class _IbApplyScreenState extends ConsumerState<IbApplyScreen> {
             Icon(approved ? Icons.verified_outlined : Icons.hourglass_top, size: 56, color: _kGreen),
             const SizedBox(height: 14),
             Text(approved ? 'You are an Introducing Broker' : 'Your application is under review',
-                textAlign: TextAlign.center, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: appW800)),
             const SizedBox(height: 8),
             Text(approved ? 'Your IB dashboard has your clients and commission.' : 'Our team will review it shortly.',
                 textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor)),
@@ -645,7 +646,7 @@ class _IbApplyScreenState extends ConsumerState<IbApplyScreen> {
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.check_circle_outline, size: 56, color: _kGreen),
                 const SizedBox(height: 14),
-                const Text('Application submitted', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                Text('Application submitted', style: TextStyle(fontSize: 18, fontWeight: appW800)),
                 const SizedBox(height: 8),
                 Text('Our team will review it shortly.', style: TextStyle(color: Theme.of(context).hintColor)),
               ]),
@@ -751,7 +752,7 @@ class _ClientCard extends StatelessWidget {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text('${c['name'] ?? c['email'] ?? 'Client'}', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5), overflow: TextOverflow.ellipsis),
+              child: Text('${c['name'] ?? c['email'] ?? 'Client'}', style: TextStyle(fontWeight: appW800, fontSize: 14.5), overflow: TextOverflow.ellipsis),
             ),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
@@ -816,7 +817,7 @@ class IbCommissionScreen extends ConsumerWidget {
                 InfoCard(
                   child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                     const Text('Total received', style: TextStyle(fontWeight: FontWeight.w700)),
-                    Text('${_money(d['total'])} USD', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _kGreen)),
+                    Text('${_money(d['total'])} USD', style: TextStyle(fontWeight: appW800, fontSize: 16, color: _kGreen)),
                   ]),
                 ),
                 const SizedBox(height: 16),
@@ -849,7 +850,7 @@ class _TxCard extends StatelessWidget {
                 if ('${t['notes'] ?? ''}'.isNotEmpty) Text('${t['notes']}', style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
               ]),
             ),
-            Text('+${_money(t['amount'])} ${t['currency'] ?? 'USD'}', style: const TextStyle(fontWeight: FontWeight.w800, color: _kGreen)),
+            Text('+${_money(t['amount'])} ${t['currency'] ?? 'USD'}', style: TextStyle(fontWeight: appW800, color: _kGreen)),
           ]),
         ),
       );
@@ -900,7 +901,7 @@ class _TreeLevel extends StatelessWidget {
           Row(children: [
             Container(width: 10, height: 10, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
             const SizedBox(width: 8),
-            Text('$title  (${users.length})', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5)),
+            Text('$title  (${users.length})', style: TextStyle(fontWeight: appW800, fontSize: 14.5)),
           ]),
           const SizedBox(height: 8),
           if (users.isEmpty)
@@ -1027,7 +1028,7 @@ class _IbWithdrawScreenState extends ConsumerState<IbWithdrawScreen> {
               InfoCard(
                 child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
                   const Text('Available balance', style: TextStyle(fontWeight: FontWeight.w700)),
-                  Text('${available.toStringAsFixed(2)} USD', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+                  Text('${available.toStringAsFixed(2)} USD', style: TextStyle(fontWeight: appW800, fontSize: 16)),
                 ]),
               ),
               const SizedBox(height: 18),
@@ -1130,7 +1131,7 @@ class IbTeamReportScreen extends ConsumerWidget {
                               Text('${r['created_at'] ?? ''}'.split('T').first, style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor)),
                             ]),
                           ),
-                          Text('${_money(r['amount'])} ${r['currency'] ?? 'USD'}', style: const TextStyle(fontWeight: FontWeight.w800)),
+                          Text('${_money(r['amount'])} ${r['currency'] ?? 'USD'}', style: TextStyle(fontWeight: appW800)),
                         ]),
                       ),
                     ),
