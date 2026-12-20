@@ -1,3 +1,5 @@
+import '../widgets/ios_glass.dart';
+
 /// MT5's bulk operations on the Trade tab's "..." menu. They are the existing Close All with a narrower reach:
 /// the server runs the same close-all (same group delay, same checks, same closing code) and only skips the positions
 /// outside the chosen category, judging by its own live floating P/L.
@@ -17,9 +19,9 @@ extension BulkCloseApi on BulkClose {
       };
 
   String get menuLabel => switch (this) {
-        BulkClose.all => 'Close all positions',
-        BulkClose.profitable => 'Close all profitable positions',
-        BulkClose.losing => 'Close all losing positions',
+        BulkClose.all => iosText('Close All Positions', 'Close all positions'),
+        BulkClose.profitable => iosText('Close All Profitable Positions', 'Close all profitable positions'),
+        BulkClose.losing => iosText('Close All Losing Positions', 'Close all losing positions'),
       };
 
   /// "No profitable positions to close." (only for the two narrower operations).

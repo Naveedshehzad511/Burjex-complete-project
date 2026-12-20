@@ -108,12 +108,12 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
       }
       final closes = ref.read(positionClosesProvider);
       Object? res;
-      var failure = 'Close failed';
+      var failure = iosText('Close position failed', 'Close failed');
       try {
         res = await api.post('/positions/${p.id}/close', volume != null ? {'volume': volume} : {});
       } catch (e) {
         res = null;
-        failure = apiErrorMessage(e, fallback: 'Close failed');
+        failure = apiErrorMessage(e, fallback: iosText('Close position failed', 'Close failed'));
       }
       if (closes.applyCloseResponse(res, id: p.id, openVolume: p.volume, requestedVolume: volume)) {
         SoundService.instance.tradeClose();
@@ -158,12 +158,12 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
           return Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              Center(child: Text('Partial close $display', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
+              Center(child: Text(iosText('Partial Close · $display', 'Partial close $display'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700))),
               const SizedBox(height: 2),
               Center(child: Text('Open volume ${p.volume.toStringAsFixed(2)}', style: TextStyle(color: Theme.of(ctx).hintColor, fontSize: 12))),
               const SizedBox(height: 14),
               Row(children: [
-                Text('Lots to close', style: TextStyle(color: Theme.of(ctx).hintColor)),
+                Text(iosText('Volume to Close', 'Lots to close'), style: TextStyle(color: Theme.of(ctx).hintColor)),
                 const Spacer(),
                 IconButton.filledTonal(onPressed: () => setVol(vol - step), icon: const Icon(Icons.remove)),
                 SizedBox(
@@ -267,7 +267,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             const Divider(height: 1),
             if (!readonly) ListTile(
               leading: Icon(Icons.close, color: tc.loss),
-              title: Text('Close trade', style: TextStyle(color: tc.loss, fontWeight: FontWeight.w600)),
+              title: Text(iosText('Close Position', 'Close trade'), style: TextStyle(color: tc.loss, fontWeight: FontWeight.w600)),
               trailing: Consumer(builder: (ctx, ref, _) {
                 final plNow = resolvePositionPl(p,
                     livePl: ref.watch(livePositionProvider),
@@ -293,7 +293,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             ),
             if (!readonly) ListTile(
               leading: const Icon(Icons.add_chart_outlined),
-              title: const Text('Add position'),
+              title: Text(iosText('New Order', 'Add position')),
               subtitle: Text('New order on ${ref.read(symbolNameProvider)(p.symbol)}'),
               onTap: () {
                 Navigator.pop(ctx);
@@ -302,8 +302,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             ),
             if (!readonly) ListTile(
               leading: const Icon(Icons.tune),
-              title: const Text('Modify position'),
-              subtitle: const Text('Set stop loss / take profit'),
+              title: Text(iosText('Modify Position', 'Modify position')),
+              subtitle: Text(iosText('Set Stop Loss / Take Profit', 'Set stop loss / take profit')),
               onTap: () {
                 Navigator.pop(ctx);
                 _modify(context, ref, p, refresh);
@@ -312,7 +312,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             if (!readonly) ListTile(
               key: const Key('position-menu-trailing'),
               leading: const Icon(Icons.trending_up_rounded),
-              title: const Text('Trailing stop / Break-even'),
+              title: Text(iosText('Trailing Stop / Breakeven', 'Trailing stop / Break-even')),
               subtitle: Text(trailingSummary(p)),
               onTap: () {
                 Navigator.pop(ctx);
@@ -321,8 +321,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             ),
             if (!readonly) ListTile(
               leading: const Icon(Icons.call_split),
-              title: const Text('Partial close'),
-              subtitle: const Text('Choose how many lots to close'),
+              title: Text(iosText('Partial Close', 'Partial close')),
+              subtitle: Text(iosText('Choose the volume to close', 'Choose how many lots to close')),
               onTap: () {
                 Navigator.pop(ctx);
                 partialClose(p);
@@ -354,7 +354,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   if (!readonly)
                     _IosRoundButton(
                       key: const ValueKey('trade-new-order'),
-                      tooltip: 'New order',
+                      tooltip: iosText('New Order', 'New order'),
                       icon: Icons.payment_outlined,
                       onTap: () => TraderNav.openTrade(context, widget.symbol ?? ref.read(chartSymbolProvider)),
                     )
@@ -433,7 +433,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
           if (!readonly)
             IconButton(
               key: const ValueKey('trade-new-order'),
-              tooltip: 'New order',
+              tooltip: iosText('New Order', 'New order'),
               icon: const Icon(Icons.note_add_outlined),
               onPressed: () => TraderNav.openTrade(context, widget.symbol ?? ref.read(chartSymbolProvider)),
             ),
@@ -453,7 +453,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Column(children: [
                 _row('Balance', mt5Money(availableV)),
-                if (reservedV > 0) _row('Pending withdrawal', mt5Money(reservedV)),
+                if (reservedV > 0) _row(iosText('Pending Withdrawal', 'Pending withdrawal'), mt5Money(reservedV)),
                 _row('Equity', mt5Money(equityV)),
                 if (creditV != 0) _row('Credit', mt5Money(creditV)),
                 if (iosGlass ? posList.isNotEmpty : !flat) _row('Margin', mt5Money(marginV)),
@@ -535,7 +535,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                               res = await api.post(scope.path(id), scope.body);
                             } catch (e) {
                               SoundService.instance.error();
-                              messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(e, fallback: 'Close all failed'))));
+                              messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(e, fallback: iosText('Close all positions failed', 'Close all failed')))));
                               ref.read(positionsRefreshProvider).request();
                               return;
                             } finally {
@@ -624,7 +624,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
               if (list.isEmpty) {
                 return Padding(
                     padding: const EdgeInsets.all(40),
-                    child: Center(child: Text('No open positions.', style: TextStyle(color: Theme.of(context).hintColor))));
+                    child: Center(child: Text(iosText('No open positions', 'No open positions.'), style: TextStyle(color: Theme.of(context).hintColor))));
               }
               final sorted = [...list];
               double plOf(Position p) =>
@@ -755,7 +755,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             const Divider(height: 1),
             ListTile(
               leading: const Icon(Icons.candlestick_chart_outlined),
-              title: Text(readonly ? 'Chart' : 'Chart / modify'),
+              title: Text(readonly ? 'Chart' : iosText('Chart / Modify', 'Chart / modify')),
               onTap: () {
                 Navigator.pop(ctx);
                 ref.read(chartSymbolProvider.notifier).set(o.symbol);
@@ -765,7 +765,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             if (!readonly)
               ListTile(
                 leading: Icon(Icons.delete_outline, color: tc.loss),
-                title: Text('Delete order', style: TextStyle(color: tc.loss, fontWeight: FontWeight.w600)),
+                title: Text(iosText('Delete Order', 'Delete order'), style: TextStyle(color: tc.loss, fontWeight: FontWeight.w600)),
                 onTap: () {
                   Navigator.pop(ctx);
                   final messenger = ScaffoldMessenger.of(context);
@@ -801,20 +801,20 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
               onSelected: (v) {
                 switch (v) {
                   case 'all':
-                    _deleteOrders('Delete all orders', null, orders.length);
+                    _deleteOrders(iosText('Delete All Orders', 'Delete all orders'), null, orders.length);
                   case 'limit':
-                    _deleteOrders('Delete limit orders', (o) => o.isLimitKind, limits);
+                    _deleteOrders(iosText('Delete Limit Orders', 'Delete limit orders'), (o) => o.isLimitKind, limits);
                   case 'stop':
-                    _deleteOrders('Delete stop orders', (o) => o.isStopKind, stops);
+                    _deleteOrders(iosText('Delete Stop Orders', 'Delete stop orders'), (o) => o.isStopKind, stops);
                   case 'stopLimit':
-                    _deleteOrders('Delete stop limit orders', (o) => o.isStopLimit, stopLimits);
+                    _deleteOrders(iosText('Delete Stop Limit Orders', 'Delete stop limit orders'), (o) => o.isStopLimit, stopLimits);
                 }
               },
               itemBuilder: (_) => [
-                item('all', 'Delete all orders', orders.length),
-                item('limit', 'Delete limit orders', limits),
-                item('stop', 'Delete stop orders', stops),
-                item('stopLimit', 'Delete stop limit orders', stopLimits),
+                item('all', iosText('Delete All Orders', 'Delete all orders'), orders.length),
+                item('limit', iosText('Delete Limit Orders', 'Delete limit orders'), limits),
+                item('stop', iosText('Delete Stop Orders', 'Delete stop orders'), stops),
+                item('stopLimit', iosText('Delete Stop Limit Orders', 'Delete stop limit orders'), stopLimits),
               ],
             ),
         ]),
@@ -958,9 +958,9 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Modify ${ref.read(symbolNameProvider)(p.symbol)}', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600)),
           const SizedBox(height: 16),
-          TextField(controller: sl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Stop loss')),
+          TextField(controller: sl, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: iosText('Stop Loss', 'Stop loss'))),
           const SizedBox(height: 10),
-          TextField(controller: tp, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: const InputDecoration(labelText: 'Take profit')),
+          TextField(controller: tp, keyboardType: const TextInputType.numberWithOptions(decimal: true), decoration: InputDecoration(labelText: iosText('Take Profit', 'Take profit'))),
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
@@ -984,12 +984,12 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   // Server is authoritative — say why it refused, and reconcile.
                   SoundService.instance.error();
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiErrorMessage(e, fallback: 'Could not save SL/TP'))));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiErrorMessage(e, fallback: iosText('Stop Loss / Take Profit not saved', 'Could not save SL/TP')))));
                   }
                 }
                 await refresh();
               },
-              child: const Text('Save SL/TP'),
+              child: Text(iosText('Save', 'Save SL/TP')),
             ),
           ),
           const SizedBox(height: 20),

@@ -7,6 +7,7 @@ import '../widgets/state_views.dart';
 import '../widgets/trade_stats_view.dart';
 import '../session/sessions.dart';
 import '../widgets/account_panel.dart';
+import '../widgets/ios_glass.dart';
 
 /// MT5-style account history: closed trades (entry → exit, profit) and balance
 /// operations (deposits/withdrawals) in one list, with a totals summary footer.
@@ -16,12 +17,12 @@ enum _Period { today, week, month, threeMonths, year, all, custom }
 extension on _Period {
   String get label => switch (this) {
         _Period.today => 'Today',
-        _Period.week => 'Last week',
-        _Period.month => 'Last month',
-        _Period.threeMonths => 'Last 3 months',
-        _Period.year => 'Last year',
-        _Period.all => 'All time',
-        _Period.custom => 'Custom period',
+        _Period.week => iosText('Last Week', 'Last week'),
+        _Period.month => iosText('Last Month', 'Last month'),
+        _Period.threeMonths => iosText('Last 3 Months', 'Last 3 months'),
+        _Period.year => iosText('Last Year', 'Last year'),
+        _Period.all => iosText('All Time', 'All time'),
+        _Period.custom => iosText('Custom Period', 'Custom period'),
       };
 }
 
@@ -197,7 +198,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
             child: Row(children: [
-              for (final (stats, label) in [(false, 'Trades'), (true, 'Stats')])
+              for (final (stats, label) in [(false, iosText('Deals', 'Trades')), (true, 'Stats')])
                 Padding(
                   padding: const EdgeInsets.only(right: 8),
                   child: ChoiceChip(
@@ -232,7 +233,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           final rows = all.where((d) => d.isTrade || _balanceTypes.contains(d.type)).toList().reversed.toList();
           if (rows.isEmpty) {
             return Center(
-                child: Text(period == _Period.all ? 'No history yet.' : 'No history for this period.',
+                child: Text(period == _Period.all ? iosText('No history', 'No history yet.') : iosText('No history for this period', 'No history for this period.'),
                     style: TextStyle(color: Theme.of(context).hintColor)));
           }
 

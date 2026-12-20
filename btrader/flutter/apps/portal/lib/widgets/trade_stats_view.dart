@@ -2,6 +2,7 @@ import 'package:btrader_core/btrader_core.dart';
 import 'package:flutter/material.dart';
 
 import '../state/trade_stats.dart';
+import 'ios_glass.dart';
 
 /// History > Stats: the client's own results for the selected period (same deals as the list).
 class TradeStatsView extends StatelessWidget {
@@ -21,7 +22,7 @@ class TradeStatsView extends StatelessWidget {
     if (s == null) {
       return Center(
         key: const ValueKey('stats-empty'),
-        child: Text('No closed trades in this period.', style: TextStyle(color: hint)),
+        child: Text(iosText('No closed positions in this period', 'No closed trades in this period.'), style: TextStyle(color: hint)),
       );
     }
     Color pl(double v) => v > 0 ? tc.up : (v < 0 ? tc.down : theme.colorScheme.onSurface);
@@ -57,7 +58,7 @@ class TradeStatsView extends StatelessWidget {
     final best = s.bySymbol.first;
     final worst = s.bySymbol.last;
     return ListView(key: const ValueKey('stats-view'), padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
-      Text('Net result · $periodText', style: TextStyle(fontSize: 12.5, color: hint)),
+      Text(iosText('Net Profit · $periodText', 'Net result · $periodText'), style: TextStyle(fontSize: 12.5, color: hint)),
       const SizedBox(height: 2),
       Text('${signed(s.net)} $currency',
           key: const ValueKey('stats-net'), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: pl(s.net))),
@@ -72,23 +73,23 @@ class TradeStatsView extends StatelessWidget {
       ),
       const SizedBox(height: 12),
       Row(children: [
-        card('Win rate', '${(s.winRate * 100).toStringAsFixed(0)}%', key: const ValueKey('stats-winrate')),
+        card(iosText('Win Rate', 'Win rate'), '${(s.winRate * 100).toStringAsFixed(0)}%', key: const ValueKey('stats-winrate')),
         const SizedBox(width: 10),
-        card('Profit factor', pf == null ? '—' : pf.toStringAsFixed(2), key: const ValueKey('stats-pf')),
+        card(iosText('Profit Factor', 'Profit factor'), pf == null ? '—' : pf.toStringAsFixed(2), key: const ValueKey('stats-pf')),
       ]),
       const SizedBox(height: 10),
       Row(children: [
-        card('Avg win / loss', '${s.avgWin == null ? '—' : money(s.avgWin!)} / ${s.avgLoss == null ? '—' : money(s.avgLoss!)}'),
+        card(iosText('Average Profit / Loss', 'Avg win / loss'), '${s.avgWin == null ? '—' : money(s.avgWin!)} / ${s.avgLoss == null ? '—' : money(s.avgLoss!)}'),
         const SizedBox(width: 10),
-        card('Max drawdown', s.maxDrawdown > 0 ? '-${money(s.maxDrawdown)}' : '0.00',
+        card(iosText('Maximal Drawdown', 'Max drawdown'), s.maxDrawdown > 0 ? '-${money(s.maxDrawdown)}' : '0.00',
             color: s.maxDrawdown > 0 ? tc.down : null, key: const ValueKey('stats-dd')),
       ]),
       const SizedBox(height: 10),
-      row('Closed trades', '${s.trades}  (${s.wins} won · ${s.losses} lost)'),
-      row('Largest win', s.largestWin > 0 ? '+${money(s.largestWin)}' : '—', color: s.largestWin > 0 ? tc.up : null),
-      row('Largest loss', s.largestLoss > 0 ? '-${money(s.largestLoss)}' : '—', color: s.largestLoss > 0 ? tc.down : null),
-      row('Best symbol', '${symbolName(best.$1)}  ${signed(best.$2)}', color: pl(best.$2)),
-      if (s.bySymbol.length > 1) row('Worst symbol', '${symbolName(worst.$1)}  ${signed(worst.$2)}', color: pl(worst.$2)),
+      row(iosText('Total Trades', 'Closed trades'), '${s.trades}  (${s.wins} won · ${s.losses} lost)'),
+      row(iosText('Largest Profit Trade', 'Largest win'), s.largestWin > 0 ? '+${money(s.largestWin)}' : '—', color: s.largestWin > 0 ? tc.up : null),
+      row(iosText('Largest Loss Trade', 'Largest loss'), s.largestLoss > 0 ? '-${money(s.largestLoss)}' : '—', color: s.largestLoss > 0 ? tc.down : null),
+      row(iosText('Best Symbol', 'Best symbol'), '${symbolName(best.$1)}  ${signed(best.$2)}', color: pl(best.$2)),
+      if (s.bySymbol.length > 1) row(iosText('Worst Symbol', 'Worst symbol'), '${symbolName(worst.$1)}  ${signed(worst.$2)}', color: pl(worst.$2)),
       const SizedBox(height: 8),
       Text('Each closed trade counts once, including its swap and commission. Deposits and withdrawals are not included.',
           style: TextStyle(fontSize: 11.5, color: hint)),

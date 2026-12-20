@@ -6,6 +6,7 @@ import '../state/order_submit.dart' show errorMessage;
 import '../state/price_alerts.dart';
 import '../widgets/price_alert_sheet.dart';
 import '../widgets/symbol_icon.dart';
+import '../widgets/ios_glass.dart';
 
 /// Quotes > 🔔: the account's price alerts. Active ones can be removed; triggered ones are shown with when and at
 /// what price they fired. "+" picks a symbol and opens the alert sheet.
@@ -21,11 +22,11 @@ class PriceAlertsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Price alerts'),
+        title: Text(iosText('Price Alerts', 'Price alerts')),
         actions: [
           IconButton(
             key: const Key('alerts-add'),
-            tooltip: 'New alert',
+            tooltip: iosText('New Alert', 'New alert'),
             icon: const Icon(Icons.add),
             onPressed: symbols.isEmpty ? null : () => _pickSymbol(context, symbols),
           ),
@@ -51,7 +52,7 @@ class PriceAlertsScreen extends ConsumerWidget {
                 Center(child: Text('No price alerts yet', style: TextStyle(color: faint))),
                 const SizedBox(height: 6),
                 Center(
-                  child: Text('Tap + or a symbol in Quotes > Price alert', style: TextStyle(color: faint, fontSize: 12)),
+                  child: Text(iosText('Tap + or a symbol in Quotes > Price Alert', 'Tap + or a symbol in Quotes > Price alert'), style: TextStyle(color: faint, fontSize: 12)),
                 ),
               ]);
             }

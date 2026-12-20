@@ -10,6 +10,7 @@ import '../widgets/trade_toast.dart';
 import '../services/sound_service.dart';
 import '../session/sessions.dart';
 import '../state/pending_orders.dart';
+import '../widgets/ios_glass.dart';
 
 /// Pull a human-readable message out of a Dio/API error (e.g. "market closed").
 /// Order ticket supporting every order type plus one-click market execution.
@@ -92,7 +93,7 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
     // server enforces this too, but block here so the user sees why).
     if (_type == OrderType.market && _isStale(q)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No live price — trading paused until the feed updates')));
+        SnackBar(content: Text(iosText('Off quotes — waiting for prices', 'No live price — trading paused until the feed updates'))));
       return;
     }
     // Every order type (market and all pending kinds) needs an open market and a live price.
@@ -103,7 +104,7 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
     }
     final tc = Theme.of(context).extension<TradeColors>()!;
     if (ref.read(tradingSessionProvider).readonly) {
-      ToastHost.show('Read-only account', 'Signed in with the investor password — trading is disabled.', accent: tc.loss);
+      ToastHost.show(iosText('Investor Account', 'Read-only account'), iosText('Connected with the investor password — trading is disabled.', 'Signed in with the investor password — trading is disabled.'), accent: tc.loss);
       return;
     }
     final accent = side == 'BUY' ? tc.buy : tc.sell;
@@ -138,7 +139,7 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
       final outcome = await submitOrder(
         (path, body) => api.post(path, body),
         req,
-        onSlow: () => ToastHost.show('Checking your order…', 'No answer yet — confirming with the server.', accent: accent),
+        onSlow: () => ToastHost.show(iosText('Checking order…', 'Checking your order…'), iosText('Waiting for the server to confirm the order.', 'No answer yet — confirming with the server.'), accent: accent),
       );
       switch (outcome) {
         case OrderPlaced(:final res):
@@ -162,11 +163,11 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
           ToastHost.show('$side $sym  ${vol.toStringAsFixed(2)}', 'Filled @ ${res['fillPrice'] ?? '—'}', accent: accent);
         case OrderNotPlaced(:final reason, :final timedOut):
           SoundService.instance.error();
-          ToastHost.show(timedOut ? 'Order failed — not placed' : 'Order rejected', reason, accent: tc.loss);
+          ToastHost.show(timedOut ? iosText('Order not placed', 'Order failed — not placed') : 'Order rejected', reason, accent: tc.loss);
         case OrderUnconfirmed():
           ref.read(positionsRefreshProvider).request();
           ref.read(pendingOrdersProvider.notifier).reload();
-          ToastHost.show('Order not confirmed', 'Connection problem — check your positions before trading again.', accent: tc.loss);
+          ToastHost.show('Order not confirmed', iosText('No connection — check your positions before trading again.', 'Connection problem — check your positions before trading again.'), accent: tc.loss);
       }
     } finally {
       if (mounted && !oneClick) setState(() => _busy = false);
@@ -206,10 +207,10 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
               borderRadius: BorderRadius.circular(8),
               border: Border.all(color: const Color(0x55E5484D)),
             ),
-            child: const Row(children: [
+            child: Row(children: [
               Icon(Icons.schedule_rounded, size: 16, color: Color(0xFFE5484D)),
               SizedBox(width: 8),
-              Expanded(child: Text('Market closed — trading resumes when the market opens.',
+              Expanded(child: Text(iosText('Market closed', 'Market closed — trading resumes when the market opens.'),
                   style: TextStyle(fontSize: 12.5))),
             ]),
           ),
@@ -230,7 +231,7 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
           ]),
         ),
         const SizedBox(height: 14),
-        Text('Volume (lots)', style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+        Text(iosText('Volume', 'Volume (lots)'), style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
         Row(children: [
           IconButton.filledTonal(onPressed: () => _setVolume(_volume - (spec?.lotStep ?? 0.01), spec), icon: const Icon(Icons.remove)),
           Expanded(child: TextField(
@@ -261,7 +262,7 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
             contentPadding: EdgeInsets.zero,
             value: _oneClick,
             onChanged: (v) => setState(() => _oneClick = v),
-            title: const Text('One-click trading'),
+            title: Text(iosText('One Click Trading', 'One-click trading')),
             secondary: const Icon(Icons.bolt_rounded),
           ),
         const SizedBox(height: 8),
@@ -317,7 +318,7 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
       if (riskMoney == null || riskMoney <= 0) {
         riskNote = _sizeMode == _SizeMode.riskPct ? 'Enter the % of your balance to risk.' : 'Enter the amount to risk.';
       } else if (sl == null || side == null) {
-        riskNote = 'Set a stop loss — the lot size is worked out from it.';
+        riskNote = iosText('Set a Stop Loss — the volume is calculated from it.', 'Set a stop loss — the lot size is worked out from it.');
       } else if (spec == null || fx == null || entry == null) {
         riskNote = 'Waiting for the price…';
       } else {
@@ -408,7 +409,7 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             decoration: InputDecoration(
               isDense: true,
-              labelText: _sizeMode == _SizeMode.riskPct ? 'Risk (% of balance)' : 'Risk amount',
+              labelText: _sizeMode == _SizeMode.riskPct ? iosText('Risk (% of Balance)', 'Risk (% of balance)') : iosText('Risk Amount', 'Risk amount'),
               suffixText: _sizeMode == _SizeMode.riskPct ? '%' : cur,
             ),
           ),
@@ -422,15 +423,15 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
         Row(children: [
           fig('Volume', vol.toStringAsFixed(2), key: const ValueKey('risk-volume')),
           fig('Margin', margin == null ? '—' : '≈ ${m(margin)}', key: const ValueKey('risk-margin')),
-          fig('Pip value', m(pip), key: const ValueKey('risk-pip')),
+          fig(iosText('Pip Value', 'Pip value'), m(pip), key: const ValueKey('risk-pip')),
           fig('Risk : Reward', rr == null ? '—' : '1 : ${rr.toStringAsFixed(rr >= 10 ? 0 : 1)}',
               color: rr == null ? null : (rr >= 1 ? tc.profit : tc.loss)),
         ]),
         if (atSl != null || atTp != null) ...[
           const SizedBox(height: 8),
           Row(children: [
-            fig('At stop loss', signed(atSl), color: atSl == null ? null : (atSl < 0 ? tc.loss : tc.profit), key: const ValueKey('risk-at-sl')),
-            fig('At take profit', signed(atTp), color: atTp == null ? null : (atTp < 0 ? tc.loss : tc.profit), key: const ValueKey('risk-at-tp')),
+            fig(iosText('At Stop Loss', 'At stop loss'), signed(atSl), color: atSl == null ? null : (atSl < 0 ? tc.loss : tc.profit), key: const ValueKey('risk-at-sl')),
+            fig(iosText('At Take Profit', 'At take profit'), signed(atTp), color: atTp == null ? null : (atTp < 0 ? tc.loss : tc.profit), key: const ValueKey('risk-at-tp')),
           ]),
         ],
         if (riskNote != null)

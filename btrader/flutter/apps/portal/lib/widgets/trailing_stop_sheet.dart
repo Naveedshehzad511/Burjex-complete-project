@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/order_submit.dart' show errorMessage;
+import 'ios_glass.dart';
 
 /// The smallest distance the server accepts for either setting, in points (trailing.rs MIN_PROTECT_POINTS).
 const kMinProtectPoints = 10;
@@ -11,8 +12,8 @@ const kMinProtectPoints = 10;
 /// "Trailing 200 pts · Break-even 100 pts", or "Off".
 String trailingSummary(Position p) {
   final parts = <String>[
-    if ((p.trailingPoints ?? 0) > 0) 'Trailing ${p.trailingPoints} pts',
-    if ((p.breakEvenPoints ?? 0) > 0) 'Break-even ${p.breakEvenPoints} pts',
+    if ((p.trailingPoints ?? 0) > 0) iosText('Trailing Stop ${p.trailingPoints} points', 'Trailing ${p.trailingPoints} pts'),
+    if ((p.breakEvenPoints ?? 0) > 0) iosText('Breakeven ${p.breakEvenPoints} points', 'Break-even ${p.breakEvenPoints} pts'),
   ];
   return parts.isEmpty ? 'Off' : parts.join(' · ');
 }
@@ -84,7 +85,7 @@ class _TrailingStopSheetState extends ConsumerState<TrailingStopSheet> {
   Future<void> _save() async {
     final tr = _trail ? _pts(_trailPts) : null;
     final be = _be ? _pts(_bePts) : null;
-    final problem = _check(_trail, tr, 'Trailing stop') ?? _check(_be, be, 'Break-even');
+    final problem = _check(_trail, tr, iosText('Trailing Stop', 'Trailing stop')) ?? _check(_be, be, iosText('Breakeven', 'Break-even'));
     if (problem != null) {
       setState(() => _error = problem);
       return;
@@ -104,7 +105,7 @@ class _TrailingStopSheetState extends ConsumerState<TrailingStopSheet> {
       if (!mounted) return;
       nav.pop();
       messenger?.showSnackBar(SnackBar(
-        content: Text(tr == null && be == null ? 'Trailing stop and break-even off' : 'Saved: the server now manages the stop loss'),
+        content: Text(tr == null && be == null ? iosText('Trailing Stop and Breakeven off', 'Trailing stop and break-even off') : iosText('Saved: the server now manages the Stop Loss', 'Saved: the server now manages the stop loss')),
       ));
     } catch (e) {
       if (mounted) setState(() => _error = errorMessage(e));
@@ -170,8 +171,8 @@ class _TrailingStopSheetState extends ConsumerState<TrailingStopSheet> {
           _row(
             switchKey: const Key('trailing-switch'),
             fieldKey: const Key('trailing-points'),
-            title: 'Trailing stop',
-            help: 'When the trade is this many points in profit, the stop loss follows the price at this distance.',
+            title: iosText('Trailing Stop', 'Trailing stop'),
+            help: iosText('When the position is this many points in profit, the Stop Loss follows the price at this distance.', 'When the trade is this many points in profit, the stop loss follows the price at this distance.'),
             on: _trail,
             onChanged: (v) => setState(() => _trail = v),
             ctl: _trailPts,
@@ -179,8 +180,8 @@ class _TrailingStopSheetState extends ConsumerState<TrailingStopSheet> {
           _row(
             switchKey: const Key('breakeven-switch'),
             fieldKey: const Key('breakeven-points'),
-            title: 'Break-even',
-            help: 'When the trade is this many points in profit, the stop loss moves to the open price.',
+            title: iosText('Breakeven', 'Break-even'),
+            help: iosText('When the position is this many points in profit, the Stop Loss moves to the open price.', 'When the trade is this many points in profit, the stop loss moves to the open price.'),
             on: _be,
             onChanged: (v) => setState(() => _be = v),
             ctl: _bePts,

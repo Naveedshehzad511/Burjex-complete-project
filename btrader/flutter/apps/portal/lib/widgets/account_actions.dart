@@ -6,6 +6,7 @@ import '../crm/crm.dart';
 import 'portal_ui.dart';
 import 'trade_toast.dart';
 import 'password_field.dart';
+import 'ios_glass.dart';
 
 /// The 3-dot menu of an account card on Home: change the trading password, the investor
 /// password, or the leverage of that account. Same rules as the CRM web portal (the app calls the
@@ -23,7 +24,7 @@ class AccountMenuButton extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     return PopupMenuButton<AccountAction>(
-      tooltip: 'Account settings',
+      tooltip: iosText('Account Settings', 'Account settings'),
       icon: child == null ? const Icon(Icons.more_vert) : null,
       padding: EdgeInsets.zero,
       child: child,
@@ -38,12 +39,12 @@ class AccountMenuButton extends ConsumerWidget {
         }
       },
       itemBuilder: (_) => [
-        const PopupMenuItem(value: AccountAction.tradingPassword, child: Text('Change trading password')),
-        const PopupMenuItem(value: AccountAction.investorPassword, child: Text('Change investor password')),
+        PopupMenuItem(value: AccountAction.tradingPassword, child: Text(iosText('Change Trading Password', 'Change trading password'))),
+        PopupMenuItem(value: AccountAction.investorPassword, child: Text(iosText('Change Investor Password', 'Change investor password'))),
         PopupMenuItem(
           value: AccountAction.leverage,
           enabled: account.tradingEnabled,
-          child: const Text('Change leverage'),
+          child: Text(iosText('Change Leverage', 'Change leverage')),
         ),
       ],
     );
@@ -264,7 +265,7 @@ class _ChangePasswordDialogState extends ConsumerState<ChangePasswordDialog> {
           style: navyButton(),
           child: _busy
               ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : Text(_codeSent ? 'Change password' : 'Send code'),
+              : Text(_codeSent ? iosText('Change Password', 'Change password') : iosText('Send Code', 'Send code')),
         ),
       ],
     );

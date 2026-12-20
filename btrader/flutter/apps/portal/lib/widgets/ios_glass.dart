@@ -15,6 +15,9 @@ import 'package:btrader_core/btrader_core.dart';
 /// Tests switch it with `debugDefaultTargetPlatformOverride`.
 bool get iosGlass => appIsIos;
 
+/// iPhone wording: [ios] is MT5's term / capitalisation, shown on iPhone only; Android and the website keep [other].
+String iosText(String ios, String other) => iosGlass ? ios : other;
+
 /// Lot size as shown on screen: MT5 iOS drops trailing zeros ("0.2", "1"); Android and web keep two decimals.
 String lotText(double v) {
   final t = v.toStringAsFixed(2);

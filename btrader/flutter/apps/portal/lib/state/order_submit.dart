@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:btrader_core/btrader_core.dart';
 import 'package:dio/dio.dart';
+import '../widgets/ios_glass.dart';
 
 /// How long an order may go unanswered before the app settles it with the server.
 const kOrderAnswerTimeout = Duration(seconds: 10);
@@ -92,10 +93,10 @@ Future<OrderOutcome> submitOrder(
       if (r is Map && r['found'] == true && r['order'] is Map) {
         final order = Map<String, dynamic>.from(r['order'] as Map);
         if (order['accepted'] == true) return OrderPlaced(order, late: true);
-        return const OrderNotPlaced('No answer reached the app in time, so the order was cancelled.', timedOut: true);
+        return OrderNotPlaced(iosText('Request timed out — the order was cancelled.', 'No answer reached the app in time, so the order was cancelled.'), timedOut: true);
       }
       if (r is Map && r['found'] == false) {
-        return const OrderNotPlaced('No answer reached the app in time, so the order was cancelled.', timedOut: true);
+        return OrderNotPlaced(iosText('Request timed out — the order was cancelled.', 'No answer reached the app in time, so the order was cancelled.'), timedOut: true);
       }
     } on DioException catch (e) {
       final status = e.response?.statusCode;
@@ -110,7 +111,7 @@ Future<OrderOutcome> submitOrder(
 OrderOutcome _fromReply(dynamic res) {
   if (res is Map && res['accepted'] == true) return OrderPlaced(Map<String, dynamic>.from(res));
   final reason = res is Map ? '${res['reason'] ?? ''}' : '';
-  return OrderNotPlaced(reason.isEmpty ? 'The order was rejected.' : reason);
+  return OrderNotPlaced(reason.isEmpty ? iosText('Order rejected.', 'The order was rejected.') : reason);
 }
 
 /// The server's message from an error reply, or a generic one.

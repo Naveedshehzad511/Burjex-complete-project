@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:btrader_core/btrader_core.dart';
 
 import '../state/live_figures.dart';
+import 'ios_glass.dart';
 
 /// Resolves the active account merged with the latest live snapshot (if any).
 final activeAccountProvider = Provider<Account?>((ref) {
@@ -72,13 +73,13 @@ class AccountPanel extends ConsumerWidget {
           Row(children: [
             cell('Balance', money(f?.available ?? a.availableBalance)),
             cell('Equity', money(equity)),
-            cell('Floating P/L', money(floating), color: plColor),
+            cell(iosText('Floating Profit', 'Floating P/L'), money(floating), color: plColor),
           ]),
           const SizedBox(height: 12),
           Row(children: [
             cell('Margin', money(a.margin)),
             cell('Free margin', money(freeMargin)),
-            cell('Margin level', '${marginLevel.toStringAsFixed(0)}%'),
+            cell(iosText('Margin Level', 'Margin level'), '${marginLevel.toStringAsFixed(0)}%'),
           ]),
           if (reserved > 0) ...[
             const SizedBox(height: 12),

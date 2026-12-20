@@ -75,6 +75,16 @@ void main() {
     }
   });
 
+  test('MT5 wording on iPhone only', () {
+    expect(iosText('Close Position', 'Close trade'), 'Close trade');
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      expect(iosText('Close Position', 'Close trade'), 'Close Position');
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
+  });
+
   testWidgets('iPhone, pending order only: currency title, three rows, no Positions bar, MT5 order row', (t) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     try {

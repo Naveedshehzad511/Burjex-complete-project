@@ -7,6 +7,7 @@ import '../session/sessions.dart';
 import 'portal_ui.dart';
 import 'password_field.dart';
 import 'package:btrader_core/btrader_core.dart';
+import 'ios_glass.dart';
 
 const _kInvestorBg = Color(0xFFFFF1E0);
 const _kInvestorFg = Color(0xFF9A5B00);
@@ -118,7 +119,7 @@ class _ManageAccountDialogState extends ConsumerState<_ManageAccountDialog> {
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 12),
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Manage account', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
+            Text(iosText('Manage Account', 'Manage account'), style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             Text('Sign in with a trading account ID to manage it here. Use the trading password for full access or the investor password for read-only.',
                 style: TextStyle(fontSize: 13, color: Theme.of(context).hintColor, height: 1.35)),
@@ -137,11 +138,11 @@ class _ManageAccountDialogState extends ConsumerState<_ManageAccountDialog> {
             ),
             if (_error != null) ...[const SizedBox(height: 12), ErrorBox(_error!)],
             const SizedBox(height: 16),
-            FilledButton(onPressed: _busy ? null : _login, style: navyButton(), child: Text(_busy ? 'Signing in…' : 'Login')),
+            FilledButton(onPressed: _busy ? null : _login, style: navyButton(), child: Text(_busy ? 'Signing in…' : iosText('Log In', 'Login'))),
             // The user's own accounts: one tap back to full trading access.
             if (own.isNotEmpty) ...[
               const SizedBox(height: 22),
-              Text('My accounts', style: TextStyle(fontSize: 16, fontWeight: appW800)),
+              Text(iosText('My Accounts', 'My accounts'), style: TextStyle(fontSize: 16, fontWeight: appW800)),
               const SizedBox(height: 8),
               for (final a in own)
                 Container(
@@ -166,7 +167,7 @@ class _ManageAccountDialogState extends ConsumerState<_ManageAccountDialog> {
             ],
             if (saved.isNotEmpty) ...[
               const SizedBox(height: 22),
-              Text('Saved accounts', style: TextStyle(fontSize: 16, fontWeight: appW800)),
+              Text(iosText('Saved Accounts', 'Saved accounts'), style: TextStyle(fontSize: 16, fontWeight: appW800)),
               const SizedBox(height: 8),
               for (final a in saved)
                 Container(
@@ -268,7 +269,7 @@ class ActiveAccountBar extends ConsumerWidget {
             height: 32,
             child: PopupMenuButton<String>(
               padding: EdgeInsets.zero,
-              tooltip: 'Switch account',
+              tooltip: iosText('Switch Account', 'Switch account'),
               icon: const Icon(Icons.swap_vert, size: 20),
               onSelected: (v) {
                 if (v == '__manage') {
@@ -280,7 +281,7 @@ class ActiveAccountBar extends ConsumerWidget {
               itemBuilder: (_) => [
                 for (final a in own.where((a) => a.tradingEnabled))
                   PopupMenuItem(value: a.login, child: Text('My account #${a.login} · ${a.isDemo ? 'Demo' : 'Real'}')),
-                const PopupMenuItem(value: '__manage', child: Text('Managed accounts…')),
+                PopupMenuItem(value: '__manage', child: Text(iosText('Managed Accounts…', 'Managed accounts…'))),
               ],
             ),
           ),
@@ -369,12 +370,12 @@ class _AccountMenuSheet extends ConsumerWidget {
                   if (name.isNotEmpty)
                     Text(name, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
                   Row(children: [
-                    Text(s.login == null ? 'No account open' : '#${s.login}',
+                    Text(s.login == null ? iosText('No Account Open', 'No account open') : '#${s.login}',
                         style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: name.isEmpty ? null : hint)),
                     if (s.readonly) const InvestorChip(),
                   ]),
                   if (kind != null) Text(kind, style: TextStyle(fontSize: 12.5, color: hint)),
-                  if (s.managed) Text('Managed account', style: TextStyle(fontSize: 12.5, color: hint)),
+                  if (s.managed) Text(iosText('Managed Account', 'Managed account'), style: TextStyle(fontSize: 12.5, color: hint)),
                 ]),
               ),
             ]),
@@ -406,7 +407,7 @@ class _AccountMenuSheet extends ConsumerWidget {
               showManageAccountDialog(context);
             },
             icon: const Icon(Icons.manage_accounts_outlined),
-            label: const Text('Manage accounts'),
+            label: Text(iosText('Manage Accounts', 'Manage accounts')),
           ),
         ]),
       ),

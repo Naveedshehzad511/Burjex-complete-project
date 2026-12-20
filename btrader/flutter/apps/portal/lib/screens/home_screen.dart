@@ -19,6 +19,7 @@ import '../widgets/market_movers.dart';
 import '../widgets/portal_drawer.dart';
 import '../state/crypto_policy.dart';
 import '../widgets/portal_ui.dart';
+import '../widgets/ios_glass.dart';
 
 const _kHideBalanceKey = 'bx_hide_balance';
 const _kHomeTabKey = 'bx_home_tab';
@@ -127,7 +128,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     trailing: Column(mainAxisSize: MainAxisSize.min, mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.end, children: [
                       Text(_hidden ? '••••' : '${_net(a.balance, _pendingOf(ref, a)).toStringAsFixed(2)} ${a.currency}', style: const TextStyle(fontWeight: FontWeight.w700)),
                       if (!_hidden && _pendingOf(ref, a) > 0)
-                        Text('Pending withdrawal ${_pendingOf(ref, a).toStringAsFixed(2)}', style: TextStyle(fontSize: 11, color: Theme.of(ctx).hintColor)),
+                        Text(iosText('Pending Withdrawal ${_pendingOf(ref, a).toStringAsFixed(2)}', 'Pending withdrawal ${_pendingOf(ref, a).toStringAsFixed(2)}'), style: TextStyle(fontSize: 11, color: Theme.of(ctx).hintColor)),
                     ]),
                     selected: a.isDemo == _demo && a.login == (_selected[_demo] ?? list.first.login),
                     onTap: () => Navigator.pop(ctx, a),
@@ -832,7 +833,7 @@ class _WalletCard extends ConsumerWidget {
               ]),
               if (!live) ...[
                 const SizedBox(height: 6),
-                Text(a.status.toUpperCase() == 'ACTIVE' ? 'Trading disabled' : 'Account ${a.status.toLowerCase()}',
+                Text(a.status.toUpperCase() == 'ACTIVE' ? iosText('Trading Disabled', 'Trading disabled') : 'Account ${a.status.toLowerCase()}',
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Color(0xFFF5A524), fontSize: 12, fontWeight: FontWeight.w700)),
               ],
               const SizedBox(height: 16),

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/order_submit.dart' show errorMessage;
 import '../state/price_alerts.dart';
+import 'ios_glass.dart';
 
 /// Opens the "Price alert" sheet for [s]: Bid or Ask, a price (starts at the current one), and the condition
 /// follows from it (over the price = "rises to", under = "falls to"). The server sends a push when it is reached.
@@ -176,7 +177,7 @@ class _PriceAlertSheetState extends ConsumerState<PriceAlertSheet> {
             key: const Key('price-alert-note'),
             controller: _note,
             maxLength: 120,
-            decoration: const InputDecoration(labelText: 'Note (optional)', isDense: true, border: OutlineInputBorder()),
+            decoration: InputDecoration(labelText: iosText('Comment (optional)', 'Note (optional)'), isDense: true, border: OutlineInputBorder()),
           ),
           if (_error != null) ...[
             Text(_error!, key: const Key('price-alert-error'), style: TextStyle(color: Theme.of(context).colorScheme.error)),
@@ -188,11 +189,12 @@ class _PriceAlertSheetState extends ConsumerState<PriceAlertSheet> {
             icon: _busy
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Icon(Icons.notifications_outlined),
-            label: const Text('Set alert'),
+            label: Text(iosText('Set Alert', 'Set alert')),
           ),
           const SizedBox(height: 6),
-          Text('You get a notification when the price is reached, even with the app closed. '
-              'An alert never opens or closes a trade.',
+          Text(
+              'You get a notification when the price is reached, even with the app closed. '
+              '${iosText('An alert never opens or closes a position.', 'An alert never opens or closes a trade.')}',
               style: TextStyle(fontSize: 11, color: faint)),
         ]),
       ),

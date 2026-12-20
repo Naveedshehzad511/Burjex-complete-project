@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:btrader_core/btrader_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
+import 'ios_glass.dart';
 
 /// What the chart's edit panel is working on.
 enum EditKind { draft, order, position }
@@ -149,7 +150,7 @@ class ChartEdit {
     if (hasEntry) {
       final en = entry;
       if (en == null || !(en > 0)) {
-        out['entry'] = 'Enter an entry price';
+        out['entry'] = iosText('Enter a price', 'Enter an entry price');
       } else if (q != null) {
         switch (typeApi.toUpperCase()) {
           case 'BUY_LIMIT':
@@ -216,7 +217,7 @@ class ChartEdit {
       }
     }
     if (isDraft && timeInForce == 'GTD' && expiresAt == null) {
-      out['expiresAt'] = 'Pick an expiration date/time';
+      out['expiresAt'] = iosText('Set the expiration', 'Pick an expiration date/time');
     }
     if (hasVolume) {
       final v = volume;
@@ -570,7 +571,7 @@ class _PendingPanelState extends State<PendingPanel> {
             _CircleIconButton(label: 'TP', color: tc.profit, filled: e.tp != null, onTap: widget.busy ? null : (e.tp == null ? widget.onAddTp : widget.onRemoveTp)),
             IconButton(
               key: const ValueKey('panel-toggle'),
-              tooltip: 'Expand order panel',
+              tooltip: iosText('Expand Order Panel', 'Expand order panel'),
               visualDensity: VisualDensity.compact,
               icon: Icon(Icons.keyboard_arrow_up_rounded, color: cs.primary),
               style: IconButton.styleFrom(side: BorderSide(color: cs.primary, width: 1.4), shape: const CircleBorder(), padding: EdgeInsets.zero, fixedSize: const Size(32, 32), minimumSize: const Size(32, 32)),
@@ -589,7 +590,7 @@ class _PendingPanelState extends State<PendingPanel> {
         const SizedBox(width: 8),
         IconButton(
           key: const ValueKey('panel-toggle'),
-          tooltip: 'Expand order panel',
+          tooltip: iosText('Expand Order Panel', 'Expand order panel'),
           visualDensity: VisualDensity.compact,
           icon: Icon(Icons.arrow_forward, color: cs.primary),
           onPressed: () => widget.onExpandedChanged?.call(true),
@@ -605,7 +606,7 @@ class _PendingPanelState extends State<PendingPanel> {
             Text(widget.symbolLabel, style: TextStyle(fontSize: 16, fontWeight: appW800, color: cs.primary)),
             IconButton(
               key: const ValueKey('panel-toggle'),
-              tooltip: expanded ? 'Collapse order panel' : 'Expand order panel',
+              tooltip: expanded ? iosText('Collapse Order Panel', 'Collapse order panel') : iosText('Expand Order Panel', 'Expand order panel'),
               visualDensity: VisualDensity.compact,
               icon: Icon(expanded ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up),
               onPressed: () => widget.onExpandedChanged?.call(!expanded),
@@ -754,12 +755,12 @@ class _PendingPanelState extends State<PendingPanel> {
     Widget priceSection() {
       if (!e.hasEntry) return const SizedBox.shrink();
       final isStop = e.typeApi.toUpperCase().contains('STOP');
-      final label = e.isStopLimit ? 'Stop price' : (isStop ? 'Stop price' : 'Entry price');
+      final label = e.isStopLimit ? iosText('Stop Price', 'Stop price') : (isStop ? iosText('Stop Price', 'Stop price') : iosText('Price', 'Entry price'));
       return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         priceBox(label, _entry, _fEntry, e.entry, (v) => e.entry = v, errs['entry']),
         if (e.isStopLimit) ...[
           const SizedBox(height: 10),
-          priceBox('Limit price', _limit, _fLimit, e.limit, (v) => e.limit = v, errs['limit']),
+          priceBox(iosText('Limit Price', 'Limit price'), _limit, _fLimit, e.limit, (v) => e.limit = v, errs['limit']),
         ],
       ]);
     }
@@ -775,12 +776,12 @@ class _PendingPanelState extends State<PendingPanel> {
         ]);
 
     final title = e.isMarket
-        ? 'Market order · ${widget.symbolLabel}'
+        ? iosText('Market Execution · ${widget.symbolLabel}', 'Market order · ${widget.symbolLabel}')
         : e.isDraft
-            ? 'New pending order · ${widget.symbolLabel}'
+            ? iosText('Pending Order · ${widget.symbolLabel}', 'New pending order · ${widget.symbolLabel}')
             : (e.isOrder ? '${e.typeLabel} · ${widget.symbolLabel}' : 'Position · ${widget.symbolLabel}');
     final valid = errs.isEmpty;
-    final placeLabel = e.isDraft ? 'Place ${e.typeLabel} ${(e.volume ?? 0).toStringAsFixed(2)}' : (e.isOrder ? 'Apply changes' : 'Apply');
+    final placeLabel = e.isDraft ? 'Place ${e.typeLabel} ${(e.volume ?? 0).toStringAsFixed(2)}' : (e.isOrder ? iosText('Apply Changes', 'Apply changes') : 'Apply');
 
     // Place / Apply — or, in Market mode, the Sell-by-Market / Buy-by-Market pair.
     // Visible in BOTH states: placing an order never requires expanding first.
@@ -816,7 +817,7 @@ class _PendingPanelState extends State<PendingPanel> {
             shape: const StadiumBorder(),
             textStyle: TextStyle(fontSize: 16, fontWeight: appW800),
           ),
-          child: Text(widget.busy ? 'Working…' : (widget.closePositionLabel ?? 'Close position')),
+          child: Text(widget.busy ? 'Working…' : (widget.closePositionLabel ?? iosText('Close Position', 'Close position'))),
         );
       }
       if (e.isOrder && _deleteMode) {
@@ -852,14 +853,14 @@ class _PendingPanelState extends State<PendingPanel> {
     Widget orderActionTabs() => SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(children: [
           _ModeTab(
             key: ValueKey(e.isPosition ? 'position-tab-close' : 'order-tab-delete'),
-            label: e.isPosition ? 'Close position' : 'Delete order',
+            label: e.isPosition ? iosText('Close Position', 'Close position') : 'Delete order',
             selected: _deleteMode,
             color: e.isPosition ? cs.primary : tc.loss,
             onTap: widget.busy ? null : () => setState(() { _deleteMode = true; _baseline = _sig(e); }),
           ),
           _ModeTab(
             key: ValueKey(e.isPosition ? 'position-tab-modify' : 'order-tab-modify'),
-            label: e.isPosition ? 'Modify position' : 'Modify order',
+            label: e.isPosition ? 'Modify position' : iosText('Modify Order', 'Modify order'),
             selected: !_deleteMode,
             color: cs.primary,
             onTap: widget.busy ? null : () => setState(() => _deleteMode = false),
@@ -923,7 +924,7 @@ class _PendingPanelState extends State<PendingPanel> {
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(6)),
                     suffixIcon: const Icon(Icons.calendar_today_outlined, size: 18),
                   ),
-                  child: Text(e.expiresAt == null ? 'Pick a date and time' : '${e.expiresAt}'.substring(0, 16)),
+                  child: Text(e.expiresAt == null ? iosText('Set date and time', 'Pick a date and time') : '${e.expiresAt}'.substring(0, 16)),
                 ),
               ),
             ],

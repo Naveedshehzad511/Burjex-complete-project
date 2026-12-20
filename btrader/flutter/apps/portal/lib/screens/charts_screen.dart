@@ -242,8 +242,8 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
 
   void _toastReadonly() {
     final tc = Theme.of(context).extension<TradeColors>()!;
-    ToastHost.show('Read-only account',
-        'Signed in with the investor password — trading is disabled.',
+    ToastHost.show(iosText('Investor Account', 'Read-only account'),
+        iosText('Connected with the investor password — trading is disabled.', 'Signed in with the investor password — trading is disabled.'),
         accent: tc.loss);
   }
 
@@ -264,7 +264,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       return;
     }
     if (!ref.read(symbolFeedLiveProvider(_symbol))) {
-      ToastHost.show('No live price', 'Trading is paused until the feed updates.', accent: tc.loss);
+      ToastHost.show(iosText('Off Quotes', 'No live price'), iosText('Waiting for prices.', 'Trading is paused until the feed updates.'), accent: tc.loss);
       return;
     }
     final q = _shownQuote();
@@ -278,7 +278,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     if (m != null) {
       final err = _marketProtectiveError(side, q, sl, tp);
       if (err != null) {
-        ToastHost.show('Check SL / TP', err, accent: tc.loss);
+        ToastHost.show(iosText('Invalid Stop Loss / Take Profit', 'Check SL / TP'), err, accent: tc.loss);
         return;
       }
     }
@@ -306,18 +306,18 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       final outcome = await submitOrder(
         (path, body) => api.post(path, body),
         req,
-        onSlow: () => ToastHost.show('Checking your order…', 'No answer yet — confirming with the server.',
+        onSlow: () => ToastHost.show(iosText('Checking order…', 'Checking your order…'), iosText('Waiting for the server to confirm the order.', 'No answer yet — confirming with the server.'),
             accent: side == 'BUY' ? tc.buy : tc.sell),
       );
       if (outcome is OrderUnconfirmed) {
         positionsRefresh.request();
-        ToastHost.show('Order not confirmed', 'Connection problem — check your positions before trading again.',
+        ToastHost.show('Order not confirmed', iosText('No connection — check your positions before trading again.', 'Connection problem — check your positions before trading again.'),
             accent: tc.loss);
         return;
       }
       if (outcome is OrderNotPlaced) {
         SoundService.instance.error();
-        ToastHost.show(outcome.timedOut ? 'Order failed — not placed' : 'Order rejected', outcome.reason,
+        ToastHost.show(outcome.timedOut ? iosText('Order not placed', 'Order failed — not placed') : 'Order rejected', outcome.reason,
             accent: tc.loss);
         return;
       }
@@ -432,7 +432,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     final prices = _defaultPrices(mode);
     if (prices == null && !mode.isMarket) {
       final tc = Theme.of(context).extension<TradeColors>()!;
-      ToastHost.show('No live price', 'Waiting for a price on this symbol.',
+      ToastHost.show(iosText('Off Quotes', 'No live price'), 'Waiting for a price on this symbol.',
           accent: tc.loss);
       return;
     }
@@ -733,7 +733,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
         if (outcome is OrderUnconfirmed) {
           ref.read(pendingOrdersProvider.notifier).reload();
           if (mounted)
-            setState(() => _serverError = 'Connection problem — the order could not be confirmed. Check your orders before placing it again.');
+            setState(() => _serverError = iosText('No connection — the order could not be confirmed. Check your orders before placing it again.', 'Connection problem — the order could not be confirmed. Check your orders before placing it again.'));
           return;
         }
         if (outcome is OrderNotPlaced) {
@@ -812,7 +812,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     final block = orderBlockFor(ref.read, p.symbol);
     if (block != null) {
       SoundService.instance.error();
-      ToastHost.show('Could not close', block, accent: tc.loss);
+      ToastHost.show(iosText('Position not closed', 'Could not close'), block, accent: tc.loss);
       return;
     }
     setState(() {
@@ -821,12 +821,12 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     });
     final closes = ref.read(positionClosesProvider);
     Object? res;
-    var failure = 'Close failed';
+    var failure = iosText('Close position failed', 'Close failed');
     try {
       res = await ref.read(apiClientProvider).post('/positions/${p.id}/close', {});
     } catch (err) {
       res = null;
-      failure = apiErrorMessage(err, fallback: 'Close failed');
+      failure = apiErrorMessage(err, fallback: iosText('Close position failed', 'Close failed'));
     }
     if (!mounted) return;
     if (closes.applyCloseResponse(res, id: p.id, openVolume: p.volume, requestedVolume: null)) {
@@ -837,7 +837,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       });
     } else {
       SoundService.instance.error();
-      ToastHost.show('Close failed', failure, accent: tc.loss);
+      ToastHost.show(iosText('Close position failed', 'Close failed'), failure, accent: tc.loss);
       setState(() {
         _applying = false;
         _serverError = failure;
@@ -852,7 +852,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     final block = orderBlockFor(ref.read, _symbol);
     if (block != null) {
       SoundService.instance.error();
-      ToastHost.show('Could not cancel', block, accent: tc.loss);
+      ToastHost.show(iosText('Order not deleted', 'Could not cancel'), block, accent: tc.loss);
       return;
     }
     setState(() {
@@ -863,7 +863,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       await ref.read(apiClientProvider).delete('/orders/${e.id}');
       SoundService.instance.orderCancelled();
       ref.read(pendingOrdersProvider.notifier).removeLocal(e.id!);
-      if (ref.read(chartSettingsProvider).tradeNotifications) ToastHost.show('Order cancelled', e.typeLabel, accent: tc.profit);
+      if (ref.read(chartSettingsProvider).tradeNotifications) ToastHost.show(iosText('Order deleted', 'Order cancelled'), e.typeLabel, accent: tc.profit);
       if (mounted) setState(() => _edit = null);
     } catch (err) {
       final msg = _errMessage(err);
@@ -1383,7 +1383,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
           list != null &&
           !list.any((o) => o.id == e.id)) {
         setState(() => _edit = null);
-        ToastHost.show('Order no longer pending', e.typeLabel,
+        ToastHost.show(iosText('Order is no longer pending', 'Order no longer pending'), e.typeLabel,
             accent: Theme.of(context).extension<TradeColors>()!.profit);
       }
     });
@@ -1526,7 +1526,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
               }),
             ),
             child: const Mt5ObjectsIcon(key: ValueKey('mt5-objects-icon'), size: 19, color: iosInk))
-        : tool(Icons.timeline, 'Chart type', () => _showChartSettings(context), active: _type != ChartType.candles);
+        : tool(Icons.timeline, iosText('Chart Type', 'Chart type'), () => _showChartSettings(context), active: _type != ChartType.candles);
     final Widget tfBtn = TextButton(
       key: const ValueKey('tf-current'),
       onPressed: () => setState(() => _tfStripOpen = true),
@@ -1540,10 +1540,10 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
               : TextStyle(fontSize: 15 * uiK, fontWeight: appW800, color: cs.onSurface)),
     );
     // iPhone: the same MT5 red / blue order mark and Buy / Sell panel switch as Android / web (no highlight).
-    final Widget orderBtn = tool(Icons.pending_actions_outlined, draftOpen ? 'Close order panel' : 'New order', _toggleOrderPanel,
+    final Widget orderBtn = tool(Icons.pending_actions_outlined, draftOpen ? iosText('Close Order Panel', 'Close order panel') : iosText('New Order', 'New order'), _toggleOrderPanel,
         child: Mt5OrderIcon(key: const ValueKey('mt5-order-icon'), size: toolIcon * 0.82, sell: tc.sell, buy: tc.buy));
     final Widget panelBtn = tool(trade.panelVisible ? Icons.toggle_on : Icons.toggle_off_outlined,
-        trade.panelVisible ? 'Hide Buy / Sell' : 'Show Buy / Sell', () => ref.read(chartTradeProvider.notifier).togglePanel(),
+        trade.panelVisible ? iosText('Hide One Click Trading', 'Hide Buy / Sell') : iosText('One Click Trading', 'Show Buy / Sell'), () => ref.read(chartTradeProvider.notifier).togglePanel(),
         child: Mt5TradePanelIcon(
             key: const ValueKey('mt5-panel-icon'), size: toolIcon * 0.92 * iosBig, sell: tc.sell, buy: tc.buy, on: trade.panelVisible));
 
@@ -1712,7 +1712,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                               child: const Icon(Icons.functions))),
                       // Chart type (Candlesticks / Line chart). The drawing tools live on the round menu
                       // (tap the chart), so they are no longer offered from here.
-                      tool(Icons.timeline, 'Chart type', () => _showChartSettings(context),
+                      tool(Icons.timeline, iosText('Chart Type', 'Chart type'), () => _showChartSettings(context),
                           active: _type != ChartType.candles),
                       TextButton(
                         key: const ValueKey('tf-current'),
@@ -1730,7 +1730,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                       // MT5's red / blue order mark (Android / web). Same action as before.
                       tool(
                           Icons.pending_actions_outlined,
-                          draftOpen ? 'Close order panel' : 'New order',
+                          draftOpen ? iosText('Close Order Panel', 'Close order panel') : iosText('New Order', 'New order'),
                           _toggleOrderPanel,
                           // No highlight behind it, as on MT5.
                           child: Mt5OrderIcon(key: const ValueKey('mt5-order-icon'), size: toolIcon * 0.82, sell: tc.sell, buy: tc.buy)),
@@ -1739,8 +1739,8 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                               ? Icons.toggle_on
                               : Icons.toggle_off_outlined,
                           trade.panelVisible
-                              ? 'Hide Buy / Sell'
-                              : 'Show Buy / Sell',
+                              ? iosText('Hide One Click Trading', 'Hide Buy / Sell')
+                              : iosText('One Click Trading', 'Show Buy / Sell'),
                           () => ref
                               .read(chartTradeProvider.notifier)
                               .togglePanel(),
@@ -1794,7 +1794,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             child: Row(children: [
               _StepIcon(
                   icon: Icons.expand_more,
-                  tooltip: 'Decrease volume',
+                  tooltip: iosText('Decrease Volume', 'Decrease volume'),
                   onTap: () => stepLot(-lotStep)),
               Expanded(
                 child: TextField(
@@ -1839,7 +1839,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
               ),
               _StepIcon(
                   icon: Icons.expand_less,
-                  tooltip: 'Increase volume',
+                  tooltip: iosText('Increase Volume', 'Increase volume'),
                   onTap: () => stepLot(lotStep)),
             ]),
           ),
@@ -1889,7 +1889,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       return series.when(
           loading: () =>
               const Center(child: CircularProgressIndicator(strokeWidth: 2)),
-          error: (e, _) => LoadErrorView(e, title: 'Chart unavailable', onRetry: () => ref.invalidate(candlesProvider(req))),
+          error: (e, _) => LoadErrorView(e, title: iosText('Chart Unavailable', 'Chart unavailable'), onRetry: () => ref.invalidate(candlesProvider(req))),
           data: (candles) {
             if (candles.isEmpty)
               return const Center(child: Text('No data for this symbol yet.'));
@@ -2379,11 +2379,11 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             row('Direction', t.isBuy ? 'Buy' : 'Sell', color: t.isBuy ? tc.buy : tc.sell),
             row('Symbol', t.symbol),
             row('Volume', t.volume.toStringAsFixed(2)),
-            row('Entry price', price(t.openPrice, t.digits)),
-            row('Entry time', when(t.openTime)),
-            row('Exit price', price(t.closePrice, t.digits)),
-            row('Exit time', when(t.closeTime)),
-            row('Profit / loss', '${t.profit >= 0 ? '+' : '-'}${t.profit.abs().toStringAsFixed(2)} $cur', color: plColor),
+            row(iosText('Open Price', 'Entry price'), price(t.openPrice, t.digits)),
+            row(iosText('Open Time', 'Entry time'), when(t.openTime)),
+            row(iosText('Close Price', 'Exit price'), price(t.closePrice, t.digits)),
+            row(iosText('Close Time', 'Exit time'), when(t.closeTime)),
+            row(iosText('Profit', 'Profit / loss'), '${t.profit >= 0 ? '+' : '-'}${t.profit.abs().toStringAsFixed(2)} $cur', color: plColor),
             if (t.ticket != null) row('Ticket', '#${t.ticket!.length > 8 ? t.ticket!.substring(0, 8) : t.ticket}'),
           ]),
         ),
@@ -2739,10 +2739,10 @@ class _SymbolPickerState extends State<_SymbolPicker> {
               16, 0, 16, 8 + MediaQuery.of(context).viewInsets.bottom * 0),
           child: TextField(
             autofocus: false,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
                 isDense: true,
                 prefixIcon: Icon(Icons.search),
-                hintText: 'Search symbol'),
+                hintText: iosText('Search Symbol', 'Search symbol')),
             onChanged: (v) => setState(() => _q = v),
           ),
         ),

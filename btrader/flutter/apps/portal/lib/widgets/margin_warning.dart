@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../state/crypto_policy.dart';
+import 'ios_glass.dart';
 
 /// How close an account is to its margin call / stop-out, from the account's own levels (the engine's).
 enum MarginRisk { none, near, call }
@@ -71,10 +72,10 @@ class _MarginWarningBannerState extends State<MarginWarningBanner> {
     final bg = call ? const Color(0x1AE5484D) : const Color(0x1FF5B301);
     final border = call ? const Color(0x66E5484D) : const Color(0x99F5B301);
     final level = marginLevel.toStringAsFixed(marginLevel < 1000 ? 1 : 0);
-    final title = call ? 'Margin call — margin level $level%' : 'Margin level $level% — close to margin call';
+    final title = call ? iosText('Margin Call — Margin Level $level%', 'Margin call — margin level $level%') : iosText('Margin Level $level% — close to Margin Call', 'Margin level $level% — close to margin call');
     // The iPhone app carries no deposit wording or button (App Store 3.2.2, see crypto_policy.dart).
     final advice = hideFunding ? 'Close or reduce positions to free margin.' : 'Add funds or reduce positions to free margin.';
-    final body = 'Margin call at $callLevel%. At $stopOutLevel% positions are closed automatically (stop-out). $advice';
+    final body = iosText('Margin Call at $callLevel%. At $stopOutLevel% positions are closed automatically (Stop Out). $advice', 'Margin call at $callLevel%. At $stopOutLevel% positions are closed automatically (stop-out). $advice');
     return Container(
       key: const ValueKey('margin-warning'),
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 2),

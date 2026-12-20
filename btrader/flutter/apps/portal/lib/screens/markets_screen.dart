@@ -11,6 +11,7 @@ import '../widgets/big_figure_price.dart';
 import '../widgets/price_alert_sheet.dart';
 import '../state/price_alerts.dart';
 import 'price_alerts_screen.dart';
+import '../widgets/ios_glass.dart';
 
 /// MT5-style Quotes watchlist. Pure quotes — add/remove pairs with +/swipe, and
 /// tap a pair for the New Order / Chart / Properties menu (no page navigation).
@@ -48,7 +49,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
     if (symbols.hasError && list == null) {
       return Scaffold(
         appBar: AppBar(title: const Text('Quotes')),
-        body: LoadErrorView(symbols.error!, title: 'Could not load the quotes', onRetry: () => ref.invalidate(symbolsProvider)),
+        body: LoadErrorView(symbols.error!, title: iosText('Could not load quotes', 'Could not load the quotes'), onRetry: () => ref.invalidate(symbolsProvider)),
       );
     }
     if (list == null) {
@@ -95,12 +96,12 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
         actions: [
           IconButton(
             key: const Key('quotes-alerts'),
-            tooltip: 'Price alerts',
+            tooltip: iosText('Price Alerts', 'Price alerts'),
             icon: const Icon(Icons.notifications_none_rounded),
             onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PriceAlertsScreen())),
           ),
           IconButton(
-            tooltip: 'Add symbols',
+            tooltip: iosText('Add Symbol', 'Add symbols'),
             icon: const Icon(Icons.add),
             onPressed: () => _manageSheet(context, ref, list, filteredWatch, allCodes),
           ),
@@ -184,7 +185,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
           ListTile(
             key: const Key('quote-menu-alert'),
             leading: const Icon(Icons.notifications_none_rounded),
-            title: const Text('Price alert'),
+            title: Text(iosText('Price Alert', 'Price alert')),
             onTap: () {
               Navigator.pop(ctx);
               showPriceAlertSheet(context, s);
@@ -200,7 +201,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
           ),
           ListTile(
             leading: const Icon(Icons.delete_outline, color: Color(0xFFE5484D)),
-            title: const Text('Remove from Quotes', style: TextStyle(color: Color(0xFFE5484D))),
+            title: Text(iosText('Hide Symbol', 'Remove from Quotes'), style: TextStyle(color: Color(0xFFE5484D))),
             onTap: () {
               Navigator.pop(ctx);
               ref.read(watchlistProvider.notifier).remove(s.symbol, allCodes);
@@ -225,13 +226,13 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
         title: Text('${s.displaySymbol} — Properties'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           row('Description', s.description ?? '—'),
-          row('Class', s.klass),
+          row(iosText('Category', 'Class'), s.klass),
           row('Digits', '${s.digits}'),
-          row('Client symbol', s.displaySymbol),
+          row(iosText('Symbol', 'Client symbol'), s.displaySymbol),
           for (final (k, v) in s.pricingRows()) row(k, v),
-          row('Min lot', '${s.minLot}'),
-          row('Max lot', '${s.maxLot}'),
-          row('Lot step', '${s.lotStep}'),
+          row(iosText('Minimal Volume', 'Min lot'), '${s.minLot}'),
+          row(iosText('Maximal Volume', 'Max lot'), '${s.maxLot}'),
+          row(iosText('Volume Step', 'Lot step'), '${s.lotStep}'),
         ]),
         actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close'))],
       ),
@@ -302,9 +303,9 @@ class _Empty extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
-          Text('No pairs in your watchlist', style: TextStyle(color: Theme.of(context).hintColor)),
+          Text(iosText('No symbols in Quotes', 'No pairs in your watchlist'), style: TextStyle(color: Theme.of(context).hintColor)),
           const SizedBox(height: 12),
-          FilledButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: const Text('Add symbols')),
+          FilledButton.icon(onPressed: onAdd, icon: const Icon(Icons.add), label: Text(iosText('Add Symbol', 'Add symbols'))),
         ]),
       );
 }
