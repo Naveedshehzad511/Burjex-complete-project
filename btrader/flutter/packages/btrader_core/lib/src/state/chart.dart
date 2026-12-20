@@ -1358,13 +1358,36 @@ final liveCandlesProvider = Provider.autoDispose.family<AsyncValue<List<Candle>>
   ref.onDispose(timer.cancel);
 
   final liveSince = _inServerSec(ref.watch(socketLiveSinceProvider));
-  final usable = _pushedInStep(history, pushed, req.tf, offset, verifiedAt, liveSinceSec: liveSince);
+  final key = ServerCandlesNotifier.seriesKey(req.symbol, req.tf.api);
+  final settled = dropSettledPartials(history, pushed, ref.read(serverCandlesProvider.notifier).unfinished(key), req.tf, verifiedAt);
+  final usable = _pushedInStep(history, settled, req.tf, offset, verifiedAt, liveSinceSec: liveSince);
   // The forming bar of a history fetched during this very bucket is the server's own (its store, seconds old): it stays
   // until the live one arrives, so a page refresh / reopened app shows the current candle as soon as the history is in,
   // not only once the socket has reconnected. A saved copy's forming bar (not fetched this bucket) is still left out.
   final storedFormingIsFresh = current != null && verifiedAt >= current;
   return AsyncValue.data(serverAuthoritativeSeries(history, usable, currentBucket: storedFormingIsFresh ? null : current));
 });
+
+/// [pushed] without the bars that are only a snapshot of a bar still forming ([unfinished]: their closing push never came,
+/// e.g. the app was in the background as they closed) once [history] holds the finished bar: fetched at [verifiedAtSec],
+/// after the bar ended and reached the server's store. Such a snapshot used to win over the stored bar, so the bar on screen
+/// stopped where the app went away and the next bar opened at the real price - a step ("gap") at every reopen.
+///
+/// The bar forming now, and any bar the history was fetched too early to hold finished, keep their pushed values. Returns
+/// [pushed] itself (the same instance) when nothing is dropped.
+Map<int, Candle>? dropSettledPartials(
+    List<Candle> history, Map<int, Candle>? pushed, Set<int> unfinished, Timeframe tf, int verifiedAtSec) {
+  if (pushed == null || pushed.isEmpty || unfinished.isEmpty || history.isEmpty) return pushed;
+  List<int>? drop;
+  for (final t in unfinished) {
+    if (!pushed.containsKey(t)) continue;
+    if (t + tf.seconds + _kStoreLagSec > verifiedAtSec) continue; // fetched before it was final in the store
+    if (_indexOfTime(history, t) < 0) continue; // nothing better to show yet
+    (drop ??= []).add(t);
+  }
+  if (drop == null) return pushed;
+  return {for (final e in pushed.entries) if (!drop.contains(e.key)) e.key: e.value};
+}
 
 Candle? _candleAt(List<Candle> sorted, int t) {
   final i = _indexOfTime(sorted, t);

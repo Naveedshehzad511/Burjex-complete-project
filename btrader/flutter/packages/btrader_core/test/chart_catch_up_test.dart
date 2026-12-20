@@ -98,6 +98,51 @@ void main() {
 
   Future<void> settle([int ms = 400]) => Future<void>.delayed(Duration(milliseconds: ms));
 
+  group('a bar that closed while the app was away', () {
+    test('its unfinished live snapshot gives way to the stored bar: no step at the reopen point', () async {
+      final api = _Gateway(oldest: nowB - 86400, newest: nowB - 3 * _step);
+      final c = make(api);
+      await c.read(candlesProvider(_req).future);
+      liveNow(c);
+      // The app was on screen during nowB-2: the last push before it went to the background caught the bar mid-way.
+      final away = nowB - 2 * _step;
+      c.read(serverCandlesProvider.notifier).upsert(_sym, Timeframe.m1.api, Candle(t: away, o: 4000, h: 4000, l: 3950, c: 3950, v: 1));
+      expect(shown(c).firstWhere((k) => k.t == away).c, 3950, reason: 'nothing better known yet: the snapshot is shown');
+      // Back again: the server has stored the finished bar (closes at 4000, like the next bar opens).
+      api.newest = nowB - _step;
+      c.read(chartResumeEpochProvider.notifier).state++;
+      await settle();
+      final bar = shown(c).firstWhere((k) => k.t == away);
+      expect(bar.c, 4000, reason: 'the finished bar from the server, not the snapshot');
+      expect(shown(c).last.c, 4005, reason: 'the bar forming now still comes from the live feed');
+      expectContinuous(shown(c));
+    });
+  });
+
+  group('dropSettledPartials', () {
+    List<Candle> hist() => [_bar(nowB - 2 * _step), _bar(nowB - _step)];
+    test('drops only an unfinished snapshot the history holds finished', () {
+      final pushed = {nowB - 2 * _step: _bar(nowB - 2 * _step, 1), nowB - _step: _bar(nowB - _step, 2), nowB: _bar(nowB, 3)};
+      final out = dropSettledPartials(hist(), pushed, {nowB - 2 * _step, nowB}, Timeframe.m1, nowB + 30)!;
+      expect(out.keys.toSet(), {nowB - _step, nowB}, reason: 'closed push kept; forming bar kept');
+    });
+    test('keeps the snapshot while the history may predate the finished bar', () {
+      final pushed = {nowB - _step: _bar(nowB - _step, 2)};
+      expect(identical(dropSettledPartials(hist(), pushed, {nowB - _step}, Timeframe.m1, nowB + 5), pushed), isTrue);
+    });
+    test('keeps the snapshot when the history does not have the bar', () {
+      final pushed = {nowB + _step: _bar(nowB + _step, 2)};
+      expect(identical(dropSettledPartials(hist(), pushed, {nowB + _step}, Timeframe.m1, nowB + 600), pushed), isTrue);
+    });
+    test('a closing push clears the unfinished mark', () {
+      final n = ServerCandlesNotifier();
+      n.upsert(_sym, '1m', _bar(nowB));
+      expect(n.unfinished(ServerCandlesNotifier.seriesKey(_sym, '1m')), {nowB});
+      n.upsert(_sym, '1m', _bar(nowB), closed: true);
+      expect(n.unfinished(ServerCandlesNotifier.seriesKey(_sym, '1m')), isEmpty);
+    });
+  });
+
   group('a page refresh / the app reopened a moment later', () {
     test('the current candle is there as soon as the history is, before the socket has reconnected', () async {
       savedOnDisk(nowB - _step); // saved a minute ago

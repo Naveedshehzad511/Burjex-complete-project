@@ -164,8 +164,8 @@ final marketSocketProvider = Provider<MarketSocket?>((ref) {
       case TickFrame(:final tick):
         ref.read(quotesProvider.notifier).set(tick);
         ref.read(dayStatsProvider.notifier).update(tick);
-      case CandleFrame(:final candle, :final symbol, :final tf):
-        ref.read(serverCandlesProvider.notifier).upsert(symbol, tf, candle);
+      case CandleFrame(:final candle, :final symbol, :final tf, :final kind):
+        ref.read(serverCandlesProvider.notifier).upsert(symbol, tf, candle, closed: kind == 'closed');
       case AccountFrame(:final data):
         ref.read(liveAccountProvider.notifier).set(data);
       case PositionFrame(:final data):
@@ -861,16 +861,32 @@ class ServerCandlesNotifier extends StateNotifier<Map<String, Map<int, Candle>>>
 
   static String seriesKey(String symbol, String tf) => '$symbol|$tf';
 
-  void upsert(String symbol, String tf, Candle candle) {
+  /// Per series, the bars whose last push was not their closing one: a snapshot taken while the bar was still forming.
+  /// When the app was in the background (or the socket was down) as such a bar closed, its closing push never came and the
+  /// snapshot is all this store holds - an unfinished bar that must not stand in for the finished one the server stored
+  /// (see [dropSettledPartials]).
+  final Map<String, Set<int>> _unfinished = {};
+
+  /// Times of the bars of [key] last pushed unfinished.
+  Set<int> unfinished(String key) => _unfinished[key] ?? const {};
+
+  void upsert(String symbol, String tf, Candle candle, {bool closed = false}) {
     if (symbol.isEmpty || tf.isEmpty) return;
     final key = seriesKey(symbol, tf);
     final series = {...?state[key]};
     series[candle.t] = candle;
+    final open = _unfinished.putIfAbsent(key, () => <int>{});
+    if (closed) {
+      open.remove(candle.t);
+    } else {
+      open.add(candle.t);
+    }
 
     if (series.length > _maxPerSeries) {
       final cutoff = series.keys.toList()..sort();
       for (final t in cutoff.take(series.length - _maxPerSeries)) {
         series.remove(t);
+        open.remove(t);
       }
     }
     state = {...state, key: series};
@@ -885,6 +901,7 @@ class ServerCandlesNotifier extends StateNotifier<Map<String, Map<int, Candle>>>
   }
 
   void clearSymbol(String symbol) {
+    _unfinished.removeWhere((k, _) => k.startsWith('$symbol|'));
     state = {
       for (final e in state.entries)
         if (!e.key.startsWith('$symbol|')) e.key: e.value,
