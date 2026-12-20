@@ -53,6 +53,7 @@ flutter:
   assets:
     - assets/sounds/
     - assets/branding/
+    - assets/landing/
     - assets/symbols/flags/
     - assets/symbols/crypto/
   # Roboto Condensed (variable, wght 100-900, google/fonts, SIL OFL 1.1 - see assets/fonts/RobotoCondensed-OFL.txt):

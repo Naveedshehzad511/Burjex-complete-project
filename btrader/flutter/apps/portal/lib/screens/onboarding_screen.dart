@@ -177,7 +177,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           child: LayoutBuilder(builder: (context, c) {
             // Brand bar, headline and buttons have fixed heights; the hero takes the rest (never
             // less than 220), and the page scrolls on a very short window instead of overflowing.
-            const barH = 56.0, headlineH = 86.0;
+            const barH = 56.0, headlineH = 64.0;
             final buttonsH = showApple ? 300.0 : 240.0;
             final heroH = math.max(220.0, c.maxHeight - barH - headlineH - buttonsH);
             return SingleChildScrollView(
@@ -189,29 +189,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     child: Padding(
                       padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
                       child: Row(children: [
-                        Container(
-                          key: const ValueKey('landing-hero-logo'),
-                          width: 34,
-                          height: 34,
-                          padding: const EdgeInsets.all(5),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(9),
-                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 2))],
-                          ),
-                          child: Image.asset('assets/branding/logo_mark.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox()),
-                        ),
-                        const SizedBox(width: 10),
-                        const Flexible(
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Text('BURJEX PRIME',
-                                key: ValueKey('landing-hero-title'),
-                                maxLines: 1,
-                                style: TextStyle(fontFamily: kAppFontFamily, color: _kPrimary, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 2.5)),
-                          ),
-                        ),
-                        const Spacer(),
+                        const Expanded(child: Align(alignment: Alignment.centerLeft, child: LandingBrand(color: _kPrimary))),
                         IconButton(
                           key: const ValueKey('landing-help'),
                           tooltip: 'Help',
@@ -222,24 +200,18 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                     ),
                   ),
                   SizedBox(height: heroH, width: double.infinity, child: const LandingHero(key: ValueKey('landing-hero'))),
-                  SizedBox(
+                  const SizedBox(
                     height: headlineH,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      padding: EdgeInsets.symmetric(horizontal: 20),
                       child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                        // One line each, shrunk on a narrow phone rather than wrapping out of the box.
-                        const FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: Text('Smart Trading Starts Here',
-                              maxLines: 1,
-                              style: TextStyle(fontFamily: kAppFontFamily, color: _kInk, fontSize: 25, fontWeight: FontWeight.w800, height: 1.15)),
-                        ),
-                        const SizedBox(height: 6),
+                        // One line, shrunk on a narrow phone rather than wrapping out of the box.
                         FittedBox(
                           fit: BoxFit.scaleDown,
-                          child: Text('Forex  ·  Metals  ·  Crypto  ·  Indices',
+                          child: Text('Zero Spreads – Instant Withdrawal',
+                              key: ValueKey('landing-tagline'),
                               maxLines: 1,
-                              style: TextStyle(fontFamily: kAppFontFamily, color: Colors.grey.shade600, fontSize: 14, letterSpacing: 0.4)),
+                              style: TextStyle(fontFamily: kAppFontFamily, color: _kInk, fontSize: 23, fontWeight: FontWeight.w800, height: 1.15)),
                         ),
                       ]),
                     ),
