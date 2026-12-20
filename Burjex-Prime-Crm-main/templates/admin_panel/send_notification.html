@@ -1,0 +1,95 @@
+{% extends "admin_panel/base.html" %}
+{% block title %}Send Notification{% endblock %}
+{% block admin_content %}
+<div class="max-w-5xl mx-auto space-y-5">
+  <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+    <h1 class="text-xl font-semibold">Send Notification</h1>
+    <p class="text-sm text-slate-600 mt-1">
+      The client sees it in the app's and the portal's notification list and, on a phone with the app installed,
+      as a push notification. Deposit / withdrawal approved or rejected and price alerts are sent automatically.
+    </p>
+    <p class="text-sm text-slate-500 mt-2">
+      Active clients: <b>{{ client_count }}</b> &middot; with the app (can get push): <b>{{ app_count }}</b>
+    </p>
+  </div>
+
+  <form method="post" class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4 text-sm"
+        id="sendNotificationForm">
+    {% csrf_token %}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="block mb-1 font-medium">Type</label>
+        <select name="kind" class="w-full border rounded-lg px-3 py-2">
+          {% for value, label in kinds %}
+          <option value="{{ value }}" {% if form.kind == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label class="block mb-1 font-medium">Send to</label>
+        <select name="audience" id="audience" class="w-full border rounded-lg px-3 py-2">
+          <option value="all" {% if form.audience == "all" %}selected{% endif %}>All active clients ({{ client_count }})</option>
+          <option value="app" {% if form.audience == "app" %}selected{% endif %}>Only clients with the app ({{ app_count }})</option>
+          <option value="one" {% if form.audience == "one" %}selected{% endif %}>One client</option>
+        </select>
+      </div>
+    </div>
+    <div id="oneClient" {% if form.audience != "one" %}style="display:none"{% endif %}>
+      <label class="block mb-1 font-medium">Client email or trading account number</label>
+      <input type="text" name="client" value="{{ form.client|default:'' }}" class="w-full border rounded-lg px-3 py-2"
+             placeholder="client@example.com or 500145">
+    </div>
+    <div>
+      <label class="block mb-1 font-medium">Title</label>
+      <input type="text" name="title" maxlength="{{ title_max }}" required value="{{ form.title|default:'' }}"
+             class="w-full border rounded-lg px-3 py-2" placeholder="e.g. 50% deposit bonus this weekend">
+    </div>
+    <div>
+      <label class="block mb-1 font-medium">Message</label>
+      <textarea name="message" rows="4" maxlength="{{ message_max }}" required
+                class="w-full border rounded-lg px-3 py-2">{{ form.message|default:'' }}</textarea>
+      <p class="text-xs text-slate-500 mt-1">Keep it short: a phone shows the first two lines of a push.</p>
+    </div>
+    <button type="submit" class="bg-slate-900 text-white rounded-lg px-5 py-2 font-medium">Send</button>
+  </form>
+
+  <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+    <h2 class="font-semibold mb-3">Recently sent</h2>
+    {% if recent %}
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-sm">
+        <thead class="text-left text-slate-500">
+          <tr><th class="py-2 pr-4">Sent</th><th class="py-2 pr-4">Type</th><th class="py-2 pr-4">Title</th><th class="py-2 pr-4">Recipients</th><th class="py-2">Read</th></tr>
+        </thead>
+        <tbody>
+          {% for r in recent %}
+          <tr class="border-t border-slate-100">
+            <td class="py-2 pr-4 whitespace-nowrap">{{ r.sent_at|date:"Y-m-d H:i" }}</td>
+            <td class="py-2 pr-4">{{ r.notification_type|capfirst }}</td>
+            <td class="py-2 pr-4">{{ r.title }}</td>
+            <td class="py-2 pr-4">{{ r.recipients }}</td>
+            <td class="py-2">{{ r.read }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% else %}
+    <p class="text-sm text-slate-500">Nothing sent yet.</p>
+    {% endif %}
+  </div>
+</div>
+<script>
+  (function () {
+    var audience = document.getElementById('audience');
+    var one = document.getElementById('oneClient');
+    audience.addEventListener('change', function () { one.style.display = audience.value === 'one' ? '' : 'none'; });
+    document.getElementById('sendNotificationForm').addEventListener('submit', function (e) {
+      if (audience.value !== 'one') {
+        var label = audience.options[audience.selectedIndex].text;
+        if (!window.confirm('Send this notification to ' + label + '?')) e.preventDefault();
+      }
+    });
+  })();
+</script>
+{% endblock %}

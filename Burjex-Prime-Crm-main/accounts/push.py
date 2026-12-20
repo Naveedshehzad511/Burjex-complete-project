@@ -1,4 +1,5 @@
-"""Push delivery for deposit / withdrawal / support / price-alert notifications (FCM HTTP v1; iOS via FCM's APNs bridge).
+"""Push delivery for client notifications (deposit / withdrawal / support / price alert, and the bonus / offer /
+announcement notes admins send from the CRM) (FCM HTTP v1; iOS via FCM's APNs bridge).
 
 Configure with env:
   FCM_PROJECT_ID              Firebase project id
@@ -26,6 +27,9 @@ PUSH_TYPES = {
     ClientNotification.NotificationType.WITHDRAWAL,
     ClientNotification.NotificationType.SUPPORT,
     ClientNotification.NotificationType.PRICE_ALERT,
+    ClientNotification.NotificationType.BONUS,
+    ClientNotification.NotificationType.OFFER,
+    ClientNotification.NotificationType.ANNOUNCEMENT,
 }
 _SCOPE = "https://www.googleapis.com/auth/firebase.messaging"
 _session = None

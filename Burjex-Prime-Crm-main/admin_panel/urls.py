@@ -6,6 +6,7 @@ from enterprise import admin_views as enterprise_views
 from live_chat import views as live_chat_views
 from email_notifications import admin_views as notif_views
 
+from . import client_notify_views
 from . import email_management_views as email_mgmt
 from . import email_template_system_views as email_tpl_sys
 from . import ib_levels_views
@@ -345,6 +346,7 @@ urlpatterns = [
     path("settings/compliance/", views.compliance_settings, name="admin-compliance-settings"),
     path("settings/mobile-app-access/", views.mobile_app_access_settings, name="admin-mobile-app-access-settings"),
     path("settings/app-update/", views.app_update_settings, name="admin-app-update-settings"),
+    path("notifications/send/", client_notify_views.send_client_notification, name="admin-send-client-notification"),
     path("cashback/settings/", cashback_admin.cashback_settings, name="admin-cashback-settings"),
     path("cashback/rules/", cashback_admin.cashback_rules, name="admin-cashback-rules"),
     path("cashback/rules/symbols/", cashback_admin.cashback_group_symbols, name="admin-cashback-group-symbols"),
