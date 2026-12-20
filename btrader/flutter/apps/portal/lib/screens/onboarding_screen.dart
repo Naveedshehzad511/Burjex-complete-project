@@ -1,14 +1,14 @@
 import 'dart:math' as math;
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:btrader_core/btrader_core.dart' show kAppFontFamily;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../widgets/landing_backdrop.dart';
+import '../widgets/landing_hero.dart';
 import '../widgets/social_brand_icons.dart';
 
 // Landing-screen palette (matches the client's reference): a yellow primary action, light-grey
@@ -167,84 +167,111 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     // Apple's button shows where Apple sign-in is available: iOS, and the web build.
     final showApple = kIsWeb || defaultTargetPlatform == TargetPlatform.iOS;
     if (kIsWeb) return _webLanding(showApple);
-    // App landing: a full-screen animated "market pulse" background (brand, floating market chips,
-    // a glowing price line) with the sign-in choices on a frosted panel at the bottom.
-    final divider = Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.22)));
+    // App landing (first open, or after sign-out), on white: brand bar, an animated hero (silver
+    // candles, a navy trend arrow, flipping coins), a headline and the sign-in choices.
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+      value: SystemUiOverlayStyle.dark,
       child: Scaffold(
-        backgroundColor: kLandingNavyDeep,
-        body: LayoutBuilder(builder: (context, outer) {
-          final pad = MediaQuery.paddingOf(context);
-          // The panel below has a fixed height; the animated hero takes the rest (never less than
-          // 260), and the page scrolls on a very short window instead of overflowing.
-          final panelH = (showApple ? 306.0 : 246.0) + pad.bottom;
-          final heroH = math.max(260.0, outer.maxHeight - panelH - pad.top);
-          return SingleChildScrollView(
-            child: SizedBox(
-              height: math.max(outer.maxHeight, heroH + panelH + pad.top),
-              child: Stack(children: [
-                Positioned.fill(
-                  top: pad.top,
-                  child: LandingBackdrop(key: const ValueKey('landing-hero'), heroHeight: heroH),
-                ),
-                // Behind the status bar: same deep navy, so the scene reads edge to edge.
-                Positioned(left: 0, right: 0, top: 0, height: pad.top, child: const ColoredBox(color: kLandingNavyDeep)),
-                Positioned(
-                  top: pad.top + 8,
-                  right: 12,
-                  child: IconButton(
-                    key: const ValueKey('landing-help'),
-                    tooltip: 'Help',
-                    onPressed: _showHelp,
-                    icon: const Icon(Icons.help_outline, color: Colors.white, size: 24),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  height: panelH,
-                  child: ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: kLandingNavyDeep.withValues(alpha: 0.55),
-                          border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.14))),
+        backgroundColor: Colors.white,
+        body: SafeArea(
+          child: LayoutBuilder(builder: (context, c) {
+            // Brand bar, headline and buttons have fixed heights; the hero takes the rest (never
+            // less than 220), and the page scrolls on a very short window instead of overflowing.
+            const barH = 56.0, headlineH = 86.0;
+            final buttonsH = showApple ? 300.0 : 240.0;
+            final heroH = math.max(220.0, c.maxHeight - barH - headlineH - buttonsH);
+            return SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: c.maxHeight),
+                child: Column(children: [
+                  SizedBox(
+                    height: barH,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
+                      child: Row(children: [
+                        Container(
+                          key: const ValueKey('landing-hero-logo'),
+                          width: 34,
+                          height: 34,
+                          padding: const EdgeInsets.all(5),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(9),
+                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 2))],
+                          ),
+                          child: Image.asset('assets/branding/logo_mark.png', fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox()),
                         ),
-                        padding: EdgeInsets.fromLTRB(16, 20, 16, 16 + pad.bottom),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          _btn('Google', () => _social('google'), bg: Colors.white, leading: const GoogleMark()),
-                          if (showApple) ...[
-                            const SizedBox(height: 10),
-                            _btn('Apple', () => _social('apple'), bg: Colors.white, leading: const AppleMark()),
-                          ],
-                          const SizedBox(height: 10),
-                          _btn('Register', _register, bg: kLandingGold, fg: _kPrimary),
-                          const SizedBox(height: 12),
-                          Row(children: [
-                            divider,
-                            Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12),
-                              child: Text('or',
-                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 14, fontWeight: FontWeight.w600)),
-                            ),
-                            divider,
-                          ]),
-                          const SizedBox(height: 12),
-                          _btn('Sign In', () => context.push('/login'),
-                              bg: Colors.transparent, fg: Colors.white, border: Colors.white.withValues(alpha: 0.7)),
-                        ]),
-                      ),
+                        const SizedBox(width: 10),
+                        const Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text('BURJEX PRIME',
+                                key: ValueKey('landing-hero-title'),
+                                maxLines: 1,
+                                style: TextStyle(fontFamily: kAppFontFamily, color: _kPrimary, fontSize: 16, fontWeight: FontWeight.w800, letterSpacing: 2.5)),
+                          ),
+                        ),
+                        const Spacer(),
+                        IconButton(
+                          key: const ValueKey('landing-help'),
+                          tooltip: 'Help',
+                          onPressed: _showHelp,
+                          icon: const Icon(Icons.help_outline, color: _kInk, size: 24),
+                        ),
+                      ]),
                     ),
                   ),
-                ),
-              ]),
-            ),
-          );
-        }),
+                  SizedBox(height: heroH, width: double.infinity, child: const LandingHero(key: ValueKey('landing-hero'))),
+                  SizedBox(
+                    height: headlineH,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        // One line each, shrunk on a narrow phone rather than wrapping out of the box.
+                        const FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Smart Trading Starts Here',
+                              maxLines: 1,
+                              style: TextStyle(fontFamily: kAppFontFamily, color: _kInk, fontSize: 25, fontWeight: FontWeight.w800, height: 1.15)),
+                        ),
+                        const SizedBox(height: 6),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Forex  ·  Metals  ·  Crypto  ·  Indices',
+                              maxLines: 1,
+                              style: TextStyle(fontFamily: kAppFontFamily, color: Colors.grey.shade600, fontSize: 14, letterSpacing: 0.4)),
+                        ),
+                      ]),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    child: Column(children: [
+                      _btn('Google', () => _social('google'), leading: const GoogleMark()),
+                      if (showApple) ...[
+                        const SizedBox(height: 10),
+                        _btn('Apple', () => _social('apple'), leading: const AppleMark()),
+                      ],
+                      const SizedBox(height: 10),
+                      _btn('Register', _register, bg: _kPrimary, fg: Colors.white),
+                      const SizedBox(height: 12),
+                      Row(children: [
+                        Expanded(child: Divider(color: Colors.grey.shade300)),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: Text('or', style: TextStyle(color: Colors.grey.shade700, fontSize: 14, fontWeight: FontWeight.w600)),
+                        ),
+                        Expanded(child: Divider(color: Colors.grey.shade300)),
+                      ]),
+                      const SizedBox(height: 12),
+                      _btn('Sign In', () => context.push('/login')),
+                    ]),
+                  ),
+                ]),
+              ),
+            );
+          }),
+        ),
       ),
     );
   }

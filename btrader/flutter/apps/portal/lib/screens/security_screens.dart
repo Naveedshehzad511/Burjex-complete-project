@@ -9,6 +9,7 @@ import '../crm/crm.dart';
 import '../security/app_lock.dart';
 import '../main.dart' show kNavy;
 import '../widgets/portal_ui.dart';
+import '../state/start_route.dart';
 
 const _kGreen = Color(0xFF22C55E);
 
@@ -614,7 +615,7 @@ class _SecuritySetupScreenState extends ConsumerState<SecuritySetupScreen> {
 
   Future<void> _done() async {
     await ref.read(appLockProvider.notifier).markPromptDone();
-    if (mounted) context.go('/home');
+    if (mounted) context.go(kAppStartRoute);
   }
 
   Future<void> _face() async {
@@ -626,7 +627,7 @@ class _SecuritySetupScreenState extends ConsumerState<SecuritySetupScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
-      context.go('/home');
+      context.go(kAppStartRoute);
     } else {
       setState(() => _error = '${faceLockLabel()} was not turned on. Check that a face or fingerprint is set up on this phone.');
     }
@@ -634,7 +635,7 @@ class _SecuritySetupScreenState extends ConsumerState<SecuritySetupScreen> {
 
   Future<void> _pin() async {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const PinSetupPage()));
-    if (ok == true && mounted) context.go('/home');
+    if (ok == true && mounted) context.go(kAppStartRoute);
   }
 
   @override

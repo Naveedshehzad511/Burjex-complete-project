@@ -10,6 +10,7 @@ import '../crm/crm.dart';
 import '../pending_signup.dart';
 import '../services/analytics_service.dart';
 import '../widgets/auth_page.dart';
+import '../state/start_route.dart';
 
 class VerifyOtpScreen extends ConsumerStatefulWidget {
   const VerifyOtpScreen({super.key, required this.email});
@@ -66,7 +67,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
         return;
       }
       ref.read(pendingSignupProvider.notifier).state = null;
-      if (mounted) context.go('/home');
+      if (mounted) context.go(kAppStartRoute);
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {

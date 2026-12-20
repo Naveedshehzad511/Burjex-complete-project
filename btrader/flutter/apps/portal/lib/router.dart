@@ -33,6 +33,7 @@ import 'screens/verify_email_screen.dart';
 import 'screens/verify_otp_screen.dart';
 import 'shell.dart';
 import 'state/crypto_policy.dart';
+import 'state/start_route.dart';
 
 const _authRoutes = {
   '/',
@@ -60,8 +61,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       final lock = ref.read(appLockProvider);
       final needsSetup = !kIsWeb && lock.loaded && !lock.promptDone;
       if (needsSetup) return loc == '/security-setup' ? null : '/security-setup';
-      if (loc == '/security-setup') return '/home';
-      if (onAuth) return '/home';
+      if (loc == '/security-setup') return kAppStartRoute;
+      if (onAuth) return kAppStartRoute;
       return fundingRedirect(loc); // iPhone / iPad: no deposit or withdrawal
     },
     routes: [
