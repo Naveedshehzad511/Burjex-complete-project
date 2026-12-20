@@ -48,7 +48,7 @@ void main() {
   });
 
   group('OnboardingScreen', () {
-    testWidgets('the app landing shows the 3D Burjex Prime hero instead of slides, even when the CRM has slides', (t) async {
+    testWidgets('the app landing shows the animated Burjex Prime backdrop instead of slides, even when the CRM has slides', (t) async {
       await _pump(t, OnboardingSlides([_slide(1, title: 'First title'), _slide(2, title: 'Second title')]));
       expect(find.byKey(const ValueKey('landing-hero')), findsOneWidget);
       expect(find.byKey(const ValueKey('landing-hero-logo')), findsOneWidget);

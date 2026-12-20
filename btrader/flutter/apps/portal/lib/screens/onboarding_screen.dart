@@ -1,12 +1,14 @@
 import 'dart:math' as math;
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import '../widgets/forex_hero_3d.dart';
+import '../widgets/landing_backdrop.dart';
 import '../widgets/social_brand_icons.dart';
 
 // Landing-screen palette (matches the client's reference): a yellow primary action, light-grey
@@ -45,7 +47,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   }
 
   /// Full-width landing button. Secondary buttons are flat light grey; the primary one is yellow.
-  Widget _btn(String label, VoidCallback onTap, {Color bg = _kBtnGrey, Color fg = _kInk, Widget? leading}) {
+  Widget _btn(String label, VoidCallback onTap, {Color bg = _kBtnGrey, Color fg = _kInk, Widget? leading, Color? border}) {
     return SizedBox(
       height: 50,
       width: double.infinity,
@@ -55,7 +57,10 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
           backgroundColor: bg,
           foregroundColor: fg, // explicit: the dark theme's default label colour is light-on-dark
           elevation: 0,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+            side: border == null ? BorderSide.none : BorderSide(color: border, width: 1.2),
+          ),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -162,56 +167,79 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
     // Apple's button shows where Apple sign-in is available: iOS, and the web build.
     final showApple = kIsWeb || defaultTargetPlatform == TargetPlatform.iOS;
     if (kIsWeb) return _webLanding(showApple);
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: SafeArea(
-        child: LayoutBuilder(builder: (context, c) {
-          // Everything below the hero has a fixed height; the hero takes the rest (never
-          // less than 260), and the page scrolls on a very short window instead of overflowing.
-          final belowH = showApple ? 300.0 : 240.0;
-          final sliderH = math.max(260.0, c.maxHeight - belowH);
+    // App landing: a full-screen animated "market pulse" background (brand, floating market chips,
+    // a glowing price line) with the sign-in choices on a frosted panel at the bottom.
+    final divider = Expanded(child: Divider(color: Colors.white.withValues(alpha: 0.22)));
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: kLandingNavyDeep,
+        body: LayoutBuilder(builder: (context, outer) {
+          final pad = MediaQuery.paddingOf(context);
+          // The panel below has a fixed height; the animated hero takes the rest (never less than
+          // 260), and the page scrolls on a very short window instead of overflowing.
+          final panelH = (showApple ? 306.0 : 246.0) + pad.bottom;
+          final heroH = math.max(260.0, outer.maxHeight - panelH - pad.top);
           return SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: c.maxHeight),
-              child: Column(children: [
-                Stack(children: [
-                  // App landing: an animated 3D forex scene with the Burjex Prime mark (no slides).
-                  SizedBox(height: sliderH, width: double.infinity, child: const ForexHero3D(key: ValueKey('landing-hero'))),
-                  Positioned(
-                    top: 8,
-                    right: 12,
-                    child: IconButton(
-                      key: const ValueKey('landing-help'),
-                      tooltip: 'Help',
-                      onPressed: _showHelp,
-                      icon: const Icon(Icons.help_outline, color: Colors.white, size: 24),
+            child: SizedBox(
+              height: math.max(outer.maxHeight, heroH + panelH + pad.top),
+              child: Stack(children: [
+                Positioned.fill(
+                  top: pad.top,
+                  child: LandingBackdrop(key: const ValueKey('landing-hero'), heroHeight: heroH),
+                ),
+                // Behind the status bar: same deep navy, so the scene reads edge to edge.
+                Positioned(left: 0, right: 0, top: 0, height: pad.top, child: const ColoredBox(color: kLandingNavyDeep)),
+                Positioned(
+                  top: pad.top + 8,
+                  right: 12,
+                  child: IconButton(
+                    key: const ValueKey('landing-help'),
+                    tooltip: 'Help',
+                    onPressed: _showHelp,
+                    icon: const Icon(Icons.help_outline, color: Colors.white, size: 24),
+                  ),
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: panelH,
+                  child: ClipRRect(
+                    borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: kLandingNavyDeep.withValues(alpha: 0.55),
+                          border: Border(top: BorderSide(color: Colors.white.withValues(alpha: 0.14))),
+                        ),
+                        padding: EdgeInsets.fromLTRB(16, 20, 16, 16 + pad.bottom),
+                        child: Column(mainAxisSize: MainAxisSize.min, children: [
+                          _btn('Google', () => _social('google'), bg: Colors.white, leading: const GoogleMark()),
+                          if (showApple) ...[
+                            const SizedBox(height: 10),
+                            _btn('Apple', () => _social('apple'), bg: Colors.white, leading: const AppleMark()),
+                          ],
+                          const SizedBox(height: 10),
+                          _btn('Register', _register, bg: kLandingGold, fg: _kPrimary),
+                          const SizedBox(height: 12),
+                          Row(children: [
+                            divider,
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 12),
+                              child: Text('or',
+                                  style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 14, fontWeight: FontWeight.w600)),
+                            ),
+                            divider,
+                          ]),
+                          const SizedBox(height: 12),
+                          _btn('Sign In', () => context.push('/login'),
+                              bg: Colors.transparent, fg: Colors.white, border: Colors.white.withValues(alpha: 0.7)),
+                        ]),
+                      ),
                     ),
                   ),
-                ]),
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  child: Column(children: [
-                    _btn('Google', () => _social('google'), leading: const GoogleMark()),
-                    if (showApple) ...[
-                      const SizedBox(height: 10),
-                      _btn('Apple', () => _social('apple'), leading: const AppleMark()),
-                    ],
-                    const SizedBox(height: 10),
-                    _btn('Register', _register, bg: _kPrimary, fg: Colors.white),
-                    const SizedBox(height: 12),
-                    Row(children: [
-                      Expanded(child: Divider(color: Colors.grey.shade300)),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: Text('or', style: TextStyle(color: Colors.grey.shade700, fontSize: 14, fontWeight: FontWeight.w600)),
-                      ),
-                      Expanded(child: Divider(color: Colors.grey.shade300)),
-                    ]),
-                    const SizedBox(height: 12),
-                    _btn('Sign In', () => context.push('/login')),
-                    const SizedBox(height: 16),
-                  ]),
                 ),
               ]),
             ),
