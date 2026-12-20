@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "931664572286",
+    "project_id": "burjex-prime-3781d",
+    "storage_bucket": "burjex-prime-3781d.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:931664572286:android:7d13fa6d91bd29bade8d2f",
+        "android_client_info": {
+          "package_name": "com.burjexprime.mobile"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBPykV-X2NQM_uf0mcgyCYejxAUxFD2Ud4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

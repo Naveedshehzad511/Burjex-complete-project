@@ -94,6 +94,8 @@ services:
       - bxnet_crm_media:/app/media
       - bxnet_crm_logs:/app/logs
       - bxnet_crm_backups:/app/storage/backups
+      # Push (FCM): the Firebase service-account key, read-only. Lives only on the server (deploy/secrets/, git-ignored).
+      - ./secrets/fcm-service-account.json:/run/secrets/fcm.json:ro
     depends_on:
       crm-postgres: { condition: service_healthy }
       crm-redis: { condition: service_healthy }
@@ -118,6 +120,7 @@ services:
       - bxnet_crm_media:/app/media
       - bxnet_crm_logs:/app/logs
       - bxnet_crm_backups:/app/storage/backups
+      - ./secrets/fcm-service-account.json:/run/secrets/fcm.json:ro
     depends_on:
       crm-web: { condition: service_healthy }
     networks: [crm_internal, edge]

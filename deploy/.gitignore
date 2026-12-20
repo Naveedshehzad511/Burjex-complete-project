@@ -16,3 +16,6 @@ caddy_config/
 
 # CRM integration key material (never commit)
 BT_CRM_KEY.txt
+
+# Firebase service account for push (secret, server only).
+secrets/
