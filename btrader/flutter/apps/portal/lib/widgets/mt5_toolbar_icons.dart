@@ -120,7 +120,8 @@ class _CrosshairPainter extends CustomPainter {
   bool shouldRepaint(_CrosshairPainter old) => old.color != color;
 }
 
-/// MT5 iOS objects (drawings) glyph: a triangle with a small circle on its top-left corner.
+/// MT5 iOS objects (drawings) glyph: an open bracket on the left, a ring at the top right and a triangle whose
+/// tip cuts into the ring from below.
 class Mt5ObjectsIcon extends StatelessWidget {
   const Mt5ObjectsIcon({super.key, required this.size, this.color});
   final double size;
@@ -137,23 +138,37 @@ class _ObjectsPainter extends CustomPainter {
 
   @override
   void paint(Canvas c, Size s) {
+    final w = s.width, h = s.height;
+    final sw = s.shortestSide * 0.085; // MT5's strokes are bold for the icon's size
     final p = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.4
-      ..strokeJoin = StrokeJoin.round;
-    final w = s.width, h = s.height;
-    // Triangle from the lower left to the right edge.
+      ..strokeWidth = sw
+      ..strokeJoin = StrokeJoin.miter;
+    // Open bracket: top arm, upright, bottom arm.
     c.drawPath(
         Path()
-          ..moveTo(w * 0.08, h * 0.92)
-          ..lineTo(w * 0.55, h * 0.30)
-          ..lineTo(w * 0.94, h * 0.92)
-          ..close(),
+          ..moveTo(w * 0.38, h * 0.36)
+          ..lineTo(w * 0.08, h * 0.36)
+          ..lineTo(w * 0.08, h * 0.80)
+          ..lineTo(w * 0.30, h * 0.80),
         p);
-    // Circle overlapping its top, and a short base line inside (MT5's "shapes" mark).
-    c.drawCircle(Offset(w * 0.62, h * 0.30), w * 0.22, p);
-    c.drawLine(Offset(w * 0.30, h * 0.92), Offset(w * 0.30, h * 0.62), p);
+    final tri = Path()
+      ..moveTo(w * 0.66, h * 0.42)
+      ..lineTo(w * 0.94, h * 0.92)
+      ..lineTo(w * 0.38, h * 0.92)
+      ..close();
+    // Ring, with a gap cut where the triangle's tip passes through it.
+    c.saveLayer(Offset.zero & s, Paint());
+    c.drawCircle(Offset(w * 0.66, h * 0.27), w * 0.21, p);
+    c.drawPath(
+        tri,
+        Paint()
+          ..blendMode = BlendMode.clear
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = sw * 3);
+    c.restore();
+    c.drawPath(tri, p);
   }
 
   @override

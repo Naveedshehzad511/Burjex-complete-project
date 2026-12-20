@@ -116,6 +116,27 @@ const double kWickStroke = 0.7;
 const double kMinBarsOnScreen = 10.5;
 const double kMinSlotW = 0.875;
 
+/// iPhone (MT5 iOS) pinch zoom: nine fixed candle spacings, in logical pixels per bar, from fully zoomed out to
+/// fully zoomed in. The middle steps, where clients normally work, are closer together than the ends.
+const List<double> kIosZoomSlots = [1, 2, 3, 4, 6, 8, 12, 24, 48];
+
+/// How far the fingers must spread (or pinch) since the last step before the next one is taken.
+const double kIosZoomStepScale = 1.25;
+
+/// The [kIosZoomSlots] index whose spacing is nearest [slotPx] (compared as ratios).
+int iosZoomIndexFor(double slotPx) {
+  var best = 0;
+  var bestD = double.infinity;
+  for (var i = 0; i < kIosZoomSlots.length; i++) {
+    final d = (math.log(slotPx) - math.log(kIosZoomSlots[i])).abs();
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  }
+  return best;
+}
+
 /// MT5 magnet: how close (px) a drawing point must come to a bar's open / high / low / close to snap onto it.
 const double _kMagnetPx = 12;
 
@@ -586,6 +607,10 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
   /// left-over finger is ignored.
   int _pointers = 0;
   bool _pinchHold = false;
+
+  /// iPhone step zoom: the pinch scale at the last step taken, and whether the zoom was snapped to a step yet.
+  double _stepBaseScale = 1.0;
+  bool _iosZoomSnapped = false;
   double _flingTarget = 0;
 
   // Finger travel before a scale gesture is recognised is not reported (Flutter hands over only the
@@ -908,7 +933,9 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
       _chartH = c.maxHeight.isFinite ? c.maxHeight : 1;
       // Guard the zoom bounds when there are very few candles (e.g. history is
       // still rebuilding): the lower bound must never exceed the upper bound.
-      final minPer = math.min(kMinBarsOnScreen, total.toDouble());
+      // iPhone: the widest step (kIosZoomSlots.last) sets how few bars fit; elsewhere the old floor.
+      final minPer = math.min(
+          appIsIos && _chartW > 1 ? _chartW / kIosZoomSlots.last : kMinBarsOnScreen, total.toDouble());
       final maxPer = c.maxWidth.isFinite
           ? math.max(minPer, math.min(total.toDouble(), c.maxWidth / kMinSlotW))
           : total.toDouble();
@@ -916,6 +943,11 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
       if (askedZoom != null) {
         _pendingZoom = null;
         _perScreen = (_perScreen * askedZoom).clamp(minPer, maxPer);
+      }
+      if (appIsIos && !_iosZoomSnapped && _chartW > 1) {
+        // Start on one of the nine steps (the saved / default zoom is the nearest step).
+        _iosZoomSnapped = true;
+        _perScreen = (_chartW / kIosZoomSlots[iosZoomIndexFor(_chartW / _perScreen)]).clamp(minPer, maxPer);
       }
       final per = _perScreen.clamp(minPer, maxPer);
       final perI = per.round();
@@ -1307,6 +1339,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
           },
           onScaleStart: (d) {
             _lastScale = 1.0;
+            _stepBaseScale = 1.0;
             _stopMotion();
             _tapStoppedFling = false;
             _panning = false;
@@ -1510,9 +1543,25 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
             setState(() {
               final s = d.scale / _lastScale;
               _lastScale = d.scale;
-              if ((s - 1).abs() > 0.001) {
-                final perBefore = _perScreen.clamp(minPer, maxPer);
+              final perBefore = _perScreen.clamp(minPer, maxPer);
+              var zoomChanged = false;
+              if (appIsIos && d.pointerCount >= 2) {
+                // MT5 iOS: the zoom moves in whole steps. Each further 25% spread or pinch takes one step.
+                final rel = d.scale / _stepBaseScale;
+                if (rel >= kIosZoomStepScale || rel <= 1 / kIosZoomStepScale) {
+                  final from = iosZoomIndexFor(_chartW / perBefore);
+                  final to = (from + (rel > 1 ? 1 : -1)).clamp(0, kIosZoomSlots.length - 1);
+                  _stepBaseScale = d.scale;
+                  if (to != from) {
+                    _perScreen = (_chartW / kIosZoomSlots[to]).clamp(minPer, maxPer);
+                    zoomChanged = _perScreen != perBefore;
+                  }
+                }
+              } else if ((s - 1).abs() > 0.001) {
                 _perScreen = (_perScreen / s).clamp(minPer, maxPer);
+                zoomChanged = true;
+              }
+              if (zoomChanged) {
                 if (d.pointerCount >= 2) {
                   // Keep the candle under the fingers under the fingers: only the bars to the RIGHT of the
                   // focal point may change, in proportion to their share of the plot. (A focal point at the right
