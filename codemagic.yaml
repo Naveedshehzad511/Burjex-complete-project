@@ -45,8 +45,15 @@ workflows:
       - name: Build the IPA (production backend)
         script: |
           cd "$APP_DIR"
-          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
-          BUILD_NUMBER=$((LATEST + 1))
+          # Build number = the date (Pakistan time) + a 2-digit count: 2026-12-22 -> 2026122201, a second build that
+          # day 2026122202. It must also be above the latest TestFlight build, so if that is already today's (or
+          # higher) the next number is used. The version (IOS_VERSION) does not change.
+          TODAY=$(TZ=Asia/Karachi date +%Y%m%d)
+          LATEST=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null | tr -dc '0-9')
+          LATEST=${LATEST:-0}
+          BUILD_NUMBER="${TODAY}01"
+          if [ "$LATEST" -ge "$BUILD_NUMBER" ]; then BUILD_NUMBER=$((LATEST + 1)); fi
+          echo "Latest TestFlight build: $LATEST -> this build: $IOS_VERSION ($BUILD_NUMBER)"
           flutter build ipa --release \
             --build-name="$IOS_VERSION" \
             --build-number="$BUILD_NUMBER" \
