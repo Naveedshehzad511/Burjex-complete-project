@@ -2,11 +2,12 @@ import 'package:btrader_core/btrader_core.dart';
 import 'package:burjex_portal/widgets/candle_chart.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'chart_history_scroll_test.dart' show bars;
 
-// iPhone: pinch zoom moves through MT5 iOS's nine fixed candle spacings, one step per 25% spread / pinch.
+// iPhone: pinch zoom moves through MT5 iOS's nine fixed candle spacings, one step per 12% spread / pinch, with a light haptic tap on every step.
 
 Widget _host(Widget chart) => MaterialApp(
       theme: AppTheme.dark(Branding.fallback),
@@ -55,12 +56,20 @@ void main() {
       return i;
     }
 
+    var haptics = 0;
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, (c) async {
+      if (c.method == 'HapticFeedback.vibrate') haptics++;
+      return null;
+    });
+    addTearDown(() => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(SystemChannels.platform, null));
     final start = step();
-    await _pinch(t, 100, 260); // spread: in by whole steps
+    await _pinch(t, 100, 140); // a short 40% spread already takes steps
     final zin = step();
-    expect(zin, greaterThan(start));
-    expect(zin - start, lessThanOrEqualTo(4), reason: 'one step per 25%, not a free zoom');
-    await _pinch(t, 260, 100); // pinch: back out by whole steps
+    expect(zin, greaterThan(start), reason: 'a short spread is enough');
+    expect(zin - start, lessThanOrEqualTo(3), reason: 'one step per 12%, not a free zoom');
+    expect(haptics, zin - start, reason: 'one light haptic per step');
+    expect(vp.value.offset, closeTo(0, 0.01), reason: 'the zoom keeps the newest bar at the right edge: no sideways slide');
+    await _pinch(t, 140, 100); // pinch: back out by whole steps
     expect(step(), lessThan(zin));
     for (var i = 0; i < 6; i++) {
       await _pinch(t, 300, 60);

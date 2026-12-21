@@ -1,9 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui show Gradient;
-import 'package:flutter/gestures.dart' show DeviceGestureSettings;
+import 'package:flutter/gestures.dart' show DeviceGestureSettings, DragStartBehavior;
 import 'package:flutter/material.dart';
 import 'package:flutter/physics.dart';
+import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:btrader_core/btrader_core.dart';
 
 import '../state/chart_colors.dart';
@@ -121,7 +122,8 @@ const double kMinSlotW = 0.875;
 const List<double> kIosZoomSlots = [1, 2, 3, 4, 6, 8, 12, 24, 48];
 
 /// How far the fingers must spread (or pinch) since the last step before the next one is taken.
-const double kIosZoomStepScale = 1.25;
+/// 12% (was 25%): less finger travel per step.
+const double kIosZoomStepScale = 1.12;
 
 /// The [kIosZoomSlots] index whose spacing is nearest [slotPx] (compared as ratios).
 int iosZoomIndexFor(double slotPx) {
@@ -613,6 +615,47 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
 
   /// iPhone step zoom: the pinch scale at the last step taken, and whether the zoom was snapped to a step yet.
   double _stepBaseScale = 1.0;
+
+  /// iPhone (MT5 iOS): the price scale is held still while two fingers pinch, so the chart does not jump up and
+  /// down at every step; once the fingers lift it glides to fit the visible candles ([_releaseFrom] -> fit).
+  ({double hi, double lo})? _pinchRange;
+  ({double hi, double lo})? _shownRange;
+  ({double hi, double lo})? _releaseFrom;
+  double _releaseT = 1;
+  Timer? _releaseTimer;
+
+  ({double hi, double lo}) _blendRange(({double hi, double lo}) fit) {
+    final from = _releaseFrom;
+    if (from == null) return fit;
+    final k = Curves.easeOutCubic.transform(_releaseT.clamp(0.0, 1.0));
+    return (hi: from.hi + (fit.hi - from.hi) * k, lo: from.lo + (fit.lo - from.lo) * k);
+  }
+
+  void _holdRangeForPinch() {
+    if (!appIsIos || _pinchRange != null) return;
+    _releaseTimer?.cancel();
+    _releaseFrom = null;
+    _pinchRange = _shownRange;
+  }
+
+  void _releasePinchRange() {
+    final held = _pinchRange;
+    if (held == null || !mounted) return;
+    _pinchRange = null;
+    _releaseFrom = held;
+    _releaseT = 0;
+    _releaseTimer?.cancel();
+    _releaseTimer = Timer.periodic(const Duration(milliseconds: 16), (t) {
+      if (!mounted) return t.cancel();
+      setState(() {
+        _releaseT += 16 / 260;
+        if (_releaseT >= 1) {
+          _releaseFrom = null;
+          t.cancel();
+        }
+      });
+    });
+  }
   bool _iosZoomSnapped = false;
   double _flingTarget = 0;
 
@@ -830,6 +873,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
     chartZoomRequests.removeListener(_onZoomRequest);
     _countdownTimer?.cancel();
     _settleTimer?.cancel();
+    _releaseTimer?.cancel();
     _motion.dispose();
     _radialGuard?.cancel();
     super.dispose();
@@ -986,13 +1030,15 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
         });
       }
       final overlayExtra = overlayValuesInWindow(widget.overlays, start, dataEnd);
+      final shownRange = _pinchRange ?? _blendRange(chartRange(window, widget.levels, extra: overlayExtra, vShift: _vShift, priceZoom: _priceZoom));
+      _shownRange = shownRange;
 
       // Right price-ladder width, measured from the labels it will actually
       // show (not a fixed constant) — a symbol/timeframe with fewer price
       // digits gets a narrower axis and hands the freed width to the candles,
       // instead of every chart reserving the same generous margin regardless
       // of screen size or content (MT5 keeps this strip tight).
-      final axisRange = chartRange(window, widget.levels, extra: overlayExtra, vShift: _vShift, priceZoom: _priceZoom);
+      final axisRange = shownRange;
       final axisW = _computeAxisWidth(axisRange.hi, axisRange.lo, widget.digits, widget.livePrice, widget.askPrice);
       _chartW = (c.maxWidth - axisW).clamp(1, double.infinity);
       final slotPx = _chartW / (per + futureSlots);
@@ -1011,7 +1057,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
         // Only the price pane's axis trades; taps on an oscillator pane's axis
         // don't map to a tradeable price.
         if (pos.dy > metrics.priceTop + metrics.priceH) return;
-        final r = chartRange(window, widget.levels, extra: overlayExtra, vShift: _vShift, priceZoom: _priceZoom);
+        final r = shownRange;
         final price = r.hi - (pos.dy - metrics.priceTop) / metrics.priceH * (r.hi - r.lo);
         if (price > 0) widget.onPriceTap!(price);
       }
@@ -1022,7 +1068,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
         if (widget.onAnchor == null || window.isEmpty) return;
         if (pos.dx < 0 || pos.dx >= _chartW) return;
         if (pos.dy < metrics.priceTop || pos.dy > metrics.priceTop + metrics.priceH) return;
-        final r = chartRange(window, widget.levels, extra: overlayExtra, vShift: _vShift, priceZoom: _priceZoom);
+        final r = shownRange;
         var price = r.hi - (pos.dy - metrics.priceTop) / metrics.priceH * (r.hi - r.lo);
         final t = snapTimeAtX(window, pos.dx, xShift, slotPx);
         // Magnet (MT5): a tap close to the bar's open / high / low / close lands exactly on it.
@@ -1050,7 +1096,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
 
       // ── Chart-space ↔ pixel mapping for drawing hit-testing / dragging. ──
       final slotB = slotPx;
-      final r = chartRange(window, widget.levels, extra: overlayExtra, vShift: _vShift, priceZoom: _priceZoom);
+      final r = shownRange;
       final priceSpan = (r.hi - r.lo) == 0 ? 1.0 : (r.hi - r.lo);
       double pyForPrice(double p) => metrics.priceTop + (r.hi - p) / priceSpan * metrics.priceH;
       double priceAtY(double dy) =>
@@ -1321,6 +1367,9 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
           data: MediaQuery.of(context).copyWith(gestureSettings: _chartGesture),
           child: GestureDetector(
           behavior: HitTestBehavior.opaque,
+          // iPhone: measure the pinch from finger-down, so the first ~18 px the recogniser needs before it starts
+          // still count towards the zoom (otherwise a step needs a long spread). Pan already catches up its slop.
+          dragStartBehavior: appIsIos ? DragStartBehavior.down : DragStartBehavior.start,
           onTapUp: (d) {
             if (_tapStoppedFling) {
               // This touch only stopped a coasting chart (MT5): it is not a chart tap.
@@ -1461,6 +1510,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
           onScaleUpdate: (d) {
             if (d.pointerCount >= 2) {
               _pinchHold = true;
+              _holdRangeForPinch();
             } else if (_pinchHold) {
               return; // the finger left over after a pinch: the zoom is done, nothing moves
             }
@@ -1549,7 +1599,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               final perBefore = _perScreen.clamp(minPer, maxPer);
               var zoomChanged = false;
               if (appIsIos && d.pointerCount >= 2) {
-                // MT5 iOS: the zoom moves in whole steps. Each further 25% spread or pinch takes one step.
+                // MT5 iOS: the zoom moves in whole steps. Each further 12% spread or pinch takes one step.
                 final rel = d.scale / _stepBaseScale;
                 if (rel >= kIosZoomStepScale || rel <= 1 / kIosZoomStepScale) {
                   final from = iosZoomIndexFor(_chartW / perBefore);
@@ -1558,6 +1608,8 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
                   if (to != from) {
                     _perScreen = (_chartW / kIosZoomSlots[to]).clamp(minPer, maxPer);
                     zoomChanged = _perScreen != perBefore;
+                    // A very light tap of the phone on every step (iOS selection haptic).
+                    if (zoomChanged) HapticFeedback.selectionClick();
                   }
                 }
               } else if ((s - 1).abs() > 0.001) {
@@ -1569,7 +1621,9 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
                   // Keep the candle under the fingers under the fingers: only the bars to the RIGHT of the
                   // focal point may change, in proportion to their share of the plot. (A focal point at the right
                   // edge leaves the offset alone, which is the old newest-bar-anchored zoom.)
-                  final fx = (d.localFocalPoint.dx / _chartW).clamp(0.0, 1.0);
+                  // iPhone (MT5 iOS): the zoom keeps the right edge (newest bar) still, so the chart never slides
+                  // sideways under the fingers.
+                  final fx = appIsIos ? 1.0 : (d.localFocalPoint.dx / _chartW).clamp(0.0, 1.0);
                   _rightOffset += (perBefore - _perScreen) * (1 - fx);
                 }
                 _gestureZoomed = true;
@@ -1604,7 +1658,8 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
                 _panCarryY = 0;
               }
               // 1:1 with the finger, in whole pixels (fractional bars); no rounding anywhere.
-              _rightOffset = _clampOffset(_rightOffset + dx / _slotPx);
+              // iPhone: a two-finger pinch only zooms; finger wobble must not pan the chart.
+              if (!(appIsIos && d.pointerCount >= 2)) _rightOffset = _clampOffset(_rightOffset + dx / _slotPx);
               // Free vertical movement too (single-finger drag), bounded so the
               // candles can never be pushed completely out of view.
               if (widget.freeMovement && d.pointerCount == 1 && metrics.priceH > 0) {
@@ -1614,7 +1669,10 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
             });
           },
           onScaleEnd: (e) {
-            if (e.pointerCount == 0) _pinchHold = false;
+            if (e.pointerCount == 0) {
+              _pinchHold = false;
+              _releasePinchRange();
+            }
             final wasPan = _panning;
             final zoomed = _gestureZoomed;
             _panning = false;
@@ -1733,12 +1791,18 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
             },
             onPointerUp: (_) {
               _pointers = math.max(0, _pointers - 1);
-              if (_pointers == 0) _pinchHold = false;
+              if (_pointers == 0) {
+                _pinchHold = false;
+                _releasePinchRange();
+              }
               _settleSoon();
             },
             onPointerCancel: (_) {
               _pointers = math.max(0, _pointers - 1);
-              if (_pointers == 0) _pinchHold = false;
+              if (_pointers == 0) {
+                _pinchHold = false;
+                _releasePinchRange();
+              }
             },
             child: CustomPaint(
             size: Size.infinite,
@@ -1811,6 +1875,7 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               background: widget.palette[ChartColorKey.background] ?? (_iosWhite(context) ? Colors.white : null),
               volumeColor: widget.palette[ChartColorKey.volumes],
               onSurface: widget.palette[ChartColorKey.foreground] ?? Theme.of(context).colorScheme.onSurface,
+              rangeOverride: _pinchRange != null || _releaseFrom != null ? shownRange : null,
               axisW: axisW,
             ),
           )),
@@ -1964,6 +2029,8 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
   double _rangeV = 0, _rangeZ = 1;
   List<ChartLevel>? _rangeLevels;
   ({double hi, double lo}) _levelsRange(List<Candle> window, int start, List<dynamic> oscs) {
+    final held = _pinchRange != null || _releaseFrom != null ? _shownRange : null;
+    if (held != null) return held;
     final cached = _rangeVal;
     if (cached != null && identical(window, _rangeWindow) && identical(widget.levels, _rangeLevels) && _rangeV == _vShift && _rangeZ == _priceZoom) return cached;
     _rangeWindow = window;
@@ -2239,6 +2306,7 @@ class _CandlePainter extends CustomPainter {
     required this.surface,
     required this.onSurface,
     required this.axisW,
+    this.rangeOverride,
   });
 
   final List<Candle> candles;
@@ -2300,6 +2368,9 @@ class _CandlePainter extends CustomPainter {
   /// Right price-ladder width — measured from the actual label text each
   /// build (see [_CandleChartState._computeAxisWidth]) so a symbol with fewer
   /// price digits doesn't carry the same fixed margin as one with more.
+  /// The price range to use instead of fitting the candles (iPhone: held still during a pinch, see
+  /// [_CandleChartState._pinchRange]).
+  final ({double hi, double lo})? rangeOverride;
   final double axisW;
   static const double padV = 2; // top padding (reduced empty space above candles)
   static const double timeAxisH = 21; // bottom time-axis height (fits the 12 px MT5-size labels; was 18)
@@ -2316,7 +2387,7 @@ class _CandlePainter extends CustomPainter {
     final m = _computePaneMetrics(size.height, oscillators.length, oscFraction, padV, timeAxisH);
     final priceTop = m.priceTop, chartH = m.priceH;
 
-    final r = chartRange(candles, levels, extra: overlayValuesInWindow(overlays, winStart, winStart + candles.length), vShift: vShift, priceZoom: priceZoom);
+    final r = rangeOverride ?? chartRange(candles, levels, extra: overlayValuesInWindow(overlays, winStart, winStart + candles.length), vShift: vShift, priceZoom: priceZoom);
     final hi = r.hi, lo = r.lo;
     final range = (hi - lo) == 0 ? 1 : (hi - lo);
     double y(double p) => priceTop + (hi - p) / range * chartH;
@@ -3206,6 +3277,7 @@ class _CandlePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _CandlePainter old) =>
+      old.rangeOverride != rangeOverride ||
       old.candles != candles ||
       old.winStart != winStart ||
       old.dpr != dpr ||
