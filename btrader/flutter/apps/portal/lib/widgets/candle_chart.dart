@@ -523,7 +523,13 @@ double get _kTimeFont => iosGlass ? 12.8 : 12; // MT5 size (was 10)
 double get _kPriceFont => iosGlass ? 13 : 13; // MT5 iOS size (was 13.6 on iPhone)
 /// The coloured price boxes on the axis (live Bid / Ask, positions, pending orders, SL / TP): a little smaller than
 /// the axis figures so a box sits neatly on its line.
-const double _kTagFont = 11.5;
+double get _kTagFont => iosGlass ? 13 : 11.5; // iPhone: MT5 iOS size, same as the price scale
+
+/// The inline text on a trade / order / SL / TP line ("TP, +16.71 USD"): MT5 iOS draws it as large as the price
+/// scale, slightly letter-spaced.
+double get _kLevelLabelFont => iosGlass ? 13 : 11;
+FontWeight get _kLevelLabelWeight => iosGlass ? FontWeight.w500 : FontWeight.w600;
+double? get _kLevelLabelSpacing => iosGlass ? 0.5 : null;
 
 /// Laid-out text, reused across frames. The price ladder, time labels and Bid/Ask tags are the same
 /// few strings frame after frame while panning (a label stays glued to its bar; the ladder only
@@ -2161,7 +2167,7 @@ class _LevelsPainter extends CustomPainter {
         final c = _priority(shown[a].$1, shown[a].$4).compareTo(_priority(shown[b].$1, shown[b].$4));
         return c != 0 ? c : a.compareTo(b);
       });
-    final labelH = _TextCache.get('Ag', 11, Colors.black, FontWeight.w600).height;
+    final labelH = _TextCache.get('Ag', _kLevelLabelFont, Colors.black, _kLevelLabelWeight).height;
     final tags = _Occupied(), labels = _Occupied();
     for (final i in order) {
       final (lv, price, yy, _) = shown[i];
@@ -2177,10 +2183,10 @@ class _LevelsPainter extends CustomPainter {
       } else if (labels.tryTake(yy - labelH - 1, yy)) {
         // Inline MT5 label: coloured text sitting just above its own line, no box. A soft halo in the
         // chart background keeps the text readable over candles.
-        final labelStyle = TextStyle(fontFamily: kAppFontFamily, fontFeatures: appFigures, color: lv.textColor ?? lv.color, fontSize: 11, fontWeight: FontWeight.w600, shadows: [Shadow(color: surface, blurRadius: 3), Shadow(color: surface, blurRadius: 3)]);
+        final labelStyle = TextStyle(fontFamily: kAppFontFamily, fontFeatures: appFigures, color: lv.textColor ?? lv.color, fontSize: _kLevelLabelFont, fontWeight: _kLevelLabelWeight, letterSpacing: _kLevelLabelSpacing, shadows: [Shadow(color: surface, blurRadius: 3), Shadow(color: surface, blurRadius: 3)]);
         final split = lv.plColor == null ? -1 : labelText.lastIndexOf(', ');
         final it = _TextCache.rich(
-          'i|${lv.color.toARGB32()}|${lv.textColor?.toARGB32()}|${surface.toARGB32()}|${lv.plColor?.toARGB32()}|$split|$labelText',
+          'i|$_kLevelLabelFont|${lv.color.toARGB32()}|${lv.textColor?.toARGB32()}|${surface.toARGB32()}|${lv.plColor?.toARGB32()}|$split|$labelText',
           () => split < 0
               ? TextSpan(text: labelText, style: labelStyle)
               : TextSpan(style: labelStyle, children: [
