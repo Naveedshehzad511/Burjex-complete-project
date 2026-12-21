@@ -64,12 +64,16 @@ void main() {
     expect(find.text('My Wallet'), findsNothing);
     expect(find.text('Deposit'), findsNothing);
     expect(find.text('Withdraw'), findsNothing);
-    expect(find.text('Internal Transfer'), findsNothing);
+    // Moving money between the client's own balances is allowed on iPhone (see kInternalTransferOnIos).
+    expect(find.text('Internal Transfer'), allowInternalTransfer ? findsOneWidget : findsNothing);
     expect(find.text('Transactions'), findsNothing);
-    await _expand(t, 'My Data');
+    // No sub-menus on iPhone: the reports are menu entries of their own.
+    expect(find.text('My Data'), findsNothing);
+    expect(find.text('IB Programme'), findsNothing);
+    expect(find.byType(ExpansionTile), findsNothing);
     expect(find.text('Deposit Report'), findsNothing);
     expect(find.text('Withdraw Report'), findsNothing);
-    expect(find.text('Internal Transfers'), findsNothing);
+    expect(find.text('Internal Transfers'), allowInternalTransfer ? findsOneWidget : findsNothing);
     expect(find.text('Deal Report'), findsOneWidget);
     expect(find.text('Summary Report'), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));

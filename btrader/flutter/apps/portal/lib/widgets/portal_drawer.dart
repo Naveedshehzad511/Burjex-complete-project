@@ -10,6 +10,7 @@ import '../state/crypto_policy.dart';
 import '../screens/ib_screens.dart' show IbState, ibStateProvider;
 import '../session/sessions.dart';
 import 'app_version.dart';
+import 'ios_glass.dart';
 import 'package:btrader_core/btrader_core.dart';
 
 /// Side menu — same structure as the existing portal: expandable My Fund, IB
@@ -24,8 +25,7 @@ class PortalDrawer extends ConsumerWidget {
 
   /// About half the viewport, but never so narrow that a label has to shrink or clip, and never
   /// so wide that it behaves like a full-screen page. On a very small screen it can't exceed 90%.
-  static double widthFor(double viewport) =>
-      (viewport * 0.5).clamp(math.min(236.0, viewport * 0.9), 320.0);
+  static double widthFor(double viewport) => (viewport * 0.5).clamp(math.min(236.0, viewport * 0.9), 320.0);
 
   /// Height of one menu row.
   static const double _rowHeight = 44;
@@ -43,10 +43,8 @@ class PortalDrawer extends ConsumerWidget {
     // Brand navy is unreadable on the dark surface, so icons / brand text switch to the theme's
     // light accent there; on the light theme they stay navy.
     final accent = dark ? cs.primary : kNavy;
-    const titleStyle =
-        TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.2);
-    const childStyle =
-        TextStyle(fontSize: 15, fontWeight: FontWeight.w500, height: 1.2);
+    const titleStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w600, height: 1.2);
+    const childStyle = TextStyle(fontSize: 15, fontWeight: FontWeight.w500, height: 1.2);
 
     // One row layout for every entry (plain or expandable): icon, fixed gap, label. Both kinds
     // use it, so labels line up exactly and share the same row height.
@@ -110,8 +108,7 @@ class PortalDrawer extends ConsumerWidget {
 
     return Drawer(
       width: widthFor(MediaQuery.sizeOf(context).width),
-      shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.horizontal(right: Radius.circular(20))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(20))),
       child: SafeArea(
         child: Column(children: [
           Padding(
@@ -122,20 +119,15 @@ class PortalDrawer extends ConsumerWidget {
                 width: 38,
                 height: 38,
                 padding: const EdgeInsets.all(4),
-                decoration: BoxDecoration(
-                    color: Colors.white, borderRadius: BorderRadius.circular(9)),
-                child: Image.asset('assets/branding/logo_mark.png',
-                    errorBuilder: (_, __, ___) => const SizedBox()),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(9)),
+                child: Image.asset('assets/branding/logo_mark.png', errorBuilder: (_, __, ___) => const SizedBox()),
               ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text('Burjex Prime',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: appW800,
-                        color: accent)),
+                    style: TextStyle(fontSize: 19, fontWeight: appW800, color: accent)),
               ),
               IconButton.filled(
                 tooltip: 'Close menu',
@@ -151,10 +143,8 @@ class PortalDrawer extends ConsumerWidget {
             ]),
           ),
           Expanded(
-            child:
-                ListView(padding: const EdgeInsets.only(bottom: 6), children: [
-              item(Icons.home, 'Dashboard', () => Navigator.of(context).pop(),
-                  selected: true),
+            child: ListView(padding: const EdgeInsets.only(bottom: 6), children: [
+              item(Icons.home, 'Dashboard', () => Navigator.of(context).pop(), selected: true),
               // iPhone / iPad: no deposit, withdrawal, wallet, transfer or their history (see [hideFunding]).
               if (!hideFunding) ...[
                 group(Icons.account_balance_outlined, 'My Fund', const [
@@ -163,8 +153,7 @@ class PortalDrawer extends ConsumerWidget {
                   ('Internal Transfer', '/transfer'),
                   ('Transactions', '/p/transactions'),
                 ]),
-                item(Icons.account_balance_wallet_outlined, 'My Wallet',
-                    () => go('/wallet')),
+                item(Icons.account_balance_wallet_outlined, 'My Wallet', () => go('/wallet')),
               ] else if (allowInternalTransfer)
                 // iPhone / iPad: moving money between the client's own balances only (see [kInternalTransferOnIos]).
                 item(Icons.swap_horiz, 'Internal Transfer', () => go('/transfer')),
@@ -180,26 +169,39 @@ class PortalDrawer extends ConsumerWidget {
                 item(Icons.groups_outlined, 'IB Dashboard', () => go('/ib/dashboard'))
               else if (ib == IbState.pending || ib == IbState.none)
                 item(Icons.groups_outlined, 'IB Request', () => go('/ib/apply'))
-              else
+              else if (iosGlass) ...[
+                // iPhone / iPad: no sub-menus, every page is its own menu entry.
+                item(Icons.groups_outlined, 'IB Dashboard', () => go('/ib/dashboard')),
+                item(Icons.person_add_alt_outlined, 'IB Request', () => go('/ib/apply')),
+              ] else
                 group(Icons.groups_outlined, 'IB Programme', const [
                   ('IB Dashboard', '/ib/dashboard'),
                   ('IB Request', '/ib/apply'),
                 ]),
-              group(Icons.bar_chart, 'My Data', [
-                if (!hideFunding) ...const [
-                  ('Deposit Report', '/p/report-deposits'),
-                  ('Withdraw Report', '/p/report-withdrawals'),
+              if (iosGlass) ...[
+                // iPhone / iPad: the reports of "My Data", one entry each (funding reports stay hidden there).
+                if (!hideFunding) ...[
+                  item(Icons.south_west_rounded, 'Deposit Report', () => go('/p/report-deposits')),
+                  item(Icons.north_east_rounded, 'Withdraw Report', () => go('/p/report-withdrawals')),
                 ],
-                if (allowInternalTransfer) ('Internal Transfers', '/p/report-transfers'),
-                ('Deal Report', '/p/report-deals'),
-                ('Summary Report', '/p/report-summary'),
-              ]),
+                if (allowInternalTransfer)
+                  item(Icons.compare_arrows_rounded, 'Internal Transfers', () => go('/p/report-transfers')),
+                item(Icons.candlestick_chart_outlined, 'Deal Report', () => go('/p/report-deals')),
+                item(Icons.summarize_outlined, 'Summary Report', () => go('/p/report-summary')),
+              ] else
+                group(Icons.bar_chart, 'My Data', [
+                  if (!hideFunding) ...const [
+                    ('Deposit Report', '/p/report-deposits'),
+                    ('Withdraw Report', '/p/report-withdrawals'),
+                  ],
+                  if (allowInternalTransfer) ('Internal Transfers', '/p/report-transfers'),
+                  ('Deal Report', '/p/report-deals'),
+                  ('Summary Report', '/p/report-summary'),
+                ]),
               // Profile, Open Account, Security / 2FA, Account History and Notifications are reached from the
               // Home screen (profile button / "+ Open Account") and the Profile page, not from this menu.
-              item(Icons.card_giftcard_outlined, 'Trade And Win',
-                  () => go('/soon/Trade%20And%20Win')),
-              item(
-                  Icons.gavel_outlined, 'Legal Agreements', () => go('/legal')),
+              item(Icons.card_giftcard_outlined, 'Trade And Win', () => go('/soon/Trade%20And%20Win')),
+              item(Icons.gavel_outlined, 'Legal Agreements', () => go('/legal')),
             ]),
           ),
           Padding(
@@ -208,24 +210,15 @@ class PortalDrawer extends ConsumerWidget {
               color: cs.surfaceContainerHigh,
               borderRadius: BorderRadius.circular(14),
               child: ListTile(
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 minLeadingWidth: 28,
                 horizontalTitleGap: 12,
-                contentPadding:
-                    const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
-                leading:
-                    Icon(Icons.headset_mic_outlined, size: 26, color: accent),
-                title: Text('Need Help?',
-                    style:
-                        TextStyle(fontWeight: appW800, fontSize: 15.5)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                leading: Icon(Icons.headset_mic_outlined, size: 26, color: accent),
+                title: Text('Need Help?', style: TextStyle(fontWeight: appW800, fontSize: 15.5)),
                 subtitle: Text('Live chat and support tickets.',
-                    style: TextStyle(
-                        fontSize: 13,
-                        height: 1.25,
-                        color: cs.onSurface.withValues(alpha: 0.72))),
-                trailing: Icon(Icons.chevron_right,
-                    color: cs.onSurface.withValues(alpha: 0.85)),
+                    style: TextStyle(fontSize: 13, height: 1.25, color: cs.onSurface.withValues(alpha: 0.72))),
+                trailing: Icon(Icons.chevron_right, color: cs.onSurface.withValues(alpha: 0.85)),
                 onTap: () => go('/support'),
               ),
             ),
@@ -240,14 +233,12 @@ class PortalDrawer extends ConsumerWidget {
                 await ref.read(crmSessionProvider.notifier).logout();
               },
               icon: const Icon(Icons.logout, size: 22),
-              label: const Text('Logout',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
+              label: const Text('Logout', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               style: OutlinedButton.styleFrom(
                 foregroundColor: const Color(0xFFE5524D),
                 side: const BorderSide(color: Color(0xFFE5524D), width: 1.5),
                 minimumSize: const Size.fromHeight(48),
-                shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12)),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),
             ),
           ),
