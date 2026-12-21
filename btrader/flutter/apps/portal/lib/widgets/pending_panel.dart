@@ -459,6 +459,9 @@ class _PendingPanelState extends State<PendingPanel> {
     final accent = e.isBuy ? tc.buy : tc.sell;
     final q = widget.quote;
     final expanded = widget.expanded;
+    // iPhone, NEW Limit / Stop order (MT5 iOS): collapsed it is only a thin bar, "→ Buy Limit 0.10" (swipe to place),
+    // SL, TP and ^; the order type, lot and price are in the expanded ticket (drag the bar up or tap ^).
+    final iosDraftBar = widget.iosSwipe && e.isDraft && !e.isMarket;
 
     Widget field(String label, TextEditingController c, FocusNode f, void Function(String) onCh, String? err, {Widget? suffix, Widget? prefix, bool center = false}) {
       return TextField(
@@ -547,6 +550,31 @@ class _PendingPanelState extends State<PendingPanel> {
     // is filled and tapping it again removes that level (a toggle). Exact values are typed
     // in the Stop Levels fields of the expanded ticket.
     Widget collapsedHeader() {
+      if (iosDraftBar) {
+        return Padding(
+          padding: const EdgeInsets.only(top: 2, bottom: 10),
+          child: Row(children: [
+            _SwipeAction(
+              key: const ValueKey('ios-swipe-place'),
+              label: widget.busy ? 'Working…' : '${e.typeLabel}   ${(e.volume ?? 0).toStringAsFixed(2)}',
+              color: accent,
+              onConfirm: (widget.busy || errs.isNotEmpty) ? null : widget.onApply,
+            ),
+            const Spacer(),
+            _CircleIconButton(label: 'SL', color: tc.loss, filled: e.sl != null, onTap: widget.busy ? null : (e.sl == null ? widget.onAddSl : widget.onRemoveSl)),
+            const SizedBox(width: 8),
+            _CircleIconButton(label: 'TP', color: tc.profit, filled: e.tp != null, onTap: widget.busy ? null : (e.tp == null ? widget.onAddTp : widget.onRemoveTp)),
+            IconButton(
+              key: const ValueKey('panel-toggle'),
+              tooltip: iosText('Expand Order Panel', 'Expand order panel'),
+              visualDensity: VisualDensity.compact,
+              icon: Icon(Icons.keyboard_arrow_up_rounded, color: cs.primary),
+              style: IconButton.styleFrom(side: BorderSide(color: cs.primary, width: 1.4), shape: const CircleBorder(), padding: EdgeInsets.zero, fixedSize: const Size(32, 32), minimumSize: const Size(32, 32)),
+              onPressed: () => widget.onExpandedChanged?.call(true),
+            ),
+          ]),
+        );
+      }
       if (widget.iosSwipe && _hasActionTabs) {
         final del = _deleteMode;
         final String label = e.isPosition ? (del ? 'Close Position' : 'Modify Position') : (del ? 'Delete Order' : 'Modify Order');
@@ -871,7 +899,7 @@ class _PendingPanelState extends State<PendingPanel> {
     // MT5's minimised order bar: just the order-type row and Place — the chart
     // stays as visible as possible. The handle and collapsed header are pinned
     // outside the scrollable body (see the return statement below).
-    Widget collapsed() => widget.iosSwipe && _hasActionTabs
+    Widget collapsed() => (widget.iosSwipe && _hasActionTabs) || iosDraftBar
         ? const SizedBox.shrink()
         : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           if (_hasActionTabs) orderActionTabs(),
@@ -952,7 +980,7 @@ class _PendingPanelState extends State<PendingPanel> {
               decoration: BoxDecoration(color: cs.errorContainer, borderRadius: BorderRadius.circular(10)),
               child: Text(widget.serverError!, style: TextStyle(color: cs.onErrorContainer, fontWeight: FontWeight.w600, fontSize: 13)),
             ),
-            if (!(widget.iosSwipe && _hasActionTabs)) ...[
+            if (!(widget.iosSwipe && _hasActionTabs) && !iosDraftBar) ...[
               const SizedBox(height: 10),
               if (_hasActionTabs) orderActionTabs(),
               placeRow(height: 44),
@@ -973,7 +1001,7 @@ class _PendingPanelState extends State<PendingPanel> {
             Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 0), child: handle()),
             Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 0), child: expanded ? header() : collapsedHeader()),
             // Order types stay pinned (never scrolled out of view by a focused field).
-            if (e.isDraft) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 6), child: typeSelector()),
+            if (e.isDraft && !(iosDraftBar && !expanded)) Padding(padding: const EdgeInsets.fromLTRB(8, 0, 8, 6), child: typeSelector()),
             Flexible(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(16, 0, 16, 12 + MediaQuery.of(context).viewInsets.bottom),

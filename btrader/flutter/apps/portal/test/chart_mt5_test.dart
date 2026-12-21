@@ -365,10 +365,9 @@ void main() {
         expect(find.byKey(const ValueKey('panel-handle')), findsOneWidget, reason: 'opens collapsed (MT5-style) so the chart stays visible');
         await t.tap(find.byKey(const ValueKey('panel-toggle'))); // expand to check the header/title
         await t.pumpAndSettle();
-        // The header no longer spells out a sentence (MT5 just shows the symbol) —
-        // Market mode is confirmed by its own Buy/Sell-by-Market action buttons.
-        expect(find.text('Buy by Market'), findsOneWidget, reason: 'opens on the last mode (Market)');
-        expect(find.text('Sell by Market'), findsOneWidget);
+        // The order tool always starts with a Buy Limit line (MT5-style; dragging it above the price makes it a Sell Limit).
+        expect(find.textContaining('Place Buy Limit'), findsOneWidget, reason: 'opens on a Buy Limit');
+        expect(find.text('Buy by Market'), findsNothing);
         await t.tap(find.byKey(const ValueKey('panel-toggle'))); // back to collapsed for the rest of this test
         await t.pumpAndSettle();
         for (final m in OrderMode.values.where((m) => !m.isMarket)) {
@@ -435,6 +434,37 @@ void main() {
         await _unmount(t);
       });
 
+      testWidgets('order tool: a Buy Limit line that turns into a Sell Limit above the price and back below it', (t) async {
+        final h = await _pumpChart(t, size);
+        await t.tap(find.byTooltip('New order'));
+        await t.pump();
+        ChartLevel draft() => _chart(t).levels.firstWhere((l) => l.id == 'draft' && l.kind == LevelKind.draft);
+        expect(draft().label, startsWith('BUY LIMIT'), reason: 'starts as a Buy Limit below the market');
+        expect(draft().price, lessThan(_q.bid));
+        // While dragging, the label already shows what it becomes.
+        expect(draft().labelFor!(1.10300), startsWith('SELL LIMIT'));
+        _chart(t).onLevelDragEnd!(draft(), 1.10300); // above the Ask
+        await t.pump();
+        expect(draft().label, startsWith('SELL LIMIT'));
+        _chart(t).onLevelDragEnd!(draft(), 1.10010); // inside the spread: stays as it is
+        await t.pump();
+        expect(draft().label, startsWith('SELL LIMIT'));
+        _chart(t).onLevelDragEnd!(draft(), 1.09800); // below the Bid
+        await t.pump();
+        expect(draft().label, startsWith('BUY LIMIT'));
+        _chart(t).onLevelDragEnd!(draft(), 1.10400);
+        await t.pump();
+        await t.tap(find.byKey(const ValueKey('panel-toggle')));
+        await t.pumpAndSettle();
+        final place = find.textContaining('Place Sell Limit');
+        await t.ensureVisible(place);
+        await t.tap(place);
+        await _settle(t);
+        final p = h.api.posts.single;
+        expect([p['type'], p['side'], p['price']], ['SELL_LIMIT', 'SELL', 1.104]);
+        await _unmount(t);
+      });
+
       testWidgets('symbol switch via the caption', (t) async {
         final h = await _pumpChart(t, size);
         await t.tap(find.byKey(const ValueKey('symbol-caption')));
@@ -468,6 +498,21 @@ void main() {
     expect(_chart(t).askPrice, closeTo(1.10260, 1e-9), reason: 'ask line moves independently as the spread widens');
     await _unmount(t);
   });
+
+  testWidgets('iPhone: new order is a thin bar (swipe to place, SL, TP, ^) and a swipe places the Limit', (t) async {
+    final h = await _pumpChart(t, const Size(390, 844));
+    await t.tap(find.byTooltip('New Order').first);
+    await t.pump();
+    final pill = find.byKey(const ValueKey('ios-swipe-place'));
+    expect(pill, findsOneWidget);
+    expect(find.text('Market Execution'), findsNothing, reason: 'order types only in the expanded ticket');
+    expect(find.textContaining('Buy Limit'), findsWidgets);
+    await t.drag(pill, const Offset(260, 0));
+    await _settle(t);
+    final p = h.api.posts.single;
+    expect([p['type'], p['side']], ['BUY_LIMIT', 'BUY']);
+    await _unmount(t);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('existing position: tap its line, set SL / TP, Apply', (t) async {
     final h = await _pumpChart(t, const Size(390, 844), seed: (api) {

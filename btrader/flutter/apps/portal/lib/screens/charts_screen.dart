@@ -423,7 +423,25 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       });
       return;
     }
-    _startDraft(ref.read(chartTradeProvider).mode);
+    // MT5: the order tool drops a pending line; here it is always a Limit (Buy Limit below the market). Dragging
+    // it across the price turns it into a Sell Limit (see [_crossedMode]); the type can still be changed in the panel.
+    final last = ref.read(chartTradeProvider).mode;
+    _startDraft(last == OrderMode.sellLimit ? OrderMode.sellLimit : OrderMode.buyLimit);
+  }
+
+  /// The order a NEW pending line becomes when it is dropped at [price] (MT5): a Limit above the market is a
+  /// Sell Limit and below it a Buy Limit; a Stop above is a Buy Stop and below a Sell Stop. Null while the line is
+  /// inside the spread, for a Stop Limit, or when there is no live price: then the type stays as it is.
+  OrderMode? _crossedMode(OrderType? type, double price) {
+    final q = _shownQuote();
+    if (q == null) return null;
+    final above = price > q.ask, below = price < q.bid;
+    if (!above && !below) return null;
+    return switch (type) {
+      OrderType.buyLimit || OrderType.sellLimit => above ? OrderMode.sellLimit : OrderMode.buyLimit,
+      OrderType.buyStop || OrderType.sellStop => above ? OrderMode.buyStop : OrderMode.sellStop,
+      _ => null,
+    };
   }
 
   /// Choose (or switch) the order mode. A pending line (two for a Stop Limit)
@@ -583,8 +601,18 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
         case LevelKind.tp:
           e.tp = v;
         case LevelKind.pending:
+          e.entry = v;
         case LevelKind.draft:
           e.entry = v;
+          final m = e.isDraft ? _crossedMode(e.draftType, v) : null;
+          if (m != null && m.type != e.draftType) {
+            // Crossed the market: same family, other side. SL / TP belong on the other side now, so they go.
+            e.draftType = m.type;
+            e.side = m.side;
+            e.sl = null;
+            e.tp = null;
+            ref.read(chartTradeProvider.notifier).setMode(m);
+          }
         case LevelKind.limit:
           e.limit = v;
         case LevelKind.entry:
@@ -1068,7 +1096,13 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             kind: LevelKind.draft,
             textColor: textOf(edit.isBuy),
             draggable: true,
-            dashed: false));
+            dashed: false,
+            // While dragging, the label already says what the line becomes on release (Buy Limit / Sell Limit).
+            labelFor: (px) {
+              final m = _crossedMode(edit.draftType, px);
+              final name = m == null ? edit.typeLabel : m.label;
+              return '$name ${lotText(edit.volume ?? _volume)}${edit.isStopLimit ? ' · Stop' : ''}'.toUpperCase();
+            }));
       }
       if (edit.isStopLimit && edit.limit != null) {
         out.add(ChartLevel(edit.limit!, pal[ChartColorKey.stopLimitLine] ?? (edit.isBuy ? tc.buy : tc.sell), 'Limit',
