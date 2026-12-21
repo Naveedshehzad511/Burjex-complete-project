@@ -1543,7 +1543,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 6)),
       child: Text(selectedTf.mt5Label,
           style: iosGlass
-              ? const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, letterSpacing: 0, color: Color(0xFF2F2F2F))
+              ? const TextStyle(fontSize: 16, fontWeight: FontWeight.w500, letterSpacing: 0, color: Color(0xFF555557)) // MT5 iOS: a softer grey
               : TextStyle(fontSize: 15 * uiK, fontWeight: appW800, color: cs.onSurface)),
     );
     // iPhone: the same MT5 red / blue order mark and Buy / Sell panel switch as Android / web (no highlight).
@@ -2631,9 +2631,11 @@ class _SymbolCaption extends StatelessWidget {
     // iPhone (MT5 iOS): "BTCUSD ▾ M5" in regular weight - the symbol and arrow in blue - over a dark grey description.
     final ios = iosGlass;
     final light = cs.brightness == Brightness.light;
-    final symColor = ios && light ? kMt5IosSymbol : cs.primary;
+    // MT5 iOS (light): the whole caption in soft greys - "XAUUSD ▾ M30" dark grey, the description lighter.
+    final capColor = ios && light ? (fg ?? const Color(0xFF404042)) : null;
+    final symColor = capColor ?? cs.primary;
     final sub = ios
-        ? TextStyle(fontSize: 12.5, height: 1.25, letterSpacing: 0, color: fg ?? cs.onSurface)
+        ? TextStyle(fontSize: 13, height: 1.3, letterSpacing: 0, color: ios && light ? (fg ?? const Color(0xFF5E5E60)) : (fg ?? cs.onSurface))
         : TextStyle(fontSize: 11.5, height: 1.2, color: (fg ?? cs.onSurface).withValues(alpha: 0.85));
     return Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2648,17 +2650,17 @@ class _SymbolCaption extends StatelessWidget {
               child: Row(mainAxisSize: MainAxisSize.min, children: [
                 Text(symbol,
                     style: TextStyle(
-                        fontSize: ios ? 12.5 : 13,
+                        fontSize: ios ? 13.5 : 13,
                         fontWeight: ios ? FontWeight.w400 : appW800,
                         letterSpacing: ios ? 0 : null,
                         color: symColor)),
                 Icon(Icons.arrow_drop_down, size: ios ? 15 : 16, color: symColor),
                 Text(tf,
                     style: TextStyle(
-                        fontSize: ios ? 12.5 : 12,
+                        fontSize: ios ? 13.5 : 12,
                         fontWeight: ios ? FontWeight.w400 : FontWeight.w600,
                         letterSpacing: ios ? 0 : null,
-                        color: fg ?? cs.onSurface)),
+                        color: capColor ?? fg ?? cs.onSurface)),
               ]),
             ),
           ),
