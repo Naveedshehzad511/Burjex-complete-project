@@ -2917,8 +2917,9 @@ class _DealCard extends StatefulWidget {
 const _kMarketClosedGrey = Color(0xFF6B7280);
 
 /// MT5 iOS one-click panel colours: an up tick paints both buttons blue, a down tick red.
+/// The red is #EF5350 on every platform (the SELL / BUY blink on a down tick).
 const kMt5IosUp = Color(0xFF006DFF);
-const kMt5IosDown = Color(0xFFEC4744);
+const kMt5IosDown = Color(0xFFEF5350);
 
 class _DealCardState extends State<_DealCard> {
   Color? _flash;
@@ -2942,7 +2943,7 @@ class _DealCardState extends State<_DealCard> {
     if (o == null || n == null || n == o) return;
     // Ignore symbol switches / feed restarts (a jump that big is not a tick).
     if (o > 0 && (n - o).abs() / o >= 0.05) return;
-    _flash = n > o ? widget.up : widget.down;
+    _flash = n > o ? widget.up : kMt5IosDown;
     // MT5 iOS: both buttons take the colour of the last tick and keep it (blue up, red down).
     _last = n > o ? kMt5IosUp : kMt5IosDown;
     _revert?.cancel();
