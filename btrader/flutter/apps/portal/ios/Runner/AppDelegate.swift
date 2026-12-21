@@ -20,6 +20,13 @@ import WebKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SnapshotBridge") {
       SnapshotBridge.register(with: registrar)
     }
+    // Trade P/L Live Activity (ios/LiveActivity/BxLiveActivityBridge.swift): only in builds made with
+    // LIVE_ACTIVITY=true, so it is looked up by name; without it nothing is registered and the app is as before.
+    if let bridge = NSClassFromString("BxLiveActivityBridge") as? FlutterPlugin.Type,
+      let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BxLiveActivityBridge")
+    {
+      bridge.register(with: registrar)
+    }
   }
 }
 

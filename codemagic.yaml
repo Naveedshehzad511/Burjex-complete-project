@@ -33,6 +33,10 @@ workflows:
         # The App Store has 2.0.1 live (team Burjex Prime Ltd, 549WP6843N); a new iOS version must be higher. Android
         # numbers its versions separately (1.0.x on Play).
         IOS_VERSION: "2.0.2"
+        # iPhone Live Activity: trade P/L in the Dynamic Island and on the Lock Screen (ios/LiveActivity). Needs push
+        # on (IOS_PUSH in the firebase group) and the identifier com.burjexprime.mobile.LiveActivity in Apple Developer.
+        # "false": the build is exactly as before.
+        LIVE_ACTIVITY: "false"
       # iPhone push / Firebase. Create the variable group "firebase" in Codemagic (app > Environment variables) with
       #   GOOGLE_SERVICE_INFO_PLIST  the file GoogleService-Info.plist, base64-encoded (mark it Secure)
       #   IOS_PUSH                   true - only once the APNs key is uploaded to Firebase and Push Notifications is
@@ -68,13 +72,8 @@ workflows:
             echo "PUSH_DEFINE=--dart-define=IOS_PUSH=false" >> "$CM_ENV"
             echo "iPhone push off"
           fi
-      - name: Set up code signing on the Xcode project
+      - name: Build number
         script: |
-          cd "$APP_DIR"
-          xcode-project use-profiles
-      - name: Build the IPA (production backend)
-        script: |
-          cd "$APP_DIR"
           # Build number = the date (Pakistan time) + a 2-digit count: 2026-12-22 -> 2026122201, a second build that
           # day 2026122202. It must also be above the latest TestFlight build, so if that is already today's (or
           # higher) the next number is used. The version (IOS_VERSION) does not change.
@@ -84,12 +83,37 @@ workflows:
           BUILD_NUMBER="${TODAY}01"
           if [ "$LATEST" -ge "$BUILD_NUMBER" ]; then BUILD_NUMBER=$((LATEST + 1)); fi
           echo "Latest TestFlight build: $LATEST -> this build: $IOS_VERSION ($BUILD_NUMBER)"
+          echo "BUILD_NUMBER=$BUILD_NUMBER" >> "$CM_ENV"
+      - name: iPhone Live Activity (only when switched on)
+        script: |
+          cd "$APP_DIR"
+          if [ "${LIVE_ACTIVITY:-}" = "true" ] && [ "${IOS_PUSH:-}" = "true" ]; then
+            gem list -i xcodeproj > /dev/null 2>&1 || gem install xcodeproj --no-document
+            ruby ios/LiveActivity/add_target.rb "$IOS_VERSION" "$BUILD_NUMBER"
+            /usr/libexec/PlistBuddy -c "Delete :NSSupportsLiveActivities" ios/Runner/Info.plist 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :NSSupportsLiveActivities bool true" ios/Runner/Info.plist
+            /usr/libexec/PlistBuddy -c "Delete :NSSupportsLiveActivitiesFrequentUpdates" ios/Runner/Info.plist 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :NSSupportsLiveActivitiesFrequentUpdates bool true" ios/Runner/Info.plist
+            echo "LA_DEFINE=--dart-define=LIVE_ACTIVITY=true" >> "$CM_ENV"
+            echo "iPhone Live Activity ON"
+          else
+            echo "LA_DEFINE=--dart-define=LIVE_ACTIVITY=false" >> "$CM_ENV"
+            echo "iPhone Live Activity off"
+          fi
+      - name: Set up code signing on the Xcode project
+        script: |
+          cd "$APP_DIR"
+          xcode-project use-profiles
+      - name: Build the IPA (production backend)
+        script: |
+          cd "$APP_DIR"
           flutter build ipa --release \
             --build-name="$IOS_VERSION" \
             --build-number="$BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist \
             --dart-define-from-file=config/burjexprime.json \
-            $PUSH_DEFINE
+            $PUSH_DEFINE \
+            $LA_DEFINE
     artifacts:
       - btrader/flutter/apps/portal/build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

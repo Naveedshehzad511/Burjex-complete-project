@@ -13,6 +13,7 @@ import 'screens/ib_screens.dart' show refreshIbState;
 import 'services/sound_service.dart';
 import 'session/sessions.dart';
 import 'widgets/ios_glass.dart';
+import 'widgets/live_activity_watcher.dart';
 import 'widgets/price_alert_watcher.dart';
 
 /// Responsive shell. On phones it's a bottom NavigationBar; on tablet/desktop it
@@ -113,7 +114,8 @@ class _PortalShellState extends ConsumerState<PortalShell> with WidgetsBindingOb
 
   // Price alerts pop up in the app as soon as one fires (works without push).
   @override
-  Widget build(BuildContext context) => PriceAlertWatcher(child: _build(context));
+  // iPhone builds with LIVE_ACTIVITY: the open trades' P/L in the Dynamic Island / on the Lock Screen.
+  Widget build(BuildContext context) => LiveActivityWatcher(child: PriceAlertWatcher(child: _build(context)));
 
   Widget _build(BuildContext context) {
     ref.listen<AsyncValue<CrmDashboard>>(crmDashboardProvider, (_, next) => _bootstrapPrimary(next.valueOrNull));

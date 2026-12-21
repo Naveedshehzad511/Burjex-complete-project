@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, ForbiddenException, HttpCode, Post, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, HttpCode, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import Redis from 'ioredis';
 import { prisma } from '@btrader/db';
@@ -53,7 +53,7 @@ export class LiveActivityController {
     return { ok: true };
   }
 
-  @Delete()
+  @Post('end')
   @HttpCode(200)
   @ApiOperation({ summary: 'Forget a Live Activity push token (the app ended the activity)' })
   async remove(@CurrentTenant() t: any, @CurrentUser() u: any, @Body() body: any) {
