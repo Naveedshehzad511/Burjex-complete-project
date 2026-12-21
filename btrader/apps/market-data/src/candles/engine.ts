@@ -55,7 +55,7 @@ export interface CanonicalCandle {
   h: number;
   l: number;
   c: number;
-  /** Summed provider volume. 0 when the provider supplies none — never invented. */
+  /** Summed provider volume, or MT5-style tick volume (ticks in the bar) when the provider supplies none. */
   v: number;
   closed: boolean;
 }
@@ -376,7 +376,9 @@ export class CandleEngine {
     if (this.staleMs > 0 && !moved && tick.timestamp - st.lastChangeMs > this.staleMs) return [];
 
     const tsSec = Math.floor(tick.timestamp / 1000);
-    const volume = Number.isFinite(tick.volume) ? (tick.volume as number) : 0;
+    // MT5 "tick volume": a feed that sends no volume (the MT5 EA's live ticks) counts each tick as 1, so live bars
+    // keep the same meaning as the tick_volume of the history bars from MT5. A provider volume is used as sent.
+    const volume = Number.isFinite(tick.volume) ? (tick.volume as number) : 1;
     const out: CandleUpdate[] = [];
 
     // ── Base M1 ──────────────────────────────────────────────────────────────

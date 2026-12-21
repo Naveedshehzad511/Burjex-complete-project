@@ -61,7 +61,7 @@ enum ChartScheme {
 /// chart; on a dark chart those two keep the theme's own (see [chartDefaultColor]).
 const kDefaultChartColors = <ChartColorKey, Color>{
   ChartColorKey.foreground: Color(0xFF50535E),
-  ChartColorKey.grid: Color(0xFFEFF3F7),
+  ChartColorKey.grid: Color(0xFFF4F4F4),
   ChartColorKey.barUp: Color(0xFF26A69A),
   ChartColorKey.barDown: Color(0xFFEF5350),
   ChartColorKey.bullCandle: Color(0xFF25A599),
@@ -78,7 +78,7 @@ Color? chartDefaultColor(ChartColorKey k, Brightness b) {
   // iPhone (MT5 iOS): grey scale text and a slightly stronger dotted grid on the white chart.
   if (iosGlass && b == Brightness.light) {
     if (k == ChartColorKey.foreground) return const Color(0xFF5E5E60); // MT5 iOS grey scale text (was near-black)
-    if (k == ChartColorKey.grid) return const Color(0xFFE2E2E4);
+    if (k == ChartColorKey.grid) return const Color(0xFFF4F4F4);
   }
   return kDefaultChartColors[k];
 }
