@@ -57,7 +57,7 @@ class TradeResultController {
 
   void done(TradeResultText t) => _finish(_ResultState.done(t), const Duration(milliseconds: 2000));
 
-  void failed(String reason) => _finish(_ResultState.failed(reason), const Duration(milliseconds: 4000));
+  void failed(String reason) => _finish(_ResultState.failed(reason), const Duration(milliseconds: 2000));
 
   /// Close at once (e.g. the answer is unknown and a toast explains it instead).
   void dismiss() => _close();
