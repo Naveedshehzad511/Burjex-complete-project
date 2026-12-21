@@ -55,7 +55,7 @@ class TradeResultController {
 
   bool get isOpen => _open;
 
-  void done(TradeResultText t) => _finish(_ResultState.done(t), const Duration(milliseconds: 3500));
+  void done(TradeResultText t) => _finish(_ResultState.done(t), const Duration(milliseconds: 2000));
 
   void failed(String reason) => _finish(_ResultState.failed(reason), const Duration(milliseconds: 4000));
 
