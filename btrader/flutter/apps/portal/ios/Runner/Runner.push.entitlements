@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Push notifications (APNs). Used only by builds made with IOS_PUSH=true: Codemagic points the Runner
+	     target at this file then (see codemagic.yaml), so builds without push keep signing as before. -->
+	<key>aps-environment</key>
+	<string>production</string>
+</dict>
+</plist>

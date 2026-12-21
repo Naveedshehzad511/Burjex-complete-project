@@ -33,11 +33,41 @@ workflows:
         # The App Store has 2.0.1 live (team Burjex Prime Ltd, 549WP6843N); a new iOS version must be higher. Android
         # numbers its versions separately (1.0.x on Play).
         IOS_VERSION: "2.0.2"
+      # iPhone push / Firebase. Create the variable group "firebase" in Codemagic (app > Environment variables) with
+      #   GOOGLE_SERVICE_INFO_PLIST  the file GoogleService-Info.plist, base64-encoded (mark it Secure)
+      #   IOS_PUSH                   true - only once the APNs key is uploaded to Firebase and Push Notifications is
+      #                              on for com.burjexprime.mobile in Apple Developer
+      # then remove the # in front of the two lines below. Without them the build works as before (no push).
+      # groups:
+      #   - firebase
     scripts:
       - name: Get Flutter packages
         script: |
           cd "$APP_DIR"
           flutter packages pub get
+      - name: Firebase and iPhone push (only when switched on)
+        script: |
+          cd "$APP_DIR"
+          if [ -n "${GOOGLE_SERVICE_INFO_PLIST:-}" ]; then
+            echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > ios/Runner/GoogleService-Info.plist
+            plutil -lint ios/Runner/GoogleService-Info.plist
+            echo "GoogleService-Info.plist added (Firebase on)"
+          else
+            echo "No GOOGLE_SERVICE_INFO_PLIST: Firebase stays off in this build"
+          fi
+          if [ "${IOS_PUSH:-}" = "true" ] && [ -f ios/Runner/GoogleService-Info.plist ]; then
+            # Push capability: the Runner app target signs with the aps-environment entitlement ...
+            perl -0pi -e 's/(PRODUCT_BUNDLE_IDENTIFIER = com\.burjexprime\.mobile;)/$1\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = Runner\/Runner.push.entitlements;/g' ios/Runner.xcodeproj/project.pbxproj
+            grep -c "CODE_SIGN_ENTITLEMENTS = Runner/Runner.push.entitlements" ios/Runner.xcodeproj/project.pbxproj
+            # ... and may be woken by a notification.
+            /usr/libexec/PlistBuddy -c "Delete :UIBackgroundModes" ios/Runner/Info.plist 2>/dev/null || true
+            /usr/libexec/PlistBuddy -c "Add :UIBackgroundModes array" -c "Add :UIBackgroundModes:0 string remote-notification" ios/Runner/Info.plist
+            echo "PUSH_DEFINE=--dart-define=IOS_PUSH=true" >> "$CM_ENV"
+            echo "iPhone push ON"
+          else
+            echo "PUSH_DEFINE=--dart-define=IOS_PUSH=false" >> "$CM_ENV"
+            echo "iPhone push off"
+          fi
       - name: Set up code signing on the Xcode project
         script: |
           cd "$APP_DIR"
@@ -58,7 +88,8 @@ workflows:
             --build-name="$IOS_VERSION" \
             --build-number="$BUILD_NUMBER" \
             --export-options-plist=/Users/builder/export_options.plist \
-            --dart-define-from-file=config/burjexprime.json
+            --dart-define-from-file=config/burjexprime.json \
+            $PUSH_DEFINE
     artifacts:
       - btrader/flutter/apps/portal/build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

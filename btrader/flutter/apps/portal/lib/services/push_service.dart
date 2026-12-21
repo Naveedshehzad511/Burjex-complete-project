@@ -14,6 +14,9 @@ import '../security/app_lock.dart' show systemInteraction;
 /// Push is optional infrastructure: when Firebase is not configured for the
 /// build (no google-services / GoogleService-Info), or on web, every call is a
 /// silent no-op and never affects login or trading.
+/// iPhone push is built in (see [PushService._init]).
+const bool kIosPushEnabled = bool.fromEnvironment('IOS_PUSH');
+
 class PushService {
   PushService._();
   static final PushService instance = PushService._();
@@ -26,9 +29,11 @@ class PushService {
 
   Future<bool> _init() async {
     if (kIsWeb) return false;
-    // iPhone / iPad: push stays off (no APNs key or Push capability yet). The Firebase configuration added there for
-    // Analytics must not turn it on, which would ask for notification permission after login and register nothing.
-    if (defaultTargetPlatform == TargetPlatform.iOS) return false;
+    // iPhone / iPad: push only in a build made with it switched on (`--dart-define=IOS_PUSH=true`, set by Codemagic
+    // when the APNs key, the Push capability and GoogleService-Info.plist are all in place). Otherwise it stays off:
+    // the Firebase configuration added for Analytics alone must not ask for notification permission and register
+    // nothing.
+    if (defaultTargetPlatform == TargetPlatform.iOS && !kIosPushEnabled) return false;
     if (_initTried) return _ready;
     _initTried = true;
     try {
