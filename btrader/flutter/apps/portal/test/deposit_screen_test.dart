@@ -28,8 +28,11 @@ Map<String, dynamic> _gw(int id, String name, String profile, {Map<String, dynam
 
 /// A CRM stand-in answering `/deposits/methods/`, `/wallet/` and the two deposit POSTs.
 class _FakeCrm implements HttpClientAdapter {
-  _FakeCrm(this.gateways);
+  _FakeCrm(this.gateways, {this.smilepayz});
   List<Map<String, dynamic>> gateways;
+  Map<String, dynamic>? smilepayz;
+  String upiStatus = 'PENDING';
+  final gets = <String>[];
   final posts = <String>[];
   Map<String, dynamic>? lastJson;
 
@@ -53,6 +56,24 @@ class _FakeCrm implements HttpClientAdapter {
           {'network': 'ERC20', 'label': 'USDT ERC20'},
           {'network': 'BEP20', 'label': 'USDT BEP20'},
         ],
+        if (smilepayz != null) 'smilepayz': smilepayz,
+      });
+    } else if (o.path.endsWith('/deposits/smilepayz/')) {
+      posts.add('upi');
+      lastJson = (o.data as Map).cast<String, dynamic>();
+      out = ok({'order_no': 'BXPTEST1', 'status': 'PENDING', 'payment_url': 'https://pay.smile.test/u1'});
+    } else if (o.method == 'GET' && o.path.contains('/deposits/smilepayz/')) {
+      gets.add(o.path);
+      final paid = upiStatus == 'SUCCESS';
+      out = ok({
+        'order_no': 'BXPTEST1',
+        'status': upiStatus,
+        'status_label': upiStatus,
+        'requested_amount_inr': '1000.00',
+        'credited_amount_inr': paid ? '1000.00' : null,
+        'credited_amount_usd': paid ? '11.76' : null,
+        'trading_account': '',
+        'payment_url': upiStatus == 'PENDING' ? 'https://pay.smile.test/u1' : '',
       });
     } else if (o.method == 'GET' && o.path.endsWith('/wallet/')) {
       out = ok({'available_balance': '4.20'});
@@ -79,7 +100,8 @@ class _FakeCrm implements HttpClientAdapter {
 
 final launched = <Uri>[];
 
-Future<_FakeCrm> _pump(WidgetTester t, List<Map<String, dynamic>> gateways) async {
+Future<_FakeCrm> _pump(WidgetTester t, List<Map<String, dynamic>> gateways,
+    {Map<String, dynamic>? smilepayz, String? upiOrder}) async {
   launched.clear();
   depositLauncher = (u) async {
     launched.add(u);
@@ -89,13 +111,15 @@ Future<_FakeCrm> _pump(WidgetTester t, List<Map<String, dynamic>> gateways) asyn
     ..physicalSize = const Size(420, 2200)
     ..devicePixelRatio = 1;
   addTearDown(t.view.reset);
-  final fake = _FakeCrm(gateways);
+  final fake = _FakeCrm(gateways, smilepayz: smilepayz);
   final dio = Dio(BaseOptions(baseUrl: 'http://crm.test'))..httpClientAdapter = fake;
   await t.pumpWidget(ProviderScope(
     overrides: [crmDioProvider.overrideWithValue(dio)],
-    child: const MaterialApp(home: DepositScreen()),
+    child: MaterialApp(home: DepositScreen(upiOrder: upiOrder)),
   ));
-  await t.pumpAndSettle();
+  await t.pump();
+  await t.pump(const Duration(milliseconds: 50));
+  if (upiOrder == null) await t.pumpAndSettle();
   return fake;
 }
 
@@ -283,5 +307,76 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('100662 — Balance 3.00'), findsOneWidget);
     expect(find.text('100648 — Balance 4.52'), findsOneWidget);
+  });
+
+  group('India UPI (SmilePayz, website only)', () {
+    const spz = {'enabled': true, 'name': 'India UPI', 'currency': 'INR', 'inr_per_usd': '85.0000', 'min_amount': '500.00', 'max_amount': '0.00'};
+    setUp(() => upiOnThisPlatform = true);
+    tearDown(() => upiOnThisPlatform = false);
+
+    test('the USD estimate is rounded down like the CRM credit', () {
+      expect(upiUsdEstimate(1000, 85), 11.76);
+      expect(upiUsdEstimate(850.5, 85), 10.0);
+      expect(upiUsdEstimate(1000, 0), 0);
+    });
+
+    testWidgets('not offered in the phone apps', (t) async {
+      upiOnThisPlatform = false;
+      await _pump(t, [_bank], smilepayz: spz);
+      expect(find.byKey(const ValueKey('deposit-method-$kUpiMethodId')), findsNothing);
+    });
+
+    testWidgets('not offered when the CRM has it off', (t) async {
+      await _pump(t, [_bank], smilepayz: {...spz, 'enabled': false});
+      expect(find.byKey(const ValueKey('deposit-method-$kUpiMethodId')), findsNothing);
+    });
+
+    testWidgets('rupees in, USD estimate shown, no slip, payment page opened', (t) async {
+      final fake = await _pump(t, [_bank], smilepayz: spz);
+      await t.tap(find.byKey(const ValueKey('deposit-method-$kUpiMethodId')));
+      await t.pumpAndSettle();
+      expect(find.text('Pay by UPI'), findsOneWidget);
+      expect(find.text('Upload slip *'), findsNothing);
+      expect(find.widgetWithText(TextField, 'Transaction ID'), findsNothing);
+      await t.enterText(find.widgetWithText(TextField, 'Amount (INR) *'), '1000');
+      await t.pump();
+      expect(find.textContaining('11.76 USD'), findsOneWidget);
+      expect(find.textContaining('Rate: 1 USD = 85.00 INR'), findsOneWidget);
+
+      await t.enterText(find.widgetWithText(TextField, 'Amount (INR) *'), '100');
+      await t.tap(find.text('Pay with UPI'));
+      await t.pump();
+      expect(find.text('Minimum deposit is 500 INR.'), findsOneWidget);
+      expect(fake.posts, isEmpty);
+
+      await t.enterText(find.widgetWithText(TextField, 'Amount (INR) *'), '1000');
+      await t.tap(find.text('Pay with UPI'));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      expect(fake.posts, ['upi']);
+      expect(fake.lastJson, {'amount_inr': '1000', 'trading_account': 'wallet'});
+      expect(launched, [Uri.parse('https://pay.smile.test/u1')]);
+      expect(find.text('Waiting for payment confirmation'), findsOneWidget);
+      await t.pumpWidget(const SizedBox()); // stop the status timer
+      await t.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('coming back shows the order status from the CRM and stops once settled', (t) async {
+      UpiOrderStatus.pollEvery = const Duration(seconds: 1);
+      final fake = await _pump(t, [_bank], smilepayz: spz, upiOrder: 'BXPTEST1');
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.text('Waiting for payment confirmation'), findsOneWidget);
+      expect(find.text('Open payment page'), findsOneWidget);
+      fake.upiStatus = 'SUCCESS';
+      await t.pump(const Duration(seconds: 1));
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.text('Deposit credited'), findsOneWidget);
+      expect(find.textContaining('11.76 USD'), findsOneWidget);
+      final n = fake.gets.length;
+      await t.pump(const Duration(seconds: 3));
+      expect(fake.gets.length, n); // no more polling once settled
+      expect(fake.posts, isEmpty); // coming back never asks the CRM to credit anything
+      await t.pumpWidget(const SizedBox());
+    });
   });
 }

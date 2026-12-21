@@ -25,7 +25,16 @@ import '../widgets/portal_ui.dart';
 /// - [crypto]  a fixed wallet address the admin configured;
 /// - [gateway] a payment provider (Match2Pay): the client picks a network and pays on the
 ///             provider's page. Nothing to upload.
-enum DepositKind { manual, crypto, gateway }
+/// - [upi]     SmilePayz India UPI (web only): the client enters rupees and pays on SmilePayz's page;
+///             the CRM credits the account only when SmilePayz confirms the payment.
+enum DepositKind { manual, crypto, gateway, upi }
+
+/// The id the India UPI card uses in this screen (it is not a CRM payment gateway row).
+const kUpiMethodId = -1;
+
+/// India UPI is offered on the website only, not in the phone apps. Replaceable in tests.
+@visibleForTesting
+bool upiOnThisPlatform = kIsWeb;
 
 /// One deposit method as the admin configured it in the CRM (`/deposits/methods/` `gateways[]`).
 class DepositMethod {
@@ -121,8 +130,8 @@ class DepositMethod {
   /// any other method only if the admin switched "require payment proof" on. A provider (gateway)
   /// method never asks for one.
   bool get needsProof =>
-      kind != DepositKind.gateway &&
-      (requireProof || kind == DepositKind.manual);
+      kind == DepositKind.manual ||
+      (kind == DepositKind.crypto && requireProof);
 
   /// The title on the method card: a provider shows what is being deposited (USDT), the rest their name.
   String get cardTitle => kind == DepositKind.gateway
@@ -169,17 +178,50 @@ class DepositSetup {
         networks: const [],
       );
 
+  /// The India UPI card, when the CRM has it switched on and this is the website.
+  static DepositMethod? _upi(Object? raw) {
+    if (!upiOnThisPlatform || raw is! Map || raw['enabled'] != true) return null;
+    final rate = double.tryParse(DepositMethod._s(raw['inr_per_usd'])) ?? 0;
+    if (rate <= 0) return null;
+    final name = DepositMethod._s(raw['name']);
+    return DepositMethod(
+      id: kUpiMethodId,
+      name: name.isEmpty ? 'India UPI' : name,
+      kind: DepositKind.upi,
+      currency: 'INR',
+      minAmount: crmNum(raw['min_amount']),
+      processingTime: 'Instant',
+      charges: '',
+      instructions: '',
+      requireProof: false,
+      canUse: true,
+      exchangeRate: rate,
+      badge: 'UPI',
+      icon: '',
+      bankName: '',
+      accountName: '',
+      accountNumber: '',
+      iban: '',
+      swift: '',
+      walletAddress: '',
+      network: '',
+      networks: const [],
+    );
+  }
+
   factory DepositSetup.fromJson(Map<String, dynamic> d, double wallet) {
     final accounts = [
       for (final a in (d['trading_accounts'] as List? ?? const []))
         (a as Map).cast<String, dynamic>()
     ];
+    final upi = _upi(d['smilepayz']);
     return DepositSetup(
       allowed: d['allowed'] != false,
       reason: DepositMethod._s(d['block_reason']),
       methods: [
         for (final g in (d['gateways'] as List? ?? const []))
-          DepositMethod.fromJson((g as Map).cast<String, dynamic>())
+          DepositMethod.fromJson((g as Map).cast<String, dynamic>()),
+        if (upi != null) upi,
       ],
       targets: [
         DepositTarget('wallet', 'My Wallet — ${wallet.toStringAsFixed(2)} USD'),
@@ -245,8 +287,11 @@ String crmAssetUrl(String path) {
 /// changing a method there changes this screen.
 class DepositScreen extends ConsumerStatefulWidget {
   /// [account] is the login Home's card was showing: the deposit is credited to it (when it can take one).
-  const DepositScreen({super.key, this.account});
+  const DepositScreen({super.key, this.account, this.upiOrder});
   final String? account;
+
+  /// An India UPI order the client is coming back from (`?spz=` on the return link): its status is shown.
+  final String? upiOrder;
 
   @override
   ConsumerState<DepositScreen> createState() => _DepositScreenState();
@@ -264,6 +309,8 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
   String? _error;
   String? _done;
   Map<String, dynamic>? _session; // a created provider payment
+  late String? _upiOrder =
+      (widget.upiOrder ?? '').trim().isEmpty ? null : widget.upiOrder!.trim();
 
   @override
   void dispose() {
@@ -292,7 +339,38 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
       setState(() => _proof = r.files.first);
   }
 
+  Future<void> _submitUpi(DepositSetup s, DepositMethod m) async {
+    final inr = int.tryParse(_amount.text.trim());
+    if (inr == null || inr <= 0) {
+      setState(() => _error = 'Enter a whole amount in rupees.');
+      return;
+    }
+    if (m.minAmount > 0 && inr < m.minAmount) {
+      setState(() => _error = 'Minimum deposit is ${m.minAmount.toStringAsFixed(0)} INR.');
+      return;
+    }
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final target = s.targets.any((t) => t.value == _target) ? _target : 'wallet';
+      final res = await ref.read(crmDioProvider).post('/deposits/smilepayz/', data: {
+        'amount_inr': '$inr',
+        'trading_account': target,
+      });
+      final d = ((res.data as Map)['data'] as Map).cast<String, dynamic>();
+      _upiOrder = '${d['order_no'] ?? ''}';
+      final url = '${d['payment_url'] ?? ''}';
+      if (url.startsWith('https://')) unawaited(depositLauncher(Uri.parse(url)));
+    } on DioException catch (e) {
+      _error = crmMessage(e, 'India UPI could not start the payment. Please try again.');
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
   Future<void> _submit(DepositSetup s, DepositMethod m) async {
+    if (m.kind == DepositKind.upi) return _submitUpi(s, m);
     final amt = double.tryParse(_amount.text.trim());
     if (amt == null || amt <= 0) {
       setState(() => _error = 'Enter a valid amount.');
@@ -367,6 +445,15 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
           if (session != null)
             return _GatewaySession(
                 session: session, onHome: () => context.go('/home'));
+          final upiOrder = _upiOrder;
+          if (upiOrder != null && upiOrder.isNotEmpty)
+            return UpiOrderStatus(
+                orderNo: upiOrder,
+                onHome: () => context.go('/home'),
+                onNew: () => setState(() {
+                      _upiOrder = null;
+                      _amount.clear();
+                    }));
 
           final m = s.methods.where((x) => x.id == _methodId).firstOrNull ??
               s.methods.where((x) => x.canUse).firstOrNull;
@@ -437,6 +524,7 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
               const SizedBox(height: 12),
               if (m.kind == DepositKind.manual) _BankDetails(method: m),
               if (m.kind == DepositKind.crypto) _CryptoDetails(method: m),
+              if (m.kind == DepositKind.upi) const _UpiDetails(),
               if (m.instructions.isNotEmpty &&
                   m.kind != DepositKind.gateway) ...[
                 const SizedBox(height: 10),
@@ -488,10 +576,30 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
                 onChanged: (_) => setState(() {}),
                 decoration: portalField(
                     context,
-                    m.kind == DepositKind.gateway
-                        ? 'Amount *'
-                        : 'Amount (USD) *'),
+                    switch (m.kind) {
+                      DepositKind.gateway => 'Amount *',
+                      DepositKind.upi => 'Amount (INR) *',
+                      _ => 'Amount (USD) *',
+                    }),
               ),
+              if (m.kind == DepositKind.upi && amt > 0) ...[
+                const SizedBox(height: 8),
+                Padding(
+                  padding: const EdgeInsets.only(left: 4),
+                  child: Text.rich(TextSpan(children: [
+                    const TextSpan(text: 'About '),
+                    TextSpan(
+                        text: '${portalMoney(upiUsdEstimate(amt, m.exchangeRate))} USD',
+                        style: TextStyle(fontWeight: appW800)),
+                    const TextSpan(text: ' will be credited'),
+                    TextSpan(
+                        text:
+                            '\nRate: 1 USD = ${portalMoney(m.exchangeRate)} INR. The amount credited follows the rupees you actually pay.',
+                        style: TextStyle(
+                            fontSize: 12, color: Theme.of(context).hintColor)),
+                  ])),
+                ),
+              ],
               if (m.localAmount(amt) != null) ...[
                 const SizedBox(height: 8),
                 Padding(
@@ -509,7 +617,7 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
                   ])),
                 ),
               ],
-              if (m.kind != DepositKind.gateway) ...[
+              if (m.kind != DepositKind.gateway && m.kind != DepositKind.upi) ...[
                 const SizedBox(height: 12),
                 TextField(
                     controller: _reference,
@@ -530,7 +638,7 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
                   ),
                 ),
               ],
-              if (m.kind != DepositKind.gateway) ...[
+              if (m.kind != DepositKind.gateway && m.kind != DepositKind.upi) ...[
                 const SizedBox(height: 12),
                 TextField(
                     controller: _notes,
@@ -549,9 +657,11 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
                 style: navyButton(),
                 child: Text(_busy
                     ? 'Submitting…'
-                    : (m.kind == DepositKind.gateway
-                        ? 'Submit'
-                        : 'Deposit Now')),
+                    : switch (m.kind) {
+                        DepositKind.gateway => 'Submit',
+                        DepositKind.upi => 'Pay with UPI',
+                        _ => 'Deposit Now',
+                      }),
               ),
               const SizedBox(height: 16),
             ],
@@ -561,6 +671,10 @@ class _DepositScreenState extends ConsumerState<DepositScreen> {
     );
   }
 }
+
+/// Dollars expected for [inr] at [rate] rupees per dollar, rounded down to the cent as the CRM credits.
+double upiUsdEstimate(double inr, double rate) =>
+    rate <= 0 ? 0 : (inr / rate * 100).floorToDouble() / 100;
 
 String portalMoney(double v) {
   final fixed = v.toStringAsFixed(2);
@@ -583,9 +697,11 @@ class _MethodCard extends StatelessWidget {
     final cs = Theme.of(context).colorScheme;
     final hint = Theme.of(context).hintColor;
     final icon = crmAssetUrl(m.icon);
-    final initials = m.kind == DepositKind.gateway
-        ? 'US'
-        : (m.name.length >= 2 ? m.name.substring(0, 2) : m.name).toUpperCase();
+    final initials = switch (m.kind) {
+      DepositKind.gateway => 'US',
+      DepositKind.upi => '₹',
+      _ => (m.name.length >= 2 ? m.name.substring(0, 2) : m.name).toUpperCase(),
+    };
     return Opacity(
       opacity: m.canUse ? 1 : 0.6,
       child: InkWell(
@@ -868,6 +984,144 @@ class _GatewaySession extends StatelessWidget {
           onPressed: onHome,
           style:
               OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+          child: const Text('Back to Home')),
+    ]);
+  }
+}
+
+class _UpiDetails extends StatelessWidget {
+  const _UpiDetails();
+
+  @override
+  Widget build(BuildContext context) => InfoCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text('Pay by UPI', style: TextStyle(fontWeight: appW800, color: kNavy)),
+          const SizedBox(height: 6),
+          Text(
+              'Enter the amount in Indian rupees, then pay on the secure SmilePayz page with any UPI app. '
+              'Your account is credited automatically once SmilePayz confirms the payment. Nothing to upload.',
+              style: TextStyle(fontSize: 12.5, height: 1.4, color: Theme.of(context).hintColor)),
+        ]),
+      );
+}
+
+/// The state of one India UPI order, read from the CRM every few seconds until it is settled.
+/// Only shows what the CRM says: coming back from the payment page credits nothing by itself.
+class UpiOrderStatus extends ConsumerStatefulWidget {
+  const UpiOrderStatus(
+      {super.key, required this.orderNo, required this.onHome, required this.onNew});
+  final String orderNo;
+  final VoidCallback onHome;
+  final VoidCallback onNew;
+
+  @visibleForTesting
+  static Duration pollEvery = const Duration(seconds: 5);
+
+  @override
+  ConsumerState<UpiOrderStatus> createState() => _UpiOrderStatusState();
+}
+
+class _UpiOrderStatusState extends ConsumerState<UpiOrderStatus> {
+  Map<String, dynamic>? _d;
+  String? _error;
+  Timer? _timer;
+  int _polls = 0;
+
+  static const _open = {'CREATED', 'PENDING'};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+    _timer = Timer.periodic(UpiOrderStatus.pollEvery, (_) => _load());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    _polls++;
+    try {
+      final res = await ref
+          .read(crmDioProvider)
+          .get('/deposits/smilepayz/${Uri.encodeComponent(widget.orderNo)}/');
+      final d = ((res.data as Map)['data'] as Map).cast<String, dynamic>();
+      if (!mounted) return;
+      setState(() {
+        _d = d;
+        _error = null;
+      });
+      if (!_open.contains('${d['status']}')) {
+        _timer?.cancel();
+        if (d['status'] == 'SUCCESS') ref.invalidate(crmDashboardProvider);
+      }
+    } on DioException catch (e) {
+      if (mounted) setState(() => _error = crmMessage(e, 'Could not read the order.'));
+    }
+    if (_polls >= 120) _timer?.cancel(); // about 10 minutes; the client can come back later
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _d;
+    final status = '${d?['status'] ?? ''}';
+    final hint = Theme.of(context).hintColor;
+    final (IconData icon, Color color, String title) = switch (status) {
+      'SUCCESS' => (Icons.check_circle, const Color(0xFF1B9E4B), 'Deposit credited'),
+      'FAILED' || 'ERROR' => (Icons.cancel, const Color(0xFFC62828), 'Payment not completed'),
+      'EXPIRED' => (Icons.timer_off, const Color(0xFF92400E), 'Payment expired'),
+      _ => (Icons.hourglass_top, kNavy, 'Waiting for payment confirmation'),
+    };
+    final payUrl = '${d?['payment_url'] ?? ''}';
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      const SizedBox(height: 16),
+      Icon(icon, size: 60, color: color),
+      const SizedBox(height: 10),
+      Text(title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 6),
+      if (d == null && _error == null)
+        const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2)))
+      else if (_open.contains(status))
+        Text(
+            'If you have paid, this page updates by itself once SmilePayz confirms it. You can also leave; '
+            'your balance is credited automatically.',
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12.5, color: hint)),
+      const SizedBox(height: 14),
+      if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 10)],
+      if (d != null)
+        InfoCard(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            _DetailRow('Order', widget.orderNo, copy: true, mono: true),
+            _DetailRow('Amount', '${d['requested_amount_inr'] ?? ''} INR'),
+            if (d['credited_amount_inr'] != null)
+              _DetailRow('Paid', '${d['credited_amount_inr']} INR'),
+            if (d['credited_amount_usd'] != null)
+              _DetailRow('Credited', '${d['credited_amount_usd']} USD'),
+            _DetailRow('To', '${d['trading_account'] ?? ''}'.isEmpty ? 'My Wallet' : '${d['trading_account']}'),
+            _DetailRow('Status', '${d['status_label'] ?? status}'),
+          ]),
+        ),
+      const SizedBox(height: 16),
+      if (status == 'PENDING' && payUrl.startsWith('https://')) ...[
+        FilledButton(
+            onPressed: () => depositLauncher(Uri.parse(payUrl)),
+            style: navyButton(),
+            child: const Text('Open payment page')),
+        const SizedBox(height: 10),
+      ],
+      if (!_open.contains(status) && status != 'SUCCESS' && d != null) ...[
+        FilledButton(onPressed: widget.onNew, style: navyButton(), child: const Text('Try again')),
+        const SizedBox(height: 10),
+      ],
+      OutlinedButton(
+          onPressed: widget.onHome,
+          style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
           child: const Text('Back to Home')),
     ]);
   }

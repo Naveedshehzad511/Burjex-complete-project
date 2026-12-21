@@ -96,6 +96,7 @@ from api.views.treasury import (
     WithdrawCreateAPIView,
     WithdrawMethodsAPIView,
 )
+from smilepayz.views import SmilePayzDepositCreateAPIView, SmilePayzDepositStatusAPIView
 
 app_name = "api"
 
@@ -142,6 +143,12 @@ urlpatterns = [
     path("deposits/methods/", DepositMethodsAPIView.as_view(), name="deposit-methods"),
     path("deposits/", DepositCreateAPIView.as_view(), name="deposit-create"),
     path("deposits/crypto/", DepositCryptoAPIView.as_view(), name="deposit-crypto"),
+    path("deposits/smilepayz/", SmilePayzDepositCreateAPIView.as_view(), name="deposit-smilepayz"),
+    path(
+        "deposits/smilepayz/<str:order_no>/",
+        SmilePayzDepositStatusAPIView.as_view(),
+        name="deposit-smilepayz-status",
+    ),
     path("withdrawals/methods/", WithdrawMethodsAPIView.as_view(), name="withdraw-methods"),
     path("withdrawals/", WithdrawCreateAPIView.as_view(), name="withdraw-create"),
     path("transactions/", TransactionsListAPIView.as_view(), name="transactions"),

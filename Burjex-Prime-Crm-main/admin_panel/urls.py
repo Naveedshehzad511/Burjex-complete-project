@@ -5,6 +5,7 @@ from cashback import admin_views as cashback_admin
 from enterprise import admin_views as enterprise_views
 from live_chat import views as live_chat_views
 from email_notifications import admin_views as notif_views
+from smilepayz import admin_views as smilepayz_admin_views
 
 from . import client_notify_views
 from . import email_management_views as email_mgmt
@@ -333,6 +334,12 @@ urlpatterns = [
     path("system-management/integrations/social-login/", integrations_views.integrations_social_login, name="admin-integrations-social-login"),
     path("system-management/integrations/google-2fa/", integrations_views.integrations_google_2fa, name="admin-integrations-google-2fa"),
     path("system-management/integrations/match2pay/", integrations_views.integrations_match2pay, name="admin-integrations-match2pay"),
+    path("system-management/integrations/smilepayz/", smilepayz_admin_views.smilepayz_admin, name="admin-smilepayz"),
+    path(
+        "system-management/integrations/smilepayz/<int:pk>/inquire/",
+        smilepayz_admin_views.smilepayz_admin_inquire,
+        name="admin-smilepayz-inquire",
+    ),
     path(
         "system-management/integrations/match2pay/webhook/",
         integrations_views.match2pay_webhook_stub,

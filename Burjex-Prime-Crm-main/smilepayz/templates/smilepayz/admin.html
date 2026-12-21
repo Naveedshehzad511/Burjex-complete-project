@@ -1,0 +1,118 @@
+{% extends "admin_panel/base.html" %}
+{% block title %}SmilePayz India UPI{% endblock %}
+{% block admin_content %}
+<div class="max-w-7xl mx-auto space-y-6 pb-10 px-2">
+  <div class="flex flex-wrap items-center gap-3 text-sm">
+    <a href="{% url 'admin-integrations-hub' %}" class="text-indigo-600 hover:underline">&larr; Integrations</a>
+  </div>
+  <h1 class="text-xl font-semibold text-slate-900">SmilePayz India UPI</h1>
+  <p class="text-sm text-slate-600">INR deposits by UPI. A deposit is credited only when SmilePayz sends a signed callback with status SUCCESS, and the amount credited is the amount in that callback. The client's return from the payment page and the status check never credit anything.</p>
+
+  <div class="grid md:grid-cols-2 gap-4">
+    <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm text-sm space-y-2">
+      <h2 class="text-xs font-bold uppercase tracking-wide text-slate-500">Server connection</h2>
+      <div>Environment: <strong class="{% if env == 'PRODUCTION' %}text-emerald-700{% else %}text-amber-700{% endif %}">{{ env|upper }}</strong></div>
+      {% if missing %}
+        <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-800">Missing server keys: {{ missing|join:", " }}</div>
+      {% else %}
+        <div class="text-emerald-700">All keys for this environment are set on the server.</div>
+      {% endif %}
+      <div>Clients can use it: {% if available %}<strong class="text-emerald-700">Yes</strong>{% else %}<strong class="text-red-700">No</strong> <span class="text-slate-500">({{ why }})</span>{% endif %}</div>
+      <div><label class="block text-slate-500 mt-2">Callback URL (give this to SmilePayz)</label>
+        <input readonly value="{{ callback_url }}" class="w-full border border-slate-100 bg-slate-50 rounded-lg px-3 py-2 text-sm"></div>
+      <div><label class="block text-slate-500">Return URL after payment</label>
+        <input readonly value="{{ redirect_url }}" class="w-full border border-slate-100 bg-slate-50 rounded-lg px-3 py-2 text-sm"></div>
+      <p class="text-xs text-slate-500">Merchant ID, secret and keys are read from the server environment only, never from this page.</p>
+    </div>
+
+    <form method="post" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3 text-sm">
+      {% csrf_token %}
+      <h2 class="text-xs font-bold uppercase tracking-wide text-slate-500">Settings</h2>
+      <label class="flex items-center gap-2"><input type="checkbox" name="enabled" {% if s.enabled %}checked{% endif %} class="rounded border-slate-300"> <span class="font-medium">Show to clients</span></label>
+      <div class="grid grid-cols-2 gap-3">
+        <div><label class="block text-slate-600 mb-1">Name shown to clients</label><input name="display_name" value="{{ s.display_name }}" class="w-full border border-slate-200 rounded-lg px-3 py-2"></div>
+        <div><label class="block text-slate-600 mb-1">INR per 1 USD</label><input name="inr_per_usd" value="{{ s.inr_per_usd }}" class="w-full border border-slate-200 rounded-lg px-3 py-2" inputmode="decimal"></div>
+        <div><label class="block text-slate-600 mb-1">Minimum (INR)</label><input name="min_amount_inr" value="{{ s.min_amount_inr }}" class="w-full border border-slate-200 rounded-lg px-3 py-2" inputmode="decimal"></div>
+        <div><label class="block text-slate-600 mb-1">Maximum (INR, 0 = none)</label><input name="max_amount_inr" value="{{ s.max_amount_inr }}" class="w-full border border-slate-200 rounded-lg px-3 py-2" inputmode="decimal"></div>
+        <div><label class="block text-slate-600 mb-1">Payment method</label><input name="payment_method" value="{{ s.payment_method }}" class="w-full border border-slate-200 rounded-lg px-3 py-2"></div>
+        <div><label class="block text-slate-600 mb-1">Order expiry (minutes)</label><input name="expiry_minutes" value="{{ s.expiry_minutes }}" class="w-full border border-slate-200 rounded-lg px-3 py-2" inputmode="numeric"></div>
+      </div>
+      <p class="text-xs text-slate-500">Each order keeps the rate in force when it was created. Changing the rate does not change existing orders.</p>
+      <button type="submit" class="rounded-lg bg-indigo-600 text-white px-4 py-2 font-medium">Save settings</button>
+    </form>
+  </div>
+
+  <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <form method="get" class="flex flex-wrap gap-2 items-end mb-4 text-sm">
+      <h2 class="text-xs font-bold uppercase tracking-wide text-slate-500 mr-auto">Deposits (latest 200)</h2>
+      <input name="q" value="{{ q }}" placeholder="Order / trade no / UTR / email" class="border border-slate-200 rounded-lg px-3 py-2">
+      <select name="status" class="border border-slate-200 rounded-lg px-3 py-2">
+        <option value="">All statuses</option>
+        {% for v, l in statuses %}<option value="{{ v }}" {% if status == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+      </select>
+      <button class="rounded-lg border border-slate-300 px-3 py-2">Filter</button>
+    </form>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-xs">
+        <thead><tr class="text-left text-slate-500 border-b">
+          <th class="py-2 pr-3">Created</th><th class="pr-3">Client</th><th class="pr-3">Order no / Trade no</th><th class="pr-3">UTR</th>
+          <th class="pr-3 text-right">Requested INR</th><th class="pr-3 text-right">Paid INR</th><th class="pr-3 text-right">Credited USD</th><th class="pr-3 text-right">Rate</th>
+          <th class="pr-3">To</th><th class="pr-3">Status</th><th class="pr-3">Last check</th><th></th>
+        </tr></thead>
+        <tbody>
+        {% for d in deposits %}
+          <tr class="border-b align-top {% if d.attention %}bg-red-50{% elif d.amount_differs %}bg-amber-50{% endif %}">
+            <td class="py-2 pr-3 whitespace-nowrap">{{ d.created_at|date:"Y-m-d H:i" }}<div class="text-slate-400">{{ d.environment }}</div></td>
+            <td class="pr-3">{{ d.user.email }}</td>
+            <td class="pr-3 font-mono">{{ d.order_no }}<div class="text-slate-500">{{ d.trade_no|default:"-" }}</div></td>
+            <td class="pr-3 font-mono">{{ d.utr|default:"-" }}</td>
+            <td class="pr-3 text-right">{{ d.requested_amount_inr }}</td>
+            <td class="pr-3 text-right">{{ d.credited_amount_inr|default:"-" }}{% if d.amount_differs %}<div class="text-amber-700 font-semibold">differs</div>{% endif %}</td>
+            <td class="pr-3 text-right">{{ d.credited_amount_usd|default:"-" }}</td>
+            <td class="pr-3 text-right">{{ d.inr_per_usd }}</td>
+            <td class="pr-3">{{ d.trading_account|default:"Wallet" }}</td>
+            <td class="pr-3"><strong>{{ d.get_status_display }}</strong>{% if d.error_message %}<div class="text-red-700">{{ d.error_message|truncatechars:80 }}</div>{% endif %}
+              {% if d.attention %}<div class="text-red-700 font-semibold">SmilePayz says paid, no valid callback: not credited</div>{% endif %}</td>
+            <td class="pr-3">{{ d.last_inquiry_status|default:"-" }}<div class="text-slate-400">{{ d.last_inquiry_at|date:"m-d H:i" }}</div></td>
+            <td>{% if d.trade_no or d.is_open %}
+              <form method="post" action="{% url 'admin-smilepayz-inquire' d.pk %}">{% csrf_token %}<button class="rounded border border-slate-300 px-2 py-1 whitespace-nowrap">Check status</button></form>
+            {% endif %}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="12" class="py-6 text-center text-slate-500">No deposits yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
+    <h2 class="text-xs font-bold uppercase tracking-wide text-slate-500 mb-3">Callbacks received (latest 50)</h2>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-xs">
+        <thead><tr class="text-left text-slate-500 border-b">
+          <th class="py-2 pr-3">Received</th><th class="pr-3">IP</th><th class="pr-3">Order / Trade no</th><th class="pr-3">Status</th><th class="pr-3 text-right">Amount</th>
+          <th class="pr-3">Signature</th><th class="pr-3">Result</th><th class="pr-3">HTTP</th><th>Body</th>
+        </tr></thead>
+        <tbody>
+        {% for c in callbacks %}
+          <tr class="border-b align-top">
+            <td class="py-2 pr-3 whitespace-nowrap">{{ c.received_at|date:"Y-m-d H:i:s" }}</td>
+            <td class="pr-3">{{ c.remote_ip }}</td>
+            <td class="pr-3 font-mono">{{ c.order_no|default:"-" }}<div class="text-slate-500">{{ c.trade_no|default:"-" }}</div></td>
+            <td class="pr-3">{{ c.status|default:"-" }}</td>
+            <td class="pr-3 text-right">{{ c.amount|default:"-" }}</td>
+            <td class="pr-3">{% if c.signature_valid %}<span class="text-emerald-700">valid</span>{% else %}<span class="text-red-700">invalid</span>{% endif %}</td>
+            <td class="pr-3">{{ c.result }}</td>
+            <td class="pr-3">{{ c.http_status }}</td>
+            <td><details><summary class="cursor-pointer text-indigo-600">show</summary><pre class="whitespace-pre-wrap break-all max-w-md text-[11px]">{{ c.raw_body|truncatechars:4000 }}</pre></details></td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="9" class="py-6 text-center text-slate-500">No callbacks yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

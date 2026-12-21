@@ -135,6 +135,7 @@ INSTALLED_APPS = [
     'mt5_integration',
     'btrader_integration.apps.BtraderIntegrationConfig',
     'cashback.apps.CashbackConfig',
+    'smilepayz.apps.SmilePayzConfig',
     'api.apps.ApiConfig',
 ]
 if _DJANGO_CELERY_RESULTS:
@@ -500,6 +501,10 @@ CELERY_BEAT_SCHEDULE = {
     "match2pay-poll-pending-deposits-30s": {
         "task": "transactions.match2pay_poll_pending_deposits",
         "schedule": 30.0,
+    },
+    "smilepayz-inquire-pending-2m": {
+        "task": "smilepayz.inquire_pending_deposits",
+        "schedule": 120.0,
     },
     "crm-group-symbols-sync-5m": {
         "task": "admin_panel.tasks.crm_group_symbols_sync_beat_task",

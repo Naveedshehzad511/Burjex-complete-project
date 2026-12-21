@@ -27,6 +27,7 @@ from accounts.views import (
 )
 from admin_panel.security_views import maintenance_page
 from admin_panel.integrations_views import match2pay_webhook_stub
+from smilepayz.views import smilepayz_callback
 from api.views.social_auth import apple_callback, apple_start, google_callback, google_start
 from btrader_integration.webhook import btrader_webhook
 
@@ -73,6 +74,7 @@ urlpatterns = [
     path("api/v1/", include("api.urls")),
     path("api/integrations/", include("admin_panel.api_urls")),
     path("api/match2pay/webhook/", match2pay_webhook_stub, name="api-match2pay-webhook"),
+    path("api/smilepayz/callback/", smilepayz_callback, name="api-smilepayz-callback"),
     path("api/btrader/webhook/", btrader_webhook, name="api-btrader-webhook"),
     path("email/", include("email_notifications.urls")),
     path("ckeditor5/", include("django_ckeditor_5.urls")),

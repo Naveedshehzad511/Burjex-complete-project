@@ -91,7 +91,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => VerifyEmailScreen(token: state.uri.queryParameters['token'] ?? ''),
       ),
       // Full-screen pages (back arrow, no bottom bar).
-      GoRoute(path: '/deposit', builder: (_, state) => DepositScreen(account: state.uri.queryParameters['account'])),
+      GoRoute(path: '/deposit', builder: (_, state) => DepositScreen(account: state.uri.queryParameters['account'], upiOrder: state.uri.queryParameters['spz'])),
       GoRoute(path: '/withdraw', builder: (_, state) => WithdrawScreen(source: state.uri.queryParameters['source'])),
       GoRoute(path: '/cashback', builder: (_, __) => const CashbackScreen()),
       GoRoute(path: '/cashback/history', builder: (_, __) => const CashbackHistoryScreen()),

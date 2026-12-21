@@ -44,6 +44,12 @@ class DepositMethodsAPIView(APIView):
         from admin_panel.models import Match2PayIntegrationSettings
 
         m2p = Match2PayIntegrationSettings.get_solo()
+        try:
+            from smilepayz.services import public_settings as smilepayz_settings
+
+            smilepayz = smilepayz_settings()
+        except Exception:  # an India UPI problem must never break the other deposit methods
+            smilepayz = {"enabled": False}
         return success_response(
             {
                 "allowed": ok,
@@ -53,6 +59,7 @@ class DepositMethodsAPIView(APIView):
                 "default_trading_account": request.query_params.get("trading_account") or "",
                 "match2pay_enabled": bool(m2p.enabled),
                 "crypto_networks": treasury_service.crypto_networks_for_gateway(),
+                "smilepayz": smilepayz,
             },
             message="Deposit methods retrieved successfully.",
         )
