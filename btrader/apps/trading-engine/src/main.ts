@@ -10,6 +10,7 @@ import { prisma } from '@btrader/db';
 import { maybeApplySwaps } from './swap-accrual';
 import { autoHedgeSweep } from './auto-hedge';
 import { priceAlertSweep } from './price-alerts';
+import { LA_INTERVAL_MS, liveActivityEnabled, liveActivitySweep } from './live-activity';
 
 const REDIS_URL = process.env.REDIS_URL ?? 'redis://localhost:6380';
 
@@ -37,6 +38,23 @@ async function main() {
       });
   }, 1000);
   console.log('[trading-engine] price-alert sweep every 1s (push via CRM outbox)');
+
+  // iPhone Live Activity P/L (read only; off until the APNs key is set), one sweep at a time.
+  if (liveActivityEnabled()) {
+    let laBusy = false;
+    setInterval(() => {
+      if (laBusy) return;
+      laBusy = true;
+      liveActivitySweep(redis)
+        .catch((e) => console.error('[live-activity]', e?.message))
+        .finally(() => {
+          laBusy = false;
+        });
+    }, LA_INTERVAL_MS);
+    console.log(`[trading-engine] iPhone Live Activity P/L every ${LA_INTERVAL_MS / 1000}s (APNs)`);
+  } else {
+    console.log('[trading-engine] iPhone Live Activity off (APNS_KEY_P8_BASE64 / APNS_KEY_ID not set)');
+  }
 
   console.log('[trading-engine] running (swaps + outbox + autohedge + price alerts; no tick matching)');
 }

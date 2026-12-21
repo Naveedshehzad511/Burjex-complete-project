@@ -26,6 +26,7 @@ import { BridgeModule } from './modules/bridge/bridge.module';
 import { LiquidityModule } from './modules/liquidity/liquidity.module';
 import { HqModule } from './modules/hq/hq.module';
 import { AlertsModule } from './modules/alerts/alerts.module';
+import { LiveActivityModule } from './modules/live-activity/live-activity.module';
 
 @Module({
   imports: [
@@ -53,6 +54,7 @@ import { AlertsModule } from './modules/alerts/alerts.module';
     LiquidityModule,
     HqModule,
     AlertsModule,
+    LiveActivityModule,
   ],
   controllers: [HealthController],
   providers: [
