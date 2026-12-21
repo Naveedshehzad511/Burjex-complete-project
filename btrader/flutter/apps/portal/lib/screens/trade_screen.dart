@@ -205,8 +205,159 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
       );
     }
 
+    // iPhone (MT5 iOS): a details card over a centred action list, both floating above the dimmed screen.
+    // The actions are this app's own (close, modify, partial close, trailing stop, new order, chart).
+    void showIosActions(Position p) {
+      final light = Theme.of(context).brightness == Brightness.light;
+      final card = light ? Colors.white : const Color(0xFF1C1C1E);
+      final head = light ? const Color(0xFFF2F2F2) : const Color(0xFF2C2C2E);
+      final ink = light ? Colors.black : Colors.white;
+      final grey = light ? const Color(0xFF8A8A8E) : const Color(0xFF98989F);
+      final line = light ? const Color(0xFFE3E3E8) : const Color(0xFF38383A);
+      const blue = Color(0xFF2F7CF6);
+      const tab = [FontFeature.tabularFigures()];
+      final sideColor = p.side == 'BUY' ? tc.buy : tc.sell;
+      final desc = (ref.read(symbolsProvider).valueOrNull ?? const <TradeSymbol>[]).where((x) => x.symbol == p.symbol).map((x) => x.description).firstWhere((d) => d != null && d.trim().isNotEmpty, orElse: () => null);
+
+      void run(BuildContext ctx, VoidCallback f) {
+        Navigator.pop(ctx);
+        f();
+      }
+
+      Widget action(BuildContext ctx, String key, String text, VoidCallback f, {bool red = false}) => InkWell(
+            key: ValueKey('ios-pos-$key'),
+            onTap: () => run(ctx, f),
+            child: SizedBox(
+              height: 52,
+              child: Center(
+                child: Text(text, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, letterSpacing: 0, color: red ? tc.loss : blue)),
+              ),
+            ),
+          );
+
+      showModalBottomSheet(
+        context: context,
+        useRootNavigator: true,
+        isScrollControlled: true,
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        barrierColor: Colors.black.withValues(alpha: 0.25),
+        builder: (ctx) {
+          final actions = <Widget>[
+            if (!readonly) action(ctx, 'close', 'Close Position', () => close(p), red: true),
+            if (!readonly) action(ctx, 'modify', 'Modify Position', () => _modify(context, ref, p, refresh)),
+            if (!readonly) action(ctx, 'partial', 'Partial Close', () => partialClose(p)),
+            if (!readonly)
+              action(ctx, 'trailing', 'Trailing Stop / Breakeven',
+                  () => showTrailingStopSheet(context, p, digits: p.digits, onSaved: refresh)),
+            if (!readonly) action(ctx, 'trade', 'New Order', () => TraderNav.openTrade(context, p.symbol)),
+            action(ctx, 'chart', 'Chart', () {
+              ref.read(chartSymbolProvider.notifier).set(p.symbol);
+              TraderNav.openChart(context, p.symbol);
+            }),
+          ];
+          return SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                // Details card — live (price, Δ and P/L move while it is open).
+                Consumer(builder: (ctx, ref, _) {
+                  final q = ref.watch(quotesProvider.select((m) => m[p.symbol]));
+                  final syms = ref.watch(symbolsProvider).valueOrNull ?? const <TradeSymbol>[];
+                  final plNow = resolvePositionPl(p,
+                      livePl: ref.watch(livePositionProvider),
+                      quotes: ref.watch(quotesProvider),
+                      symbols: syms,
+                      snap: ref.watch(livePositionNotifierProvider),
+                      accountCurrency: ref.watch(activeAccountCurrencyProvider));
+                  final cur = q == null ? null : (p.side == 'BUY' ? q.bid : q.ask);
+                  final dir = p.side == 'BUY' ? 1.0 : -1.0;
+                  final move = cur == null ? null : (cur - p.openPrice) * dir;
+                  final pts = move == null ? null : (move / math.pow(10, -p.digits)).round();
+                  final pc = (move == null || p.openPrice == 0) ? null : move / p.openPrice * 100;
+                  final small = TextStyle(fontSize: 17, height: 1.25, letterSpacing: 0, color: grey, fontFeatures: tab);
+                  final val = TextStyle(fontSize: 17, height: 1.25, letterSpacing: 0, color: ink, fontFeatures: tab);
+                  Widget kv(String k, String v) => Row(children: [Text(k, style: small), const SizedBox(width: 8), Text(v, style: val)]);
+                  return Container(
+                    key: const ValueKey('ios-pos-card'),
+                    decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(14)),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                      Container(
+                        color: head,
+                        padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text.rich(
+                                TextSpan(children: [
+                                  TextSpan(text: p.symbol, style: TextStyle(color: ink)),
+                                  const TextSpan(text: ' '),
+                                  TextSpan(text: '${p.side.toLowerCase()} ${p.volume.toStringAsFixed(2)}', style: TextStyle(color: sideColor, fontWeight: FontWeight.w500)),
+                                ]),
+                                style: const TextStyle(fontFamily: kMt5TitleFont, fontSize: 21, height: 1.15, letterSpacing: 0, fontWeight: FontWeight.w600),
+                              ),
+                              if (desc != null) Text(desc, style: small),
+                            ]),
+                          ),
+                          Text(_ticketOf(p), style: TextStyle(fontSize: 15.5, letterSpacing: 0, color: ink.withValues(alpha: 0.75), fontFeatures: tab)),
+                        ]),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                          Row(children: [
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text('${price(p.openPrice, p.digits)} → ${cur == null ? '—' : price(cur, p.digits)}',
+                                    style: val.copyWith(fontSize: 18.5, color: light ? const Color(0xFF3A3A3C) : ink)),
+                                if (pts != null && pc != null)
+                                  Text('Δ = $pts (${pc < 0 ? '-' : ''}${pc.abs().toStringAsFixed(2)}%)',
+                                      style: TextStyle(fontSize: 16, letterSpacing: 0, color: move! >= 0 ? blue : tc.loss, fontFeatures: tab)),
+                              ]),
+                            ),
+                            Text(mt5Money(plNow),
+                                style: TextStyle(fontFamily: kMt5TitleFont, fontSize: 27, fontWeight: FontWeight.w500, letterSpacing: 0, color: mt5PlColor(context, plNow), fontFeatures: tab)),
+                          ]),
+                          const SizedBox(height: 6),
+                          Row(children: [
+                            Expanded(child: kv('S/L:', p.slPrice != null ? price(p.slPrice!, p.digits) : '-')),
+                            kv('Swap:', mt5Money(p.swap)),
+                          ]),
+                          Row(children: [
+                            Expanded(child: kv('T/P:', p.tpPrice != null ? price(p.tpPrice!, p.digits) : '-')),
+                            Text(dateTime(p.openedAt), style: val),
+                          ]),
+                        ]),
+                      ),
+                    ]),
+                  );
+                }),
+                const SizedBox(height: 10),
+                Container(
+                  decoration: BoxDecoration(color: card, borderRadius: BorderRadius.circular(14)),
+                  clipBehavior: Clip.antiAlias,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: Column(children: [
+                      for (var i = 0; i < actions.length; i++) ...[
+                        if (i > 0) Divider(height: 0.6, thickness: 0.6, color: line),
+                        actions[i],
+                      ],
+                    ]),
+                  ),
+                ),
+              ]),
+            ),
+          );
+        },
+      );
+    }
+
     // Tap a running trade → actions popup: close / modify / add / chart.
     void showActions(Position p) {
+      if (iosGlass) return showIosActions(p);
       final display = ref.read(symbolNameProvider)(p.symbol);
       showModalBottomSheet(
         context: context,
@@ -1007,14 +1158,17 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
 /// trade (close time, margin, a human comment). A missing S/L or T/P shows "-"; fields the
 /// API did not return are simply omitted. Internal engine fields (book, LP cover, execution
 /// claims) are deliberately never shown to the client.
+/// Short ticket shown for a position: "#" and the first 8 characters of its id.
+String _ticketOf(Position p) {
+  final compact = p.id.replaceAll('-', '');
+  return '#${(compact.length > 8 ? compact.substring(0, 8) : compact).toUpperCase()}';
+}
+
 class _PositionDetails extends StatelessWidget {
   const _PositionDetails({required this.p});
   final Position p;
 
-  String _ticket() {
-    final compact = p.id.replaceAll('-', '');
-    return '#${(compact.length > 8 ? compact.substring(0, 8) : compact).toUpperCase()}';
-  }
+  String _ticket() => _ticketOf(p);
 
   @override
   Widget build(BuildContext context) {

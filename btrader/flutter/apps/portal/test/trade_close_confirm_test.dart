@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:btrader_core/btrader_core.dart';
 import 'package:burjex_portal/screens/trade_screen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,7 +69,7 @@ Future<(ProviderContainer, _FakeApi)> _open(WidgetTester t, {required bool close
   for (var i = 0; i < 6; i++) {
     await t.pump(const Duration(milliseconds: 50));
   }
-  expect(find.textContaining('buy 0.10'), findsOneWidget);
+  expect(find.textContaining('buy 0.1'), findsOneWidget); // "buy 0.10" (Android) / "buy 0.1" (iPhone, MT5 lot text)
   return (c, api);
 }
 
@@ -106,6 +107,25 @@ void main() {
     }
     expect(find.byKey(const ValueKey('trade-flat-line')), findsOneWidget);
   });
+
+  testWidgets('iPhone: tapping a position opens the MT5-style card and action list; Close Position closes it', (t) async {
+    final (_, api) = await _open(t, closeFails: false);
+    await t.tap(find.textContaining('buy 0.1'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('ios-pos-card')), findsOneWidget);
+    for (final k in ['close', 'modify', 'partial', 'trailing', 'trade', 'chart']) {
+      expect(find.byKey(ValueKey('ios-pos-$k')), findsOneWidget, reason: k);
+    }
+    expect(find.text('Close trade'), findsNothing, reason: 'the Android list is not shown on iPhone');
+    await t.tap(find.byKey(const ValueKey('ios-pos-close')));
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    expect(api.closed, isTrue);
+    expect(find.byKey(const ValueKey('ios-pos-card')), findsNothing);
+    await t.pump(const Duration(seconds: 10));
+    await t.pumpAndSettle();
+  }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
 
   testWidgets('a close the server refuses keeps the row and says so', (t) async {
     final (c, _) = await _open(t, closeFails: true);
