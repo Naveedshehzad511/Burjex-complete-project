@@ -30,13 +30,13 @@ workflows:
       vars:
         APP_DIR: btrader/flutter/apps/portal
         APP_STORE_APPLE_ID: "6802927763" # Burjex Prime in App Store Connect (App Information > Apple ID)
-        # The App Store has 2.0.1 live (team Burjex Prime Ltd, 549WP6843N); a new iOS version must be higher. Android
-        # numbers its versions separately (1.0.x on Play).
-        IOS_VERSION: "2.0.2"
+        # The App Store has 2.0.1 live and 2.0.2 in review (team Burjex Prime Ltd, 549WP6843N); a new iOS version must
+        # be higher. Android numbers its versions separately (1.0.x on Play).
+        IOS_VERSION: "2.0.3"
         # iPhone Live Activity: trade P/L in the Dynamic Island and on the Lock Screen (ios/LiveActivity). Needs push
         # on (IOS_PUSH in the firebase group) and the identifier com.burjexprime.mobile.LiveActivity in Apple Developer.
         # "false": the build is exactly as before.
-        LIVE_ACTIVITY: "false"
+        LIVE_ACTIVITY: "true"
       # iPhone push / Firebase. Create the variable group "firebase" in Codemagic (app > Environment variables) with
       #   GOOGLE_SERVICE_INFO_PLIST  the file GoogleService-Info.plist, base64-encoded (mark it Secure)
       #   IOS_PUSH                   true - only once the APNs key is uploaded to Firebase and Push Notifications is
