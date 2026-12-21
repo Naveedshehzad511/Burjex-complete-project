@@ -452,7 +452,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
           // line under them; Margin and Margin Level appear once something is open.
           if (acc != null)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              // iPhone: MT5 iOS's wider side margin (measured on its screenshot: ~21 pt).
+              padding: EdgeInsets.symmetric(horizontal: iosGlass ? 20 : 16),
               child: Column(children: [
                 _row('Balance', mt5Money(availableV)),
                 if (reservedV > 0) _row(iosText('Pending Withdrawal', 'Pending withdrawal'), mt5Money(reservedV)),
@@ -478,7 +479,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
           // iPhone (MT5 iOS): no Positions bar while there is no open trade, even with pending orders.
           if (showPositions) Container(
             color: _barColor(context),
-            padding: EdgeInsets.fromLTRB(iosGlass ? 17 : 16, 0, 8, 0),
+            padding: EdgeInsets.fromLTRB(iosGlass ? 20 : 16, 0, 8, 0),
             constraints: BoxConstraints(minHeight: iosGlass ? 23 : 28),
             child: Row(children: [
               Text('Positions', style: _barText(context)),
@@ -790,7 +791,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
         color: _barColor(context),
-        padding: EdgeInsets.fromLTRB(iosGlass ? 17 : 16, 0, 8, 0),
+        padding: EdgeInsets.fromLTRB(iosGlass ? 20 : 16, 0, 8, 0),
         constraints: BoxConstraints(minHeight: iosGlass ? 23 : 28),
         child: Row(children: [
           Text('Orders', style: _barText(context)),
@@ -894,7 +895,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             child: Row(children: [
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
-                child: Text('$k:', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: ink)),
+                child: Text('$k:', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: ink)),
               ),
               const Spacer(),
               ConstrainedBox(
@@ -905,7 +906,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   child: Text(v,
                       key: ValueKey('trade-row-$k'),
                       maxLines: 1,
-                      style: TextStyle(fontSize: 16, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: color ?? ink, fontFeatures: const [FontFeature.tabularFigures()])),
+                      style: TextStyle(fontSize: 16.8, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: color ?? ink, fontFeatures: const [FontFeature.tabularFigures()])),
                 ),
               ),
             ]),
@@ -1193,7 +1194,7 @@ class _IosRow extends StatelessWidget {
     final grey = light ? kIosMt5Grey : Theme.of(context).hintColor;
     const tab = [FontFeature.tabularFigures()];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(17, 7, 17, 7),
+      padding: const EdgeInsets.fromLTRB(20, 7, 20, 7),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
