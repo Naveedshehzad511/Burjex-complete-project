@@ -2145,6 +2145,13 @@ class _LevelsPainter extends CustomPainter {
     final end = chartW - 3;
     final shaders = <int, Paint>{};
     for (final (lv, _, yy, dragging) in shown) {
+      if (iosGlass && (lv.kind == LevelKind.sl || lv.kind == LevelKind.tp)) {
+        // MT5 iOS: SL / TP are SOLID lines across the chart with a round dot on them (mid-chart).
+        final c = lv.color.withValues(alpha: dragging ? 1.0 : 0.9);
+        canvas.drawRect(Rect.fromLTRB(0, yy - 0.5, chartW, yy + 0.5), Paint()..color = c);
+        canvas.drawCircle(Offset(chartW / 2, yy), 4.5, Paint()..color = c);
+        continue;
+      }
       final color = lv.color.withValues(alpha: dragging ? 0.95 : 0.7);
       final width = dragging ? 1.0 : kLevelStroke;
       final paint = shaders.putIfAbsent(

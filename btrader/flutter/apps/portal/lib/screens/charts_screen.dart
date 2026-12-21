@@ -1,4 +1,4 @@
-// import 'dart:math' as math; // needed again when the SL/TP "points" text is restored
+import 'dart:math' as math;
 import 'dart:async';
 
 import 'package:btrader_core/btrader_core.dart';
@@ -881,7 +881,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
   // SL / TP labels are a pure function of the inputs below, and they are asked for on every tick
   // for every line. Keyed by ALL of them, so a changed SL / TP, size, entry, contract size or
   // currency is a different key and recomputes at once.
-  final Map<(String, String, double, double, double, double, String), String> _protLabels = {};
+  final Map<(String, String, double, double, double, double, String, int), String> _protLabels = {};
 
   String _protLabel(String tag, String side, double vol, double ref, double px, String sym, List<TradeSymbol> symbols) {
     TradeSymbol? spec;
@@ -892,13 +892,20 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     if (spec == null) return tag;
     final cs = spec.contractSize;
     final cur = _lvCur ?? _accountCurrency() ?? 'USD';
-    final key = (tag, side, vol, ref, px, cs, cur);
+    final key = (tag, side, vol, ref, px, cs, cur, spec.digits);
     final hit = _protLabels[key];
     if (hit != null) return hit;
     if (_protLabels.length > 600) _protLabels.clear();
     final dir = side.toUpperCase() == 'BUY' ? 1.0 : -1.0;
     final pl = (px - ref) * dir * vol * cs;
-    // Points are hidden for now; restore by appending `, ${pts >= 0 ? '+' : ''}$pts points`.
+    if (iosGlass) {
+      // MT5 iOS: "TP, 771.84 USD, 38592 points" / "SL, -146.18 USD, -7309 points" (no plus sign; the points
+      // are the distance from the entry in the symbol's smallest price step, signed like the money).
+      final pts = ((px - ref).abs() * math.pow(10, spec.digits)).round();
+      final neg = pl < 0 && pts != 0;
+      return _protLabels[key] = '$tag, ${neg ? '-' : ''}${money(pl.abs())} $cur, ${neg ? '-' : ''}$pts points';
+    }
+    // Points are hidden off iPhone; restore by appending `, ${pts >= 0 ? '+' : ''}$pts points`.
     return _protLabels[key] = '$tag, ${pl >= 0 ? '+' : '-'}${money(pl.abs())} $cur';
   }
 
