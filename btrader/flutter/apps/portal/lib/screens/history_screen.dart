@@ -181,7 +181,7 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     return Scaffold(
       appBar: AppBar(
         // iPhone (MT5 iOS): the title in the narrow condensed font, as on the Trade tab.
-        title: Text('History', style: iosGlass ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 23, fontWeight: FontWeight.w500, color: Colors.black) : null),
+        title: Text('History', style: iosGlass ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 23, fontWeight: FontWeight.w500) : null),
         // Period filter (MT5's calendar menu). History itself refetches on trade events.
         actions: [
           PopupMenuButton<_Period>(

@@ -12,6 +12,7 @@ import '../widgets/price_alert_sheet.dart';
 import '../state/price_alerts.dart';
 import 'price_alerts_screen.dart';
 import '../widgets/ios_glass.dart';
+import 'trade_screen.dart' show kMt5TitleFont;
 
 /// MT5-style Quotes watchlist. Pure quotes — add/remove pairs with +/swipe, and
 /// tap a pair for the New Order / Chart / Properties menu (no page navigation).
@@ -55,7 +56,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
     if (list == null) {
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Quotes'),
+          title: Text('Quotes', style: iosGlass ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 23, fontWeight: FontWeight.w500) : null),
           actions: [
             IconButton(
               tooltip: 'Toggle theme',
@@ -92,7 +93,8 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Quotes'),
+        // iPhone (MT5 iOS): the title in the narrow condensed font, as on Trade and History.
+        title: Text('Quotes', style: iosGlass ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 23, fontWeight: FontWeight.w500) : null),
         actions: [
           IconButton(
             key: const Key('quotes-alerts'),
@@ -335,6 +337,12 @@ class _QuoteRow extends StatelessWidget {
 
     final changePct = (mid != null && stat != null) ? stat!.changePct(mid) : 0.0;
     final spread = tick == null ? 0 : ((tick!.ask - tick!.bid) / point).round();
+    // iPhone (MT5 iOS, as the Trade tab): the symbol and the prices in the narrow condensed font, the small
+    // lines a touch larger and grey.
+    final ios = iosGlass;
+    final light = Theme.of(context).brightness == Brightness.light;
+    final small = ios ? 12.5 : 11.0;
+    final grey = ios && light ? const Color(0xFF555557) : faint;
 
     return InkWell(
       onTap: onTap,
@@ -346,10 +354,14 @@ class _QuoteRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(tick == null ? '' : pct(changePct),
-                  style: TextStyle(fontSize: 11, color: changePct >= 0 ? tc.up : tc.down, fontWeight: FontWeight.w500)),
+                  style: TextStyle(fontSize: small, color: changePct >= 0 ? tc.up : tc.down, fontWeight: FontWeight.w500)),
               const SizedBox(height: 2),
               Row(mainAxisSize: MainAxisSize.min, children: [
-                Flexible(child: Text(display, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15))),
+                Flexible(
+                    child: Text(display,
+                        style: ios
+                            ? TextStyle(fontFamily: kMt5TitleFont, fontWeight: FontWeight.w600, fontSize: 19.5, height: 1.15, letterSpacing: 0, color: light ? Colors.black : null)
+                            : const TextStyle(fontWeight: FontWeight.w600, fontSize: 15))),
                 if (alerted) ...[
                   const SizedBox(width: 4),
                   Icon(Icons.notifications_active, size: 13, color: kAlertLineColor, key: Key('quote-bell-${symbol.symbol}')),
@@ -358,28 +370,33 @@ class _QuoteRow extends StatelessWidget {
               const SizedBox(height: 2),
               Row(children: [
                 Text(tick == null ? symbol.description ?? '' : hms(DateTime.fromMillisecondsSinceEpoch(tick!.ts)),
-                    style: TextStyle(fontSize: 11, color: faint)),
+                    style: TextStyle(fontSize: small, color: grey, fontFeatures: const [FontFeature.tabularFigures()])),
                 if (tick != null) ...[
                   const SizedBox(width: 8),
-                  Icon(Icons.hourglass_empty, size: 11, color: faint),
+                  Icon(Icons.hourglass_empty, size: small, color: grey),
                   const SizedBox(width: 2),
-                  Text(symbol.quoteCostLabel(spread), style: TextStyle(fontSize: 11, color: faint)),
+                  Text(symbol.quoteCostLabel(spread), style: TextStyle(fontSize: small, color: grey)),
                 ],
               ]),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
             Row(children: [
-              tick == null ? Text('—', style: TextStyle(color: faint)) : BigFigurePrice(value: tick!.bid, digits: digits, color: dir),
+              tick == null ? Text('—', style: TextStyle(color: faint)) : _price(tick!.bid, digits, dir, ios),
               const SizedBox(width: 18),
-              tick == null ? Text('—', style: TextStyle(color: faint)) : BigFigurePrice(value: tick!.ask, digits: digits, color: dir),
+              tick == null ? Text('—', style: TextStyle(color: faint)) : _price(tick!.ask, digits, dir, ios),
             ]),
             const SizedBox(height: 6),
             Text(stat == null ? '' : 'L: ${price(stat!.low, digits)}   H: ${price(stat!.high, digits)}',
-                style: TextStyle(fontSize: 11, color: faint, fontFeatures: const [FontFeature.tabularFigures()])),
+                style: TextStyle(fontSize: small, color: grey, fontFeatures: const [FontFeature.tabularFigures()])),
           ]),
         ]),
       ),
     );
   }
+
+  /// Bid / Ask. iPhone: MT5 iOS's condensed figures, a little larger, the big pips semibold.
+  static Widget _price(double v, int digits, Color color, bool ios) => ios
+      ? BigFigurePrice(value: v, digits: digits, color: color, fontFamily: kMt5TitleFont, baseSize: 16.5, weight: FontWeight.w500, bigWeight: FontWeight.w600)
+      : BigFigurePrice(value: v, digits: digits, color: color);
 }
