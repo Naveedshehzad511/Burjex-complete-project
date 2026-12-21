@@ -106,6 +106,9 @@ void main() {
       await t.pump(const Duration(milliseconds: 50));
     }
     expect(find.byKey(const ValueKey('trade-flat-line')), findsOneWidget);
+    expect(find.byKey(const ValueKey('trade-result-done')), findsOneWidget, reason: 'the tick for the close');
+    await t.pump(const Duration(seconds: 2)); // the result card closes by itself
+    await t.pumpAndSettle();
   });
 
   testWidgets('iPhone: tapping a position opens the MT5-style card and action list; Close Position closes it', (t) async {
@@ -123,6 +126,13 @@ void main() {
     }
     expect(api.closed, isTrue);
     expect(find.byKey(const ValueKey('ios-pos-card')), findsNothing);
+    // MT5: a tick and the deal, closing a buy is a market sell at the fill price.
+    expect(find.byKey(const ValueKey('trade-result-done')), findsOneWidget);
+    expect(find.textContaining('market sell 0.10', findRichText: true), findsOneWidget);
+    expect(find.textContaining('1.10500', findRichText: true), findsOneWidget);
+    await t.pump(const Duration(seconds: 2)); // closes by itself
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('trade-result-done')), findsNothing);
     await t.pump(const Duration(seconds: 10));
     await t.pumpAndSettle();
   }, variant: TargetPlatformVariant.only(TargetPlatform.iOS));
@@ -135,6 +145,7 @@ void main() {
     }
     expect(find.textContaining('buy 0.10'), findsOneWidget);
     expect(find.text('Close failed'), findsOneWidget);
+    expect(find.byKey(const ValueKey('trade-result-failed')), findsOneWidget, reason: 'a red cross, not a tick');
     expect(c.read(closedPositionIdsProvider), isEmpty);
     expect(_row(t, 'Balance'), mt5Money(10000));
     await t.pump(const Duration(seconds: 10)); // let the SnackBar go

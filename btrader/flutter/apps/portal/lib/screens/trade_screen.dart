@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:btrader_core/btrader_core.dart';
 
+import '../widgets/trade_result.dart';
 import '../widgets/margin_warning.dart';
 import '../widgets/trailing_stop_sheet.dart';
 import '../widgets/ios_glass.dart';
@@ -107,6 +108,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
         return;
       }
       final closes = ref.read(positionClosesProvider);
+      // MT5: "Please wait…", then a tick and "#ticket market sell 0.01 XAUUSD at 3622.752 done".
+      final result = showTradeResult(context);
       Object? res;
       var failure = iosText('Close position failed', 'Close failed');
       try {
@@ -117,9 +120,21 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
       }
       if (closes.applyCloseResponse(res, id: p.id, openVolume: p.volume, requestedVolume: volume)) {
         SoundService.instance.tradeClose();
+        final m = res is Map ? res : const {};
+        final fill = m['fillPrice'];
+        final fillD = fill is num ? fill.toDouble() : double.tryParse('${fill ?? ''}');
+        final closedVol = volume ?? p.volume;
+        final closeSide = p.side == 'BUY' ? 'sell' : 'buy'; // a long is closed by a sell, a short by a buy (MT5 wording)
+        result.done(TradeResultText(
+          ticket: shortTicket(p.id),
+          what: 'market $closeSide ${closedVol.toStringAsFixed(2)}',
+          buy: closeSide == 'buy',
+          symbol: p.symbol,
+          price: fillD == null ? null : price(fillD, p.digits),
+        ));
       } else {
         SoundService.instance.error();
-        messenger.showSnackBar(SnackBar(content: Text(failure)));
+        result.failed(failure);
       }
     }
 

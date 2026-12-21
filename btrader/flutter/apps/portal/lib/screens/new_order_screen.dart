@@ -4,6 +4,7 @@ import 'package:btrader_core/btrader_core.dart';
 
 import '../state/order_calc.dart';
 import '../state/order_submit.dart';
+import '../widgets/trade_result.dart';
 import '../widgets/account_panel.dart';
 import '../widgets/big_figure_price.dart';
 import '../widgets/trade_toast.dart';
@@ -134,6 +135,13 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
     // One-click stays instant: don't disable the buttons, so the client can fire
     // multiple trades back-to-back. Each result shows a non-blocking toast.
     if (!oneClick) setState(() => _busy = true);
+    // MT5: "Please wait… Order has been sent to server", then a tick and the deal ("… done"). One-click stays a toast.
+    final result = oneClick ? null : showTradeResult(context);
+    final digits = spec?.digits ?? 5;
+    String? px(Object? v) {
+      final d = v is num ? v.toDouble() : double.tryParse('${v ?? ''}');
+      return d == null ? null : d.toStringAsFixed(digits);
+    }
     try {
       final api = ref.read(apiClientProvider);
       final outcome = await submitOrder(
@@ -160,15 +168,37 @@ class _NewOrderScreenState extends ConsumerState<NewOrderScreen> {
           ref.read(positionsRefreshProvider).request();
           // A working order lands in the pending book; a market fill does not touch it.
           if (!shown) ref.read(pendingOrdersProvider.notifier).reload();
-          ToastHost.show('$side $sym  ${vol.toStringAsFixed(2)}', 'Filled @ ${res['fillPrice'] ?? '—'}', accent: accent);
+          if (result != null) {
+            final market = _type == OrderType.market;
+            result.done(TradeResultText(
+              ticket: shortTicket('${res['positionId'] ?? res['orderId'] ?? ''}'),
+              what: market
+                  ? 'market ${side.toLowerCase()} ${vol.toStringAsFixed(2)}'
+                  : '${_type.label.toLowerCase().startsWith(RegExp('buy|sell')) ? _type.label.toLowerCase() : '${side.toLowerCase()} ${_type.label.toLowerCase()}'} ${vol.toStringAsFixed(2)}',
+              buy: side == 'BUY',
+              symbol: sym,
+              price: market ? px(res['fillPrice']) : px(req.stopPrice ?? req.price),
+              result: market ? 'done' : 'placed',
+            ));
+          } else {
+            ToastHost.show('$side $sym  ${vol.toStringAsFixed(2)}', 'Filled @ ${res['fillPrice'] ?? '—'}', accent: accent);
+          }
         case OrderNotPlaced(:final reason, :final timedOut):
           SoundService.instance.error();
-          ToastHost.show(timedOut ? iosText('Order not placed', 'Order failed — not placed') : 'Order rejected', reason, accent: tc.loss);
+          if (result != null) {
+            result.failed('${timedOut ? iosText('Order not placed', 'Order failed — not placed') : 'Order rejected'}\n$reason');
+          } else {
+            ToastHost.show(timedOut ? iosText('Order not placed', 'Order failed — not placed') : 'Order rejected', reason, accent: tc.loss);
+          }
         case OrderUnconfirmed():
+          result?.dismiss();
           ref.read(positionsRefreshProvider).request();
           ref.read(pendingOrdersProvider.notifier).reload();
           ToastHost.show('Order not confirmed', iosText('No connection — check your positions before trading again.', 'Connection problem — check your positions before trading again.'), accent: tc.loss);
       }
+    } catch (_) {
+      result?.dismiss();
+      rethrow;
     } finally {
       if (mounted && !oneClick) setState(() => _busy = false);
     }
