@@ -181,9 +181,9 @@ class PortalDrawer extends ConsumerWidget {
                   item(Icons.north_east_rounded, 'Withdraw Report', () => go('/p/report-withdrawals')),
                 ],
                 if (allowInternalTransfer)
-                  item(Icons.compare_arrows_rounded, 'Internal Transfers', () => go('/p/report-transfers')),
+                  item(Icons.receipt_long_outlined, 'Internal Transfers', () => go('/p/report-transfers')),
                 item(Icons.candlestick_chart_outlined, 'Deal Report', () => go('/p/report-deals')),
-                item(Icons.summarize_outlined, 'Summary Report', () => go('/p/report-summary')),
+                item(Icons.assessment_outlined, 'Summary Report', () => go('/p/report-summary')),
               ] else
                 group(Icons.bar_chart, 'My Data', [
                   if (!hideFunding) ...const [
