@@ -75,9 +75,9 @@ const kDefaultChartColors = <ChartColorKey, Color>{
 /// The default colour of [k], or null where the theme's own colour stays the default.
 Color? chartDefaultColor(ChartColorKey k, Brightness b) {
   if (b == Brightness.dark && (k == ChartColorKey.foreground || k == ChartColorKey.grid)) return null;
-  // iPhone (MT5 iOS): darker scale text and a slightly stronger dotted grid on the white chart.
+  // iPhone (MT5 iOS): grey scale text and a slightly stronger dotted grid on the white chart.
   if (iosGlass && b == Brightness.light) {
-    if (k == ChartColorKey.foreground) return const Color(0xFF2B2C2E);
+    if (k == ChartColorKey.foreground) return const Color(0xFF5E5E60); // MT5 iOS grey scale text (was near-black)
     if (k == ChartColorKey.grid) return const Color(0xFFE2E2E4);
   }
   return kDefaultChartColors[k];

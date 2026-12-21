@@ -518,7 +518,7 @@ const double _kMaxHeadroomFraction = 0.6;
 /// and still fits the 18px time strip.
 double get _kTimeFont => iosGlass ? 12.8 : 12; // MT5 size (was 10)
 /// Price-scale labels and the price tags on it, MT5 size (was 9 / 9.5).
-double get _kPriceFont => iosGlass ? 13.6 : 13; // was 12, a little smaller than MT5 on iPhone
+double get _kPriceFont => iosGlass ? 13 : 13; // MT5 iOS size (was 13.6 on iPhone)
 /// The coloured price boxes on the axis (live Bid / Ask, positions, pending orders, SL / TP): a little smaller than
 /// the axis figures so a box sits neatly on its line.
 const double _kTagFont = 11.5;
@@ -572,6 +572,9 @@ class _TextCache {
 enum _AxisDrag { price, time }
 
 class _CandleChartState extends State<CandleChart> with SingleTickerProviderStateMixin {
+  /// iPhone light theme with no user-picked background: MT5 iOS paints the chart pure white.
+  bool _iosWhite(BuildContext context) => iosGlass && Theme.of(context).brightness == Brightness.light;
+
   double _perScreen = 80; // visible candle count (zoom)
   // Candles scrolled back from the latest. 0 = newest bar flush at the axis
   // (default); negative = dragged forward into the right-margin headroom.
@@ -1803,8 +1806,9 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
                   chartDefaultColor(ChartColorKey.foreground, Theme.of(context).brightness) ??
                   Theme.of(context).hintColor, // dark chart
               line: widget.palette[ChartColorKey.chartLine] ?? Theme.of(context).colorScheme.primary,
-              surface: widget.palette[ChartColorKey.background] ?? Theme.of(context).colorScheme.surface,
-              background: widget.palette[ChartColorKey.background],
+              // iPhone light theme (MT5 iOS): a pure white chart unless the user picked a background.
+              surface: widget.palette[ChartColorKey.background] ?? (_iosWhite(context) ? Colors.white : Theme.of(context).colorScheme.surface),
+              background: widget.palette[ChartColorKey.background] ?? (_iosWhite(context) ? Colors.white : null),
               volumeColor: widget.palette[ChartColorKey.volumes],
               onSurface: widget.palette[ChartColorKey.foreground] ?? Theme.of(context).colorScheme.onSurface,
               axisW: axisW,
@@ -2517,7 +2521,12 @@ class _CandlePainter extends CustomPainter {
     if (askPx != null) {
       final askY = y(askPx);
       if (askY >= priceTop && askY <= priceTop + chartH) {
-        _hline(canvas, askY, chartW, ask, width: 0.65);
+        // iPhone (MT5 iOS): Ask is a fine dotted line too, like Bid, in the Ask colour.
+        if (iosGlass) {
+          _hlineDotted(canvas, askY, chartW, ask);
+        } else {
+          _hline(canvas, askY, chartW, ask, width: 0.65);
+        }
         _quoteTag(canvas, chartW, askY, askPx.toStringAsFixed(digits), ask);
       }
     }

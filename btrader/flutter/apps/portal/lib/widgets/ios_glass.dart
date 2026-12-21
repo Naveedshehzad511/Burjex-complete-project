@@ -189,7 +189,7 @@ class GlassTabBar extends StatelessWidget {
         child: GlassSurface(
           padding: const EdgeInsets.all(4),
           child: SizedBox(
-            height: 48,
+            height: 54, // MT5 iOS: taller bar for the larger icons
             child: Row(children: [
               for (var i = 0; i < items.length; i++)
                 Expanded(
@@ -210,8 +210,8 @@ class GlassTabBar extends StatelessWidget {
                         ),
                         child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
                           Icon(i == selectedIndex ? items[i].$2 : items[i].$1,
-                              size: 23, color: i == selectedIndex ? sel : ink),
-                          const SizedBox(height: 2),
+                              size: 28, color: i == selectedIndex ? sel : ink), // MT5 iOS icon size (was 23)
+                          const SizedBox(height: 1),
                           // MT5 iOS: small semibold labels, black, the selected tab in iOS blue.
                           Text(items[i].$3,
                               maxLines: 1,
