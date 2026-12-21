@@ -107,7 +107,7 @@ void main() {
     }
     expect(find.byKey(const ValueKey('trade-flat-line')), findsOneWidget);
     expect(find.byKey(const ValueKey('trade-result-done')), findsOneWidget, reason: 'the tick for the close');
-    await t.pump(const Duration(seconds: 2)); // the result card closes by itself
+    await t.pump(const Duration(seconds: 4)); // the result card closes by itself
     await t.pumpAndSettle();
   });
 
@@ -130,7 +130,7 @@ void main() {
     expect(find.byKey(const ValueKey('trade-result-done')), findsOneWidget);
     expect(find.textContaining('market sell 0.10', findRichText: true), findsOneWidget);
     expect(find.textContaining('1.10500', findRichText: true), findsOneWidget);
-    await t.pump(const Duration(seconds: 2)); // closes by itself
+    await t.pump(const Duration(seconds: 4)); // closes by itself
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('trade-result-done')), findsNothing);
     await t.pump(const Duration(seconds: 10));

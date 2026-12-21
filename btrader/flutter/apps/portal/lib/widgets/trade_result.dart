@@ -4,7 +4,7 @@ import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 
 /// MT5-style order result card, shown while an order or a close goes to the server (outside the chart):
-/// "Please wait… Order has been sent to server", then a blue tick and
+/// "Please wait… Order has been sent to server", then a green tick and
 /// "#ticket market buy 0.01 XAUUSD at 3622.538 done", or a red cross and the reason.
 /// Sound and vibration come from SoundService at the same moment (the callers already fire them).
 ///
@@ -55,9 +55,9 @@ class TradeResultController {
 
   bool get isOpen => _open;
 
-  void done(TradeResultText t) => _finish(_ResultState.done(t), const Duration(milliseconds: 1600));
+  void done(TradeResultText t) => _finish(_ResultState.done(t), const Duration(milliseconds: 3500));
 
-  void failed(String reason) => _finish(_ResultState.failed(reason), const Duration(milliseconds: 2600));
+  void failed(String reason) => _finish(_ResultState.failed(reason), const Duration(milliseconds: 4000));
 
   /// Close at once (e.g. the answer is unknown and a toast explains it instead).
   void dismiss() => _close();
@@ -102,6 +102,7 @@ class _TradeResultCard extends StatelessWidget {
 
   static const _blue = Color(0xFF2F7CF6);
   static const _red = Color(0xFFEF5350);
+  static const _green = Color(0xFF34C759);
 
   @override
   Widget build(BuildContext context) {
@@ -134,7 +135,7 @@ class _TradeResultCard extends StatelessWidget {
                           Text('Order has been sent to server', textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, color: grey)),
                         ]),
                       _Phase.done => Column(key: const ValueKey('trade-result-done'), mainAxisSize: MainAxisSize.min, children: [
-                          const _Badge(color: _blue, icon: Icons.check_rounded),
+                          const _Badge(color: _green, icon: Icons.check_rounded),
                           const SizedBox(height: 14),
                           _doneText(s.text!, ink),
                         ]),
