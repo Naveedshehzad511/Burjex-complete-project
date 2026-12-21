@@ -37,9 +37,9 @@ workflows:
       #   GOOGLE_SERVICE_INFO_PLIST  the file GoogleService-Info.plist, base64-encoded (mark it Secure)
       #   IOS_PUSH                   true - only once the APNs key is uploaded to Firebase and Push Notifications is
       #                              on for com.burjexprime.mobile in Apple Developer
-      # then remove the # in front of the two lines below. Without them the build works as before (no push).
-      # groups:
-      #   - firebase
+      # To switch push off again, set IOS_PUSH to false in that group (the build then works as before, no push).
+      groups:
+        - firebase
     scripts:
       - name: Get Flutter packages
         script: |
