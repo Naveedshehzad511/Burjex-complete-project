@@ -377,9 +377,11 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                         child: Text(iosTitle,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
+                            // MT5 iOS: the floating P/L in the narrow (condensed) title font, larger.
                             style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.w600,
+                                fontFamily: kMt5TitleFont,
+                                fontSize: 23,
+                                fontWeight: FontWeight.w500,
                                 color: posList.isEmpty ? Colors.black : plColor,
                                 fontFeatures: const [FontFeature.tabularFigures()])),
                       ),
@@ -832,7 +834,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   line3: (o.sl != null || o.tp != null)
                       ? 'SL ${o.sl != null ? price(o.sl!, _digitsFor(o, symbols)) : '—'} · TP ${o.tp != null ? price(o.tp!, _digitsFor(o, symbols)) : '—'}'
                       : null,
-                  right: const Text('placed', style: TextStyle(fontSize: 17.5, letterSpacing: 0, fontWeight: FontWeight.w400, color: kIosMt5Placed)),
+                  right: const Text('placed', style: TextStyle(fontFamily: kMt5TitleFont, fontSize: 21, letterSpacing: 0, fontWeight: FontWeight.w400, color: kIosMt5Placed)),
                 )
               : Padding(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
@@ -878,7 +880,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
   TextStyle _barText(BuildContext context) {
     final on = Theme.of(context).colorScheme.onSurface;
     return iosGlass
-        ? TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: on)
+        ? TextStyle(fontFamily: kMt5TitleFont, fontSize: 15.5, fontWeight: FontWeight.w600, color: on) // MT5 iOS: condensed
         : TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: on.withValues(alpha: 0.85));
   }
 
@@ -903,7 +905,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   child: Text(v,
                       key: ValueKey('trade-row-$k'),
                       maxLines: 1,
-                      style: TextStyle(fontSize: 16, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w700, color: color ?? ink, fontFeatures: const [FontFeature.tabularFigures()])),
+                      style: TextStyle(fontSize: 16, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: color ?? ink, fontFeatures: const [FontFeature.tabularFigures()])),
                 ),
               ),
             ]),
@@ -1092,7 +1094,7 @@ class _TradeTile extends StatelessWidget {
           tag: '${p.side.toLowerCase()} ${mt5Volume(p.volume)}',
           tagColor: p.side == 'BUY' ? kIosMt5Blue : kIosMt5Red,
           line2: cur != null ? '${price(p.openPrice, p.digits)} → ${price(cur!, p.digits)}' : price(p.openPrice, p.digits),
-          right: Text(mt5Money(pl), style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w500, color: plColor, fontFeatures: tab)),
+          right: Text(mt5Money(pl), style: TextStyle(fontFamily: kMt5TitleFont, fontSize: 25, fontWeight: FontWeight.w500, color: plColor, fontFeatures: tab)), // MT5 iOS: large condensed
         ),
       );
     }
@@ -1191,7 +1193,7 @@ class _IosRow extends StatelessWidget {
     final grey = light ? kIosMt5Grey : Theme.of(context).hintColor;
     const tab = [FontFeature.tabularFigures()];
     return Padding(
-      padding: const EdgeInsets.fromLTRB(17, 8, 17, 8),
+      padding: const EdgeInsets.fromLTRB(17, 7, 17, 7),
       child: Row(children: [
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1199,14 +1201,16 @@ class _IosRow extends StatelessWidget {
               TextSpan(children: [
                 TextSpan(text: symbol, style: TextStyle(color: ink)),
                 const TextSpan(text: ' '),
-                TextSpan(text: tag, style: TextStyle(color: tagColor, fontWeight: FontWeight.w600)),
+                TextSpan(text: tag, style: TextStyle(color: tagColor, fontWeight: FontWeight.w500)),
               ]),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontSize: 16.5, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w700),
+              // MT5 iOS: "XAUUSD sell 0.01" in the narrow (condensed) font, larger than the price line.
+              style: const TextStyle(fontFamily: kMt5TitleFont, fontSize: 19.5, height: 1.15, letterSpacing: 0, fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 2),
-            Text(line2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, height: 1.2, letterSpacing: 0, color: grey, fontFeatures: tab)),
+            const SizedBox(height: 1),
+            // MT5 iOS: the price line in the regular font, plain weight, grey.
+            Text(line2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w400, color: light ? const Color(0xFF555557) : grey, fontFeatures: tab)),
             if (line3 != null)
               Text(line3!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: grey, fontFeatures: tab)),
           ]),

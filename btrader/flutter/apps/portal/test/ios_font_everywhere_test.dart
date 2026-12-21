@@ -37,8 +37,9 @@ CrmAccount _crm() => CrmAccount.fromJson({'login_id': '500001', 'account_type': 
 
 const _iconFonts = {'MaterialIcons', 'CupertinoIcons', 'packages/cupertino_icons/CupertinoIcons'};
 
-/// No other bundled font: Roboto is the only family on iPhone.
-const _bundled = <String>{};
+/// The only other bundled font: MT5 iOS's narrow title font (Roboto Condensed), used on the Trade tab for the
+/// floating P/L, the Positions bar and the position rows.
+const _bundled = <String>{'RobotoCondensed'};
 
 /// Every text on screen whose font is not the bundled Roboto, with the text itself.
 List<String> _notRoboto(WidgetTester t) {
