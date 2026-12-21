@@ -69,7 +69,6 @@ void main() {
     expect(find.text('Transactions'), findsNothing);
     // No sub-menus on iPhone: the reports are menu entries of their own.
     expect(find.text('My Data'), findsNothing);
-    expect(find.text('IB Programme'), findsNothing);
     expect(find.byType(ExpansionTile), findsNothing);
     expect(find.text('Deposit Report'), findsNothing);
     expect(find.text('Withdraw Report'), findsNothing);

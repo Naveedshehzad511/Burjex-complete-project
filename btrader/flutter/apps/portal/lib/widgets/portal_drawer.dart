@@ -169,11 +169,7 @@ class PortalDrawer extends ConsumerWidget {
                 item(Icons.groups_outlined, 'IB Dashboard', () => go('/ib/dashboard'))
               else if (ib == IbState.pending || ib == IbState.none)
                 item(Icons.groups_outlined, 'IB Request', () => go('/ib/apply'))
-              else if (iosGlass) ...[
-                // iPhone / iPad: no sub-menus, every page is its own menu entry.
-                item(Icons.groups_outlined, 'IB Dashboard', () => go('/ib/dashboard')),
-                item(Icons.person_add_alt_outlined, 'IB Request', () => go('/ib/apply')),
-              ] else
+              else
                 group(Icons.groups_outlined, 'IB Programme', const [
                   ('IB Dashboard', '/ib/dashboard'),
                   ('IB Request', '/ib/apply'),
