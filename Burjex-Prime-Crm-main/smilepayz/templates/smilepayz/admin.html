@@ -13,20 +13,21 @@
       <h2 class="text-xs font-bold uppercase tracking-wide text-slate-500">Server connection</h2>
       <div>Environment: <strong class="{% if env == 'PRODUCTION' %}text-emerald-700{% else %}text-amber-700{% endif %}">{{ env|upper }}</strong></div>
       {% if missing %}
-        <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-800">Missing server keys: {{ missing|join:", " }}</div>
+        <div class="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-800">Missing for {{ env|title }}: {{ missing|join:", " }}. Enter them under Credentials below.</div>
       {% else %}
-        <div class="text-emerald-700">All keys for this environment are set on the server.</div>
+        <div class="text-emerald-700">All credentials for {{ env|title }} are set.</div>
       {% endif %}
       <div>Clients can use it: {% if available %}<strong class="text-emerald-700">Yes</strong>{% else %}<strong class="text-red-700">No</strong> <span class="text-slate-500">({{ why }})</span>{% endif %}</div>
       <div><label class="block text-slate-500 mt-2">Callback URL (give this to SmilePayz)</label>
         <input readonly value="{{ callback_url }}" class="w-full border border-slate-100 bg-slate-50 rounded-lg px-3 py-2 text-sm"></div>
       <div><label class="block text-slate-500">Return URL after payment</label>
         <input readonly value="{{ redirect_url }}" class="w-full border border-slate-100 bg-slate-50 rounded-lg px-3 py-2 text-sm"></div>
-      <p class="text-xs text-slate-500">Merchant ID, secret and keys are read from the server environment only, never from this page.</p>
+      <p class="text-xs text-slate-500">The Merchant Secret and Private Key are stored encrypted and never shown again after saving.</p>
     </div>
 
     <form method="post" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-3 text-sm">
       {% csrf_token %}
+      <input type="hidden" name="action" value="settings">
       <h2 class="text-xs font-bold uppercase tracking-wide text-slate-500">Settings</h2>
       <label class="flex items-center gap-2"><input type="checkbox" name="enabled" {% if s.enabled %}checked{% endif %} class="rounded border-slate-300"> <span class="font-medium">Show to clients</span></label>
       <div class="grid grid-cols-2 gap-3">
@@ -40,6 +41,76 @@
       <p class="text-xs text-slate-500">Each order keeps the rate in force when it was created. Changing the rate does not change existing orders.</p>
       <button type="submit" class="rounded-lg bg-indigo-600 text-white px-4 py-2 font-medium">Save settings</button>
     </form>
+  </div>
+
+  <div id="credentials" class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm space-y-4 text-sm">
+    <div class="flex flex-wrap items-center gap-3">
+      <h2 class="text-xs font-bold uppercase tracking-wide text-slate-500 mr-auto">Credentials (from merchant.smilepayz.com &rarr; Configuration)</h2>
+      {% if can_edit_keys %}
+      <form method="post" class="flex flex-wrap items-center gap-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="environment">
+        <span>Use:</span>
+        <select name="env" class="border border-slate-200 rounded-lg px-2 py-1">
+          <option value="SANDBOX" {% if env == 'SANDBOX' %}selected{% endif %}>Sandbox (testing)</option>
+          <option value="PRODUCTION" {% if env == 'PRODUCTION' %}selected{% endif %}>Production (real money)</option>
+        </select>
+        <label class="flex items-center gap-1 text-xs text-slate-600"><input type="checkbox" name="confirm_production" class="rounded border-slate-300"> confirm Production</label>
+        <button class="rounded-lg border border-slate-300 px-3 py-1">Switch</button>
+      </form>
+      {% endif %}
+    </div>
+    {% if env_pinned %}<div class="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-900">The server pins SMILEPAYZ_ENV={{ env_pinned }}; that setting wins over the choice above.</div>{% endif %}
+    {% if not can_edit_keys %}<div class="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-slate-700">Only an Admin can change credentials.</div>{% endif %}
+
+    <div class="grid lg:grid-cols-2 gap-4">
+    {% for p in panels %}
+      <div class="rounded-lg border {% if p.env == env %}border-indigo-300 ring-1 ring-indigo-200{% else %}border-slate-200{% endif %} p-4 space-y-3">
+        <div class="flex items-center gap-2">
+          <h3 class="font-semibold text-slate-900">{{ p.label }}</h3>
+          {% if p.env == env %}<span class="text-[11px] rounded bg-indigo-100 text-indigo-800 px-2 py-0.5">IN USE</span>{% endif %}
+          {% if p.missing %}<span class="text-[11px] rounded bg-red-100 text-red-800 px-2 py-0.5">missing: {{ p.missing|join:", " }}</span>{% else %}<span class="text-[11px] rounded bg-emerald-100 text-emerald-800 px-2 py-0.5">complete</span>{% endif %}
+        </div>
+        <div class="text-xs text-slate-500">Gateway: {{ p.base_url }}</div>
+        {% if p.server_pinned %}<div class="text-xs text-amber-800">Some values are set in the server environment and override what is saved here.</div>{% endif %}
+
+        <form method="post" class="space-y-2" autocomplete="off">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="credentials">
+          <input type="hidden" name="env" value="{{ p.env }}">
+          <div><label class="block text-slate-600 mb-1">Merchant ID</label>
+            <input name="merchant_id" value="{{ p.merchant_id }}" {% if not can_edit_keys %}disabled{% endif %} class="w-full border border-slate-200 rounded-lg px-3 py-2"></div>
+          <div><label class="block text-slate-600 mb-1">Merchant Secret</label>
+            <input type="password" name="merchant_secret" autocomplete="new-password" {% if not can_edit_keys %}disabled{% endif %} placeholder="{% if p.secret_hint %}{{ p.secret_hint }} - leave blank to keep{% else %}paste the Merchant Secret{% endif %}" class="w-full border border-slate-200 rounded-lg px-3 py-2"></div>
+          <div><label class="block text-slate-600 mb-1">Platform Public Key (SmilePayz's key)</label>
+            <textarea name="platform_public_key" rows="2" {% if not can_edit_keys %}disabled{% endif %} placeholder="{% if p.platform_hint %}{{ p.platform_hint }} - leave blank to keep{% else %}paste the Platform Public Key{% endif %}" class="w-full border border-slate-200 rounded-lg px-3 py-2 font-mono text-xs"></textarea></div>
+          <details class="text-slate-600"><summary class="cursor-pointer text-indigo-600 text-xs">I already have my own private key (paste it instead of generating)</summary>
+            <textarea name="private_key" rows="3" {% if not can_edit_keys %}disabled{% endif %} placeholder="{% if p.has_private %}saved - leave blank to keep{% else %}-----BEGIN PRIVATE KEY----- ...{% endif %}" class="mt-2 w-full border border-slate-200 rounded-lg px-3 py-2 font-mono text-xs"></textarea>
+          </details>
+          {% if can_edit_keys %}<button class="rounded-lg bg-indigo-600 text-white px-4 py-2 font-medium">Save {{ p.label }} credentials</button>{% endif %}
+        </form>
+
+        <div class="border-t border-slate-100 pt-3 space-y-2">
+          <div class="font-medium text-slate-800">Merchant Public Key <span class="font-normal text-slate-500">(our key: paste it into SmilePayz &rarr; API Setting)</span></div>
+          {% if p.merchant_public_key %}
+            <textarea readonly rows="3" id="pub-{{ p.env }}" class="w-full border border-slate-100 bg-slate-50 rounded-lg px-3 py-2 font-mono text-[11px]">{{ p.merchant_public_key }}</textarea>
+            <button type="button" onclick="navigator.clipboard.writeText(document.getElementById('pub-{{ p.env }}').value);this.textContent='Copied'" class="rounded border border-slate-300 px-2 py-1 text-xs">Copy</button>
+          {% else %}
+            <div class="text-slate-500 text-xs">No private key yet. Generate one: the private half stays encrypted on this server, the public half appears here.</div>
+          {% endif %}
+          {% if can_edit_keys %}
+          <form method="post" class="flex flex-wrap items-center gap-2">
+            {% csrf_token %}
+            <input type="hidden" name="action" value="generate_key">
+            <input type="hidden" name="env" value="{{ p.env }}">
+            {% if p.has_private %}<label class="flex items-center gap-1 text-xs text-slate-600"><input type="checkbox" name="confirm_replace" class="rounded border-slate-300"> replace the current key</label>{% endif %}
+            <button class="rounded-lg border border-slate-300 px-3 py-1 text-xs">{% if p.has_private %}Generate new key pair{% else %}Generate key pair{% endif %}</button>
+          </form>
+          {% endif %}
+        </div>
+      </div>
+    {% endfor %}
+    </div>
   </div>
 
   <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -75,7 +146,7 @@
               {% if d.attention %}<div class="text-red-700 font-semibold">SmilePayz says paid, no valid callback: not credited</div>{% endif %}</td>
             <td class="pr-3">{{ d.last_inquiry_status|default:"-" }}<div class="text-slate-400">{{ d.last_inquiry_at|date:"m-d H:i" }}</div></td>
             <td>{% if d.trade_no or d.is_open %}
-              <form method="post" action="{% url 'admin-smilepayz-inquire' d.pk %}">{% csrf_token %}<button class="rounded border border-slate-300 px-2 py-1 whitespace-nowrap">Check status</button></form>
+              <form method="post" action="{% url 'admin-smilepayz-inquire' d.pk %}">{% csrf_token %}<button class="rounded border border-slate-300 px-2 py-1 whitespace-nowrap">Check</button></form>
             {% endif %}</td>
           </tr>
         {% empty %}

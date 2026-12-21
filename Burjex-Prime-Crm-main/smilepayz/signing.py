@@ -46,7 +46,7 @@ def request_string_to_sign(timestamp: str, merchant_secret: str, minified_body: 
 
 
 def sign_request(*, timestamp: str, merchant_secret: str, minified_body: str, private_key: str) -> str:
-    key = serialization.load_pem_private_key(_pem(private_key, "PRIVATE KEY"), password=None)
+    key = load_private_key(private_key)
     data = request_string_to_sign(timestamp, merchant_secret, minified_body).encode("utf-8")
     return base64.b64encode(key.sign(data, padding.PKCS1v15(), hashes.SHA256())).decode()
 
@@ -70,4 +70,57 @@ def verify_callback(*, trade_no: str, timestamp: str, signature: str, platform_p
         )
         return True
     except (InvalidSignature, ValueError, TypeError):
+        return False
+
+
+# ------------------------------------------------------------------------------------------ key helpers
+
+def _bare(pem: bytes) -> str:
+    """The base64 body of a PEM block on one line (the form SmilePayz's panel takes)."""
+    return "".join(l for l in pem.decode().splitlines() if l and not l.startswith("-----"))
+
+
+def generate_private_key() -> str:
+    """A new 2048-bit RSA private key, PKCS#8 PEM."""
+    from cryptography.hazmat.primitives.asymmetric import rsa
+
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    return key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
+
+
+def load_private_key(text: str):
+    """Accepts PKCS#8 or PKCS#1 PEM, or the bare base64 of either. Raises ValueError when unreadable."""
+    text = (text or "").strip()
+    tries = [text.encode()] if "-----BEGIN" in text else [_pem(text, "PRIVATE KEY"), _pem(text, "RSA PRIVATE KEY")]
+    for raw in tries:
+        try:
+            return serialization.load_pem_private_key(raw, password=None)
+        except (ValueError, TypeError):
+            continue
+    raise ValueError("not a readable RSA private key")
+
+
+def normalize_private_key(text: str) -> str:
+    """The key as PKCS#8 PEM, whatever form it was pasted in (raises ValueError when unreadable)."""
+    return load_private_key(text).private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()
+    ).decode()
+
+
+def public_key_of(private_key: str) -> str:
+    """Our public key (one line of base64) to give SmilePayz; '' when the private key is unreadable."""
+    try:
+        pub = load_private_key(private_key).public_key()
+    except ValueError:
+        return ""
+    return _bare(pub.public_bytes(serialization.Encoding.PEM, serialization.PublicFormat.SubjectPublicKeyInfo))
+
+
+def check_public_key(text: str) -> bool:
+    try:
+        serialization.load_pem_public_key(_pem(text, "PUBLIC KEY"))
+        return True
+    except (ValueError, TypeError):
         return False

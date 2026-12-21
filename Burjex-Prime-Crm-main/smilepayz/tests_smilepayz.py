@@ -348,7 +348,7 @@ class AdminPageTest(TestCase):
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "BXPADMIN1")
         self.assertNotContains(r, "test-secret")
-        self.assertNotContains(r, "PRIVATE KEY")
+        self.assertNotContains(r, MERCHANT_PRIV.splitlines()[1])  # no line of the private key
         r = self.client.post(url, {"enabled": "on", "inr_per_usd": "86.5", "min_amount_inr": "500", "max_amount_inr": "0", "payment_method": "CASHIER_IN", "expiry_minutes": "30", "display_name": "India UPI"})
         self.assertEqual(r.status_code, 302)
         self.assertEqual(SmilePayzSettings.get_solo().inr_per_usd, Decimal("86.5"))
@@ -370,3 +370,117 @@ class AdminPageTest(TestCase):
         from django.urls import reverse
 
         return reverse(name, args=args)
+
+
+class AdminCredentialsTest(TestCase):
+    """Credentials entered on the admin page: encrypted at rest, never shown back, Admin only."""
+
+    URL = "/admin/system-management/integrations/smilepayz/"
+
+    def setUp(self):
+        User = get_user_model()
+        self.admin = User.objects.create_user(username="spzk1", email="spzk1@example.com", password="x", role=User.Roles.ADMIN)
+        self.banker = User.objects.create_user(username="spzk2", email="spzk2@example.com", password="x", role=User.Roles.BANKER)
+        self.client.force_login(self.admin)
+        env = {k: v for k, v in os.environ.items() if not k.startswith("SMILEPAYZ_")}
+        patcher = mock.patch.dict(os.environ, env, clear=True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def save(self, **fields):
+        return self.client.post(self.URL, {"action": "credentials", "env": "SANDBOX", **fields})
+
+    def test_saved_encrypted_used_and_never_shown(self):
+        from smilepayz import config
+
+        self.save(merchant_id="21596", merchant_secret="topsecret-094a", platform_public_key=PLATFORM_PUB, private_key=MERCHANT_PRIV)
+        s = SmilePayzSettings.get_solo()
+        self.assertEqual(s.sandbox_merchant_id, "21596")
+        self.assertNotIn("topsecret", s.sandbox_merchant_secret_enc)  # encrypted at rest
+        self.assertNotIn("PRIVATE KEY", s.sandbox_private_key_enc)
+        c = config.credentials("SANDBOX")
+        self.assertTrue(c.complete)
+        self.assertEqual(c.merchant_secret, "topsecret-094a")
+        self.assertEqual(c.sources["MERCHANT_SECRET"], "admin")
+        page = self.client.get(self.URL).content.decode()
+        self.assertNotIn("topsecret-094a", page)
+        self.assertNotIn(MERCHANT_PRIV.splitlines()[1], page)
+        self.assertIn("ends 094a", page)
+        self.assertIn(signing.public_key_of(MERCHANT_PRIV), page)  # our public key is shown to copy
+
+    def test_blank_fields_keep_saved_values(self):
+        self.save(merchant_id="21596", merchant_secret="first-secret")
+        self.save(merchant_id="21596", merchant_secret="")
+        from smilepayz import config
+
+        self.assertEqual(config.credentials("SANDBOX").merchant_secret, "first-secret")
+
+    def test_invalid_keys_are_refused(self):
+        self.save(platform_public_key="not a key", merchant_secret="s1")
+        s = SmilePayzSettings.get_solo()
+        self.assertEqual((s.sandbox_platform_public_key, s.sandbox_merchant_secret_enc), ("", ""))  # nothing saved
+        self.save(private_key="garbage")
+        self.assertEqual(SmilePayzSettings.get_solo().sandbox_private_key_enc, "")
+
+    def test_generate_key_pair_and_replace_needs_confirmation(self):
+        from smilepayz import config
+
+        self.client.post(self.URL, {"action": "generate_key", "env": "SANDBOX"})
+        first = config.credentials("SANDBOX").private_key
+        self.assertIn("PRIVATE KEY", first)
+        self.client.post(self.URL, {"action": "generate_key", "env": "SANDBOX"})
+        self.assertEqual(config.credentials("SANDBOX").private_key, first)  # not replaced without the tick
+        self.client.post(self.URL, {"action": "generate_key", "env": "SANDBOX", "confirm_replace": "on"})
+        self.assertNotEqual(config.credentials("SANDBOX").private_key, first)
+
+    def test_sandbox_and_production_are_separate_and_switch_needs_confirmation(self):
+        from smilepayz import config
+
+        self.save(merchant_id="SB1")
+        self.client.post(self.URL, {"action": "credentials", "env": "PRODUCTION", "merchant_id": "PR1"})
+        self.assertEqual(config.credentials("SANDBOX").merchant_id, "SB1")
+        self.assertEqual(config.credentials("PRODUCTION").merchant_id, "PR1")
+        self.client.post(self.URL, {"action": "environment", "env": "PRODUCTION"})
+        self.assertEqual(config.environment(), "SANDBOX")
+        self.client.post(self.URL, {"action": "environment", "env": "PRODUCTION", "confirm_production": "on"})
+        self.assertEqual(config.environment(), "PRODUCTION")
+
+    def test_server_environment_overrides_saved_values(self):
+        from smilepayz import config
+
+        self.save(merchant_id="FROM-ADMIN")
+        with mock.patch.dict(os.environ, {"SMILEPAYZ_SANDBOX_MERCHANT_ID": "FROM-SERVER", "SMILEPAYZ_ENV": "sandbox"}):
+            c = config.credentials()
+            self.assertEqual((c.merchant_id, c.sources["MERCHANT_ID"]), ("FROM-SERVER", "server"))
+
+    def test_banker_can_view_but_not_change_keys(self):
+        self.client.force_login(self.banker)
+        self.assertEqual(self.client.get(self.URL).status_code, 200)
+        self.save(merchant_id="HACK", merchant_secret="x")
+        s = SmilePayzSettings.get_solo()
+        self.assertEqual((s.sandbox_merchant_id, s.sandbox_merchant_secret_enc), ("", ""))
+
+    def test_unreadable_saved_secret_counts_as_missing(self):
+        from smilepayz import config
+
+        s = SmilePayzSettings.get_solo()
+        s.sandbox_merchant_secret_enc = "gAAAA-broken-token"
+        s.save()
+        self.assertEqual(config.credentials("SANDBOX").merchant_secret, "")
+
+    def test_deposit_works_with_admin_saved_credentials(self):
+        self.save(merchant_id="21596", merchant_secret="sec", platform_public_key=PLATFORM_PUB, private_key=MERCHANT_PRIV)
+        user = get_user_model().objects.create_user(username="spzk3", email="spzk3@example.com", password="x")
+        dep = SmilePayzDeposit.objects.create(
+            user=user, environment="SANDBOX", order_no="BXPKEYS1", trade_no="TK1", status="PENDING",
+            requested_amount_inr=850, inr_per_usd=85,
+        )
+        ts = "2026-12-21T10:00:00+05:30"
+        body = {"orderNo": dep.order_no, "tradeNo": "TK1", "merchantId": "21596", "status": "SUCCESS",
+                "money": {"currency": "INR", "amount": 850}}
+        with mock.patch.object(services, "_after_credit"):
+            r = self.client.post("/api/smilepayz/callback/", data=json.dumps(body), content_type="application/json",
+                                 HTTP_X_TIMESTAMP=ts, HTTP_X_SIGNATURE=platform_sign("TK1", ts))
+        self.assertEqual(r.status_code, 200, r.content)
+        user.refresh_from_db()
+        self.assertEqual(user.wallet_balance, Decimal("10.00"))

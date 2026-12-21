@@ -10,10 +10,26 @@ from django.utils import timezone
 
 
 class SmilePayzSettings(models.Model):
-    """Business settings an administrator may change. Credentials are never stored here: they come from the
-    environment (see ``smilepayz.config``)."""
+    """Settings an administrator may change, and the SmilePayz credentials entered on the admin page.
+
+    The merchant secret and our private key are stored encrypted and are never shown again once saved.
+    A value set in the server environment (``SMILEPAYZ_*``) takes precedence over the one saved here."""
+
+    class Environment(models.TextChoices):
+        SANDBOX = "SANDBOX", "Sandbox (testing)"
+        PRODUCTION = "PRODUCTION", "Production (real money)"
 
     enabled = models.BooleanField(default=False)
+    environment = models.CharField(max_length=12, choices=Environment.choices, default=Environment.SANDBOX)
+
+    sandbox_merchant_id = models.CharField(max_length=64, blank=True, default="")
+    sandbox_merchant_secret_enc = models.TextField(blank=True, default="")
+    sandbox_private_key_enc = models.TextField(blank=True, default="")
+    sandbox_platform_public_key = models.TextField(blank=True, default="")
+    production_merchant_id = models.CharField(max_length=64, blank=True, default="")
+    production_merchant_secret_enc = models.TextField(blank=True, default="")
+    production_private_key_enc = models.TextField(blank=True, default="")
+    production_platform_public_key = models.TextField(blank=True, default="")
     display_name = models.CharField(max_length=80, default="India UPI")
     # How many rupees make one US dollar. A deposit locks the rate in force when it is created.
     inr_per_usd = models.DecimalField(max_digits=12, decimal_places=4, default=Decimal("0"))
