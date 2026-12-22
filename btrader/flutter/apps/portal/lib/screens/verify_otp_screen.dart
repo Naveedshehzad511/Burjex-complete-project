@@ -10,6 +10,7 @@ import '../crm/crm.dart';
 import '../pending_signup.dart';
 import '../services/analytics_service.dart';
 import '../widgets/auth_page.dart';
+import '../widgets/otp_code_field.dart';
 import '../state/start_route.dart';
 
 class VerifyOtpScreen extends ConsumerStatefulWidget {
@@ -102,14 +103,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
           style: TextStyle(color: Colors.grey.shade700, fontSize: 15, height: 1.4),
         ),
         const SizedBox(height: 22),
-        TextField(
-          controller: _otp,
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-          decoration: authField('6-digit code', counterText: ''),
-          onSubmitted: (_) => _busy ? null : _verify(),
-        ),
+        OtpCodeField(controller: _otp, fieldKey: const ValueKey('verify-otp-code')),
         const SizedBox(height: 12),
         if (_ok != null) Text(_ok!, style: const TextStyle(color: Color(0xFF0B7A4B), height: 1.35)),
         if (_error != null) Text(_error!, style: const TextStyle(color: Color(0xFFE5484D), height: 1.35)),

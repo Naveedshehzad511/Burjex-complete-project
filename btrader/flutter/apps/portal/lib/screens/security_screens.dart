@@ -10,6 +10,7 @@ import '../security/app_lock.dart';
 import '../main.dart' show kNavy;
 import '../widgets/portal_ui.dart';
 import '../state/start_route.dart';
+import '../widgets/otp_code_field.dart';
 import 'package:btrader_core/btrader_core.dart';
 
 const _kGreen = Color(0xFF22C55E);
@@ -418,16 +419,7 @@ class _ForgotPinFlowState extends ConsumerState<ForgotPinFlow> {
           if (_step == 0)
             FilledButton(onPressed: _busy ? null : _send, style: navyButton(), child: Text(_busy ? 'Sending…' : 'Send code'))
           else ...[
-            TextField(
-              controller: _code,
-              keyboardType: TextInputType.number,
-              textAlign: TextAlign.center,
-              maxLength: 6,
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              style: const TextStyle(fontSize: 24, letterSpacing: 8, fontWeight: FontWeight.w700),
-              decoration: const InputDecoration(counterText: '', hintText: '------'),
-              onChanged: (_) => setState(() {}),
-            ),
+            OtpCodeField(controller: _code, fieldKey: const ValueKey('pin-otp-code'), onChanged: (_) => setState(() {})),
             const SizedBox(height: 12),
             FilledButton(onPressed: _busy || _code.text.length != 6 ? null : _verify, style: navyButton(), child: Text(_busy ? 'Checking…' : 'Verify')),
             TextButton(onPressed: _busy ? null : () => _send(again: true), child: const Text('Send a new code')),

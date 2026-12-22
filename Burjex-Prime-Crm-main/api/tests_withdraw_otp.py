@@ -157,6 +157,7 @@ class WithdrawOtpTests(TestCase):
                 self.assertTrue(ok)
                 subjects[purpose] = sdm.call_args[0][1]
                 self.assertIn("482913", sdm.call_args[0][2])
+                self.assertIn('display:none', sdm.call_args[0][2].split("482913")[0][-400:])
         self.assertEqual(subjects, {
             "email": "Your email verification code is 482913",
             "password": "Your password reset code is 482913",

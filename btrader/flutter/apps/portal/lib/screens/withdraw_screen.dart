@@ -15,6 +15,7 @@ import 'cashback_screen.dart' show CashbackSummary, cashbackSummaryProvider;
 import 'deposit_screen.dart' show portalMoney;
 import 'kyc_screen.dart' show kycStatusProvider;
 import 'security_screens.dart' show confirmIdentity;
+import '../widgets/otp_code_field.dart';
 import 'package:btrader_core/btrader_core.dart';
 
 // ── Validation (pure, so it is the same everywhere and testable) ─────────────────────────────────
@@ -714,24 +715,19 @@ class _WithdrawOtpDialogState extends State<WithdrawOtpDialog> {
     return AlertDialog(
       key: const ValueKey('withdraw-otp-dialog'),
       title: const Text('Email verification'),
-      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      content: SizedBox(
+        width: 320,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(widget.destination.isEmpty ? widget.message : 'Enter the 6-digit code we sent to ${widget.destination}.'),
-        const SizedBox(height: 14),
-        TextField(
-          key: const ValueKey('withdraw-otp-code'),
+        const SizedBox(height: 16),
+        OtpCodeField(
           controller: _code,
-          autofocus: true,
-          keyboardType: TextInputType.number,
-          maxLength: 6,
-          textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 8),
-          decoration: InputDecoration(counterText: '', hintText: '000000', errorText: err, errorMaxLines: 3),
+          fieldKey: const ValueKey('withdraw-otp-code'),
+          errorText: err,
           onChanged: (_) {
             if (_local != null) setState(() => _local = null);
           },
-          onSubmitted: (_) => _confirm(),
         ),
-        const SizedBox(height: 6),
         Align(
           alignment: Alignment.centerLeft,
           child: TextButton(
@@ -741,6 +737,7 @@ class _WithdrawOtpDialogState extends State<WithdrawOtpDialog> {
           ),
         ),
       ]),
+      ),
       actions: [
         TextButton(
             key: const ValueKey('withdraw-otp-cancel'),

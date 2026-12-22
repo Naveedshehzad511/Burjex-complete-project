@@ -194,6 +194,19 @@ def otp_subject(purpose: str, code: str) -> str:
     return OTP_SUBJECTS.get(purpose or "", "Your verification code is {code}").format(code=code)
 
 
+def _with_preheader(body: str, text: str) -> str:
+    """Put a hidden first line in the email: inboxes show it as the preview under the subject, so the code is
+    the first thing the client sees, and mail apps detect it as a one-time code."""
+    import re as _re
+
+    pre = (
+        '<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;'
+        f'color:transparent;mso-hide:all;">{html.escape(text)}</div>'
+    )
+    m = _re.search(r"<body[^>]*>", body, flags=_re.IGNORECASE)
+    return body[: m.end()] + pre + body[m.end():] if m else pre + body
+
+
 def ensure_otp_template() -> None:
     """Create the shared OTP template if it is missing (never changes an existing one)."""
     EmailTemplate.objects.get_or_create(
@@ -494,6 +507,7 @@ def send_event_email(
         # Every code email gets the subject for its kind (sign-up, password reset, withdrawal), with the code
         # in it, so the client sees what the code is for and the inbox shows a 'Copy code' button.
         subject = otp_subject(str(ctx.get("otp_purpose") or ""), code)
+        body = _with_preheader(body, f"{subject}. Do not share this code with anyone.")
     link = (ctx.get("reset_link") or ctx.get("verify_url") or "").strip()
     if (
         event_key in {"forgot_password", "password_reset"}

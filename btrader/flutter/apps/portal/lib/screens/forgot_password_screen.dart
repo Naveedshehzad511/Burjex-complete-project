@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:btrader_core/btrader_core.dart';
 
 import '../crm/crm.dart';
 import '../widgets/auth_page.dart';
+import '../widgets/otp_code_field.dart';
 import '../widgets/password_field.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
@@ -120,13 +120,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           ),
         ] else ...[
           const SizedBox(height: 14),
-          TextField(
-            controller: _otp,
-            keyboardType: TextInputType.number,
-            maxLength: 6,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-            decoration: authField('6-digit code', counterText: ''),
-          ),
+          OtpCodeField(controller: _otp, fieldKey: const ValueKey('reset-otp-code')),
           const SizedBox(height: 12),
           PasswordField(
             controller: _pass,
