@@ -81,9 +81,26 @@ def client_login(request, username: str, password: str) -> tuple[bool, dict]:
 
     form = EmailOrUsernameAuthenticationForm(request=request, data={"username": username, "password": password})
     if not form.is_valid():
-        return False, {"message": "Validation failed.", "errors": _form_errors(form)}
+        from accounts.account_disable import DISABLED_MESSAGE
+
+        errors = _form_errors(form)
+        if any(DISABLED_MESSAGE in (v if isinstance(v, list) else [v]) for v in errors.values()):
+            return False, {
+                "message": DISABLED_MESSAGE,
+                "errors": {"non_field_errors": [DISABLED_MESSAGE]},
+                "data": {"account_disabled": True},
+            }
+        return False, {"message": "Validation failed.", "errors": errors}
 
     user = form.get_user()
+    from accounts.account_disable import DISABLED_MESSAGE, is_disabled
+
+    if is_disabled(user):
+        return False, {
+            "message": DISABLED_MESSAGE,
+            "errors": {"non_field_errors": [DISABLED_MESSAGE]},
+            "data": {"account_disabled": True},
+        }
     ev = EmailVerificationSettings.get_solo()
     if ev.enabled and not user.email_verified:
         request.session["pending_verify_email"] = user.email
@@ -96,12 +113,6 @@ def client_login(request, username: str, password: str) -> tuple[bool, dict]:
         return False, {
             "message": "User access only. Please login using staff login.",
             "errors": {"non_field_errors": ["User access only."]},
-        }
-    r = getattr(user, "restriction", None)
-    if r and r.disable_client_area:
-        return False, {
-            "message": "Your account has been disabled. Please contact support.",
-            "errors": {"non_field_errors": ["Account disabled."]},
         }
     if user.totp_enabled and user.totp_secret:
         request.session["pending_user_totp"] = user.pk
@@ -450,6 +461,10 @@ def forgot_password(email: str, *, portal: bool = True) -> dict:
     user = User.objects.filter(email__iexact=email).first()
     if not user:
         return {"ok": False, "errors": {"email": ["This email is not registered."]}}
+    from accounts.account_disable import DISABLED_MESSAGE, is_disabled
+
+    if is_disabled(user):
+        return {"ok": False, "message": DISABLED_MESSAGE, "errors": {"email": [DISABLED_MESSAGE]}}
     from accounts.client_otp import issue_otp
 
     ok, reason = issue_otp(user, purpose="password")
@@ -468,6 +483,10 @@ def confirm_password_reset_otp(email: str, otp: str, new_password: str) -> dict:
     user = User.objects.filter(email__iexact=email).first()
     if not user:
         return {"ok": False, "errors": {"email": ["This email is not registered."]}}
+    from accounts.account_disable import DISABLED_MESSAGE, is_disabled
+
+    if is_disabled(user):
+        return {"ok": False, "message": DISABLED_MESSAGE, "errors": {"non_field_errors": [DISABLED_MESSAGE]}}
     ok, reason = verify_otp(user, otp, purpose="password", consume=False)
     if not ok:
         return {"ok": False, "errors": {"otp": [reason]}}
@@ -501,6 +520,10 @@ def confirm_password_reset(uidb64: str, token: str, new_password: str) -> dict:
             "ok": False,
             "errors": {"token": ["This reset link is invalid or has expired."]},
         }
+    from accounts.account_disable import DISABLED_MESSAGE, is_disabled
+
+    if is_disabled(user):
+        return {"ok": False, "message": DISABLED_MESSAGE, "errors": {"non_field_errors": [DISABLED_MESSAGE]}}
     try:
         validate_password(new_password, user=user)
     except DjangoValidationError as exc:

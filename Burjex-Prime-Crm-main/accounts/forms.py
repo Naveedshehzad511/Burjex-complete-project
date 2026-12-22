@@ -47,7 +47,9 @@ class EmailOrUsernameAuthenticationForm(AuthenticationForm):
                         code="unverified_email",
                     )
                 if not candidate.is_active:
-                    raise ValidationError("Your account is disabled.", code="inactive")
+                    from accounts.account_disable import DISABLED_MESSAGE
+
+                    raise ValidationError(DISABLED_MESSAGE, code="inactive")
             raise ValidationError(self.error_messages["invalid_login"], code="invalid_login")
 
         self.confirm_login_allowed(self.user_cache)

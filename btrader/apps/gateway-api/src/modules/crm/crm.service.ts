@@ -467,6 +467,11 @@ export class CrmService {
     }
     if (!Object.keys(data).length) return { ok: true };
     await prisma.user.update({ where: { id: user.id }, data });
+    if (data.isActive === false) {
+      // Disabled in the CRM: end every live session now, so the apps drop to sign-in on their next
+      // refresh instead of keeping a persistent session.
+      await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } });
+    }
     return { ok: true };
   }
 

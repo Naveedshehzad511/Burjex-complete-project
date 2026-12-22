@@ -13,6 +13,13 @@
 
 {% block um_body %}
 
+  {% if u.account_status == "BLOCKED" or u.account_status == "SUSPENDED" %}
+  <div id="user-disabled-banner" class="mb-4 rounded-xl border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-900/30 px-4 py-3 text-sm text-rose-600 dark:text-rose-400 font-semibold flex items-center gap-2">
+    <i class="fa-solid fa-user-slash"></i>
+    This user is disabled: they cannot sign in to the app or the portal and cannot reset the password. Use "Enable User" to give access back.
+  </div>
+  {% endif %}
+
   <!-- ── Action toolbar ── -->
   <div class="relative z-10 bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-3 sm:p-4 flex flex-wrap items-center gap-4 mb-6 rounded-xl shadow-sm">
     <div class="hidden sm:flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 mr-2">
@@ -297,7 +304,7 @@
         <hr class="border-slate-100 dark:border-slate-800 mb-4" />
         <div class="flex items-center gap-2">
           <form method="post" action="{% url 'admin-user-quick-action' u.pk %}">{% csrf_token %}<input type="hidden" name="action" value="enable_user" /><button type="submit" class="h-10 px-4 rounded-lg bg-emerald-500 hover:bg-emerald-600 shadow-sm text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-user-check"></i> Enable User</button></form>
-          <form method="post" action="{% url 'admin-user-quick-action' u.pk %}">{% csrf_token %}<input type="hidden" name="action" value="disable_user" /><button type="submit" class="h-10 px-4 rounded-lg bg-rose-500 hover:bg-rose-600 shadow-sm text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-user-slash"></i> Disable User</button></form>
+          <form method="post" action="{% url 'admin-user-quick-action' u.pk %}" onsubmit="return confirm('Disable this user? They will be signed out of the app and the portal, and cannot sign in or reset the password until you enable them again. Balances and trades are not changed.');">{% csrf_token %}<input type="hidden" name="action" value="disable_user" /><button type="submit" class="h-10 px-4 rounded-lg bg-rose-500 hover:bg-rose-600 shadow-sm text-white text-xs font-bold transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"><i class="fa-solid fa-user-slash"></i> Disable User</button></form>
         </div>
       </div>
     </div>

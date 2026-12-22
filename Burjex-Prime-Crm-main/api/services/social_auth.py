@@ -370,9 +370,10 @@ def get_or_create_social_user(profile: dict) -> User:
     if user is not None:
         if not user.is_user():
             raise ValueError("This email belongs to a staff account. Use staff login.")
-        r = getattr(user, "restriction", None)
-        if r and r.disable_client_area:
-            raise ValueError("Your account has been disabled. Please contact support.")
+        from accounts.account_disable import DISABLED_MESSAGE, is_disabled
+
+        if is_disabled(user) or (user.email_verified and not user.is_active):
+            raise ValueError(DISABLED_MESSAGE)
         changed = []
         if provider == "google" and user.google_sub != sub:
             user.google_sub = sub

@@ -6,6 +6,8 @@ import Redis from 'ioredis';
 import { prisma } from '@btrader/db';
 import { ttlWrap } from '../../common/ttl-cache';
 
+const ACCOUNT_DISABLED = 'Your account has been disabled. Please contact our support team or message us on live chat.';
+
 const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6380');
 
 /**
@@ -108,7 +110,7 @@ export class AuthService {
         where: { id: user.id },
         data: { firstName: user.firstName ?? firstName, lastName: user.lastName ?? lastName, phone: user.phone ?? phone },
       });
-      if (!user.isActive) throw new UnauthorizedException('account disabled');
+      if (!user.isActive) throw new UnauthorizedException(ACCOUNT_DISABLED);
     }
 
     // Open the virtual demo account (B-book, real prices).
@@ -211,7 +213,7 @@ export class AuthService {
       if (staff) await staffWrongPassword(user.id);
       throw new UnauthorizedException('invalid credentials');
     }
-    if (!user.isActive) throw new UnauthorizedException('account disabled');
+    if (!user.isActive) throw new UnauthorizedException(ACCOUNT_DISABLED);
     if (staff) await redis.del(`stafffail:${user.id}`).catch(() => undefined);
 
     return this.issue(user, ip, ua);
@@ -244,7 +246,7 @@ export class AuthService {
     } else {
       throw new UnauthorizedException('invalid credentials');
     }
-    if (account.status === 'ARCHIVED' || !account.user.isActive) throw new UnauthorizedException('account disabled');
+    if (account.status === 'ARCHIVED' || !account.user.isActive) throw new UnauthorizedException(ACCOUNT_DISABLED);
 
     const tokens = await this.issue(account.user, ip, ua, account.id, readonly);
     // Summary for the app's saved "managed accounts" list (name, number, balance, investor flag).
@@ -301,7 +303,7 @@ export class AuthService {
     if (!user) throw new UnauthorizedException('account removed');
     if (!user.isActive) {
       await prisma.session.update({ where: { id: session.id }, data: { revokedAt: new Date() } });
-      throw new UnauthorizedException('account disabled');
+      throw new UnauthorizedException(ACCOUNT_DISABLED);
     }
     // Non-rotating: issue a fresh access token but KEEP the same refresh token /
     // session. Rotating here stranded apps that refreshed in memory then were

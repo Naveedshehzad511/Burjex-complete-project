@@ -455,9 +455,13 @@ def um_user_list(request):
 @require_http_methods(["POST"])
 def um_user_block_toggle(request, pk: int):
     user = get_object_or_404(_crm_user_list_qs(), pk=pk)
-    user.is_active = not user.is_active
-    user.save(update_fields=["is_active"])
-    messages.success(request, f"User {'unblocked' if user.is_active else 'blocked'}: {user.email}")
+    from accounts.account_disable import is_disabled, set_disabled
+
+    disable = not is_disabled(user)
+    warning = set_disabled(user, disable, actor=request.user, request=request)
+    messages.success(request, f"User {'blocked' if disable else 'unblocked'}: {user.email}")
+    if warning:
+        messages.warning(request, warning)
     return redirect("admin-user-list")
 
 
@@ -610,6 +614,7 @@ def um_user_edit(request, pk: int):
             messages.error(request, "Invalid account status.")
         else:
             old_ib = user.referred_by_id
+            old_status = user.account_status
             user.first_name = name[:150]
             user.last_name = last_name[:150]
             user.country = country
@@ -628,6 +633,14 @@ def um_user_edit(request, pk: int):
                 user.ib_linked_at = timezone.now() if new_ib else None
                 user.ib_linked_by = request.user if new_ib else None
             user.save()
+            blocked_states = (User.AccountStatus.BLOCKED, User.AccountStatus.SUSPENDED)
+            if (old_status in blocked_states) != (user.account_status in blocked_states):
+                # Blocked / Suspended set here works exactly like "Disable User" (sign-out, trading login off).
+                from accounts.account_disable import set_disabled
+
+                warning = set_disabled(user, user.account_status in blocked_states, actor=request.user, request=request)
+                if warning:
+                    messages.warning(request, warning)
             if role == User.Roles.IB:
                 seed = generate_unique_ib_code()
                 prof, _ = IBProfile.objects.get_or_create(
@@ -1187,19 +1200,23 @@ def um_user_quick_action(request, pk: int):
         messages.success(request, "Phone marked verified.")
 
     elif action == "disable_user":
-        user.is_active = False
-        user.account_status = User.AccountStatus.BLOCKED
-        user.save(update_fields=["is_active", "account_status"])
-        messages.success(request, "User disabled.")
+        from accounts.account_disable import set_disabled
+
+        warning = set_disabled(user, True, actor=request.user, request=request)
+        messages.success(request, "User disabled. They are signed out and cannot sign in or reset the password.")
+        if warning:
+            messages.warning(request, warning)
 
     elif action == "enable_user":
         if user.role == User.Roles.CLIENT and not user.email_verified:
             messages.error(request, "Verify this client's email before enabling login.")
         else:
-            user.is_active = True
-            user.account_status = User.AccountStatus.APPROVED
-            user.save(update_fields=["is_active", "account_status"])
-            messages.success(request, "User enabled.")
+            from accounts.account_disable import set_disabled
+
+            warning = set_disabled(user, False, actor=request.user, request=request)
+            messages.success(request, "User enabled. They can sign in again.")
+            if warning:
+                messages.warning(request, warning)
 
     elif action == "user_settings_save":
         r = get_or_create_restriction(user)
@@ -1207,11 +1224,22 @@ def um_user_quick_action(request, pk: int):
             val = str(request.POST.get(f) or "").lower()
             setattr(r, f, val in ["on", "true", "1"])
         r.save()
-        if str(request.POST.get("disable_login") or "").lower() in ["on", "true", "1"]:
-            user.is_active = False
-        else:
-            user.is_active = True
-        user.save(update_fields=["is_active"])
+        from accounts.account_disable import is_disabled, set_disabled
+
+        want_disabled = str(request.POST.get("disable_login") or "").lower() in ["on", "true", "1"]
+        was_blocked = user.account_status in (User.AccountStatus.BLOCKED, User.AccountStatus.SUSPENDED)
+        warning = None
+        if want_disabled and not was_blocked:
+            warning = set_disabled(user, True, actor=request.user, request=request)
+        elif not want_disabled and was_blocked:
+            warning = set_disabled(user, False, actor=request.user, request=request)
+        elif r.disable_client_area and is_disabled(user):
+            # 'Disable client area' alone also signs the client out of the apps.
+            from rest_framework.authtoken.models import Token
+
+            Token.objects.filter(user=user).delete()
+        if warning:
+            messages.warning(request, warning)
         if user.role == User.Roles.CLIENT and not user.email_verified:
             messages.warning(request, "User settings saved. Login remains disabled until email is verified.")
         else:

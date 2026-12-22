@@ -88,6 +88,10 @@ def send_otp_email(user, code: str, purpose: str = "") -> tuple[bool, str]:
 
 def issue_otp(user, *, purpose: str = "email") -> tuple[bool, str]:
     """Store a hashed OTP on the user and email the code. Never logs the code."""
+    from accounts.account_disable import DISABLED_MESSAGE, is_disabled
+
+    if is_disabled(user):
+        return False, DISABLED_MESSAGE
     now = timezone.now()
     sent_at = cache.get(_sent_key(purpose, user.pk))
     if sent_at:
@@ -106,6 +110,10 @@ def issue_otp(user, *, purpose: str = "email") -> tuple[bool, str]:
 
 
 def verify_otp(user, code: str, *, purpose: str = "email", consume: bool = True) -> tuple[bool, str]:
+    from accounts.account_disable import DISABLED_MESSAGE, is_disabled
+
+    if is_disabled(user):
+        return False, DISABLED_MESSAGE
     code = (code or "").strip()
     if not code.isdigit() or len(code) != 6:
         return False, "Enter the 6-digit code from your email."
@@ -157,6 +165,11 @@ def sync_btrader_login(user, *, password: str | None = None, is_active: bool | N
             body["crmUserId"] = str(user.pk)
             body["name"] = f"{user.first_name} {user.last_name}".strip() or user.username
             body["phone"] = getattr(user, "phone", "") or ""
+        if is_active:
+            from accounts.account_disable import is_disabled
+
+            if is_disabled(user):
+                is_active = False  # never switch the trading login back on for a disabled client
         if is_active is not None:
             body["isActive"] = bool(is_active)
         if "newPassword" not in body and "isActive" not in body:
@@ -197,6 +210,10 @@ def _pin_proof_key(user_id: int) -> str:
 
 
 def issue_pin_otp(user) -> tuple[bool, str]:
+    from accounts.account_disable import DISABLED_MESSAGE, is_disabled
+
+    if is_disabled(user):
+        return False, DISABLED_MESSAGE
     if cache.get(_sent_key(PIN_PURPOSE, user.pk)):
         return False, f"Please wait {RESEND_SECONDS}s before requesting a new code."
     code = new_otp()
