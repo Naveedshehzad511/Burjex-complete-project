@@ -1066,7 +1066,11 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             id: p.id, kind: LevelKind.entry, tappable: !readonly, boxed: false, plColor: showPl ? plColor : null, textColor: textOf(p.side == 'BUY'),
             draggable: mouseDrag && !editing,
             labelFor: mouseDrag && !editing
-                ? (px) => _protLabel(_entryDragIsSl(p.side, p.openPrice, px) ? 'SL' : 'TP', p.side, p.volume, p.openPrice, px, sym, symbols)
+                // Only while the line is being dragged away (the painter asks with the line's own price otherwise):
+                // at rest it keeps its own label, "BUY 0.10, +1.50 USD".
+                ? (px) => px == p.openPrice
+                    ? entryLabel
+                    : _protLabel(_entryDragIsSl(p.side, p.openPrice, px) ? 'SL' : 'TP', p.side, p.volume, p.openPrice, px, sym, symbols)
                 : null));
       }
       final sl = (showSlTp || editing) ? (editing ? edit.sl : p.slPrice) : null;

@@ -42,9 +42,20 @@ class TerminalScreen extends ConsumerStatefulWidget {
 
 class _TerminalScreenState extends ConsumerState<TerminalScreen> {
   static double _watchWidth = 340;
-  static double _toolboxHeight = 180;
+  /// Height of the trades / history list under the account bar: 0 = closed (the chart gets the whole window);
+  /// dragging the account bar up opens it.
+  static double _toolboxHeight = 0;
+  static double _toolboxLast = 220;
   static bool _watchOpen = true;
-  static bool _toolboxOpen = true;
+
+  void _toggleToolbox() => setState(() {
+        if (_toolboxHeight > 0) {
+          _toolboxLast = _toolboxHeight;
+          _toolboxHeight = 0;
+        } else {
+          _toolboxHeight = _toolboxLast;
+        }
+      });
   final _focus = FocusNode(debugLabel: 'terminal');
 
   @override
@@ -90,7 +101,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
       return KeyEventResult.handled;
     }
     if (ctrl && e.logicalKey == LogicalKeyboardKey.keyT) {
-      setState(() => _toolboxOpen = !_toolboxOpen);
+      _toggleToolbox();
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -106,7 +117,6 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
     final divider = Theme.of(context).dividerColor;
     final maximized = ref.watch(terminalMaximizedProvider);
     final watchOpen = _watchOpen && !maximized;
-    final toolboxOpen = _toolboxOpen && !maximized;
     return Focus(
       focusNode: _focus,
       autofocus: true,
@@ -118,7 +128,7 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
           body: LayoutBuilder(builder: (context, box) {
             final maxToolbox = math.max(140.0, box.maxHeight - 260);
             final maxWatch = math.max(240.0, box.maxWidth - 520);
-            final toolboxH = _toolboxHeight.clamp(140.0, maxToolbox);
+            final toolboxH = math.min(_toolboxHeight, maxToolbox);
             final watchW = _watchWidth.clamp(240.0, maxWatch);
             return Column(children: [
               Expanded(
@@ -149,25 +159,34 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
                   ],
                 ]),
               ),
-              if (toolboxOpen) ...[
-                _Splitter(
-                  axis: Axis.vertical,
-                  color: divider,
-                  onDrag: (d) => setState(() => _toolboxHeight = (toolboxH - d).clamp(140.0, maxToolbox)),
-                ),
-                SizedBox(height: toolboxH, child: ToolboxPanel(onChart: _openChart)),
-              ],
+              // The account bar (Balance / Equity / Margin ...) is the window's bottom edge while the list is
+              // closed. Drag it up and the Trade / History / Journal list opens under it; drag it back down to close.
               if (!maximized)
-                _StatusStrip(
-                watchOpen: _watchOpen,
-                toolboxOpen: _toolboxOpen,
-                onToggleWatch: () => setState(() => _watchOpen = !_watchOpen),
-                onToggleToolbox: () => setState(() => _toolboxOpen = !_toolboxOpen),
-                onNewOrder: () => _openTrade(ref.read(chartSymbolProvider)),
-              ),
-              // Balance / Credit / Equity / Margin: always on the window's bottom edge, the toolbox above it is free
-              // to be small so the chart gets the room.
-              if (!maximized) const _AccountLine(),
+                MouseRegion(
+                  cursor: SystemMouseCursors.resizeRow,
+                  child: GestureDetector(
+                    key: const ValueKey('terminal-account-bar'),
+                    behavior: HitTestBehavior.opaque,
+                    onVerticalDragUpdate: (d) => setState(() => _toolboxHeight = (toolboxH - d.delta.dy).clamp(0.0, maxToolbox)),
+                    onVerticalDragEnd: (_) {
+                      if (_toolboxHeight < 60) {
+                        setState(() => _toolboxHeight = 0); // a small pull does not leave a sliver: it closes
+                      } else {
+                        _toolboxLast = _toolboxHeight;
+                      }
+                    },
+                    child: _AccountLine(
+                      trailing: _StatusButtons(
+                        watchOpen: _watchOpen,
+                        toolboxOpen: toolboxH > 0,
+                        onToggleWatch: () => setState(() => _watchOpen = !_watchOpen),
+                        onToggleToolbox: _toggleToolbox,
+                        onNewOrder: () => _openTrade(ref.read(chartSymbolProvider)),
+                      ),
+                    ),
+                  ),
+                ),
+              if (!maximized && toolboxH > 0) SizedBox(height: toolboxH, child: ToolboxPanel(onChart: _openChart)),
             ]);
           }),
         ),
@@ -233,8 +252,8 @@ class _Splitter extends StatelessWidget {
   }
 }
 
-class _StatusStrip extends StatelessWidget {
-  const _StatusStrip({
+class _StatusButtons extends StatelessWidget {
+  const _StatusButtons({
     required this.watchOpen,
     required this.toolboxOpen,
     required this.onToggleWatch,
@@ -261,22 +280,19 @@ class _StatusStrip extends StatelessWidget {
           icon: Icon(icon, size: 16),
           label: Text(label, style: const TextStyle(fontSize: 12)),
         );
-    return Container(
-      height: 30,
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: Theme.of(context).dividerColor))),
-      padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: Row(children: [
-        btn('terminal-new-order', Icons.add_circle_outline, 'New Order (F9)', true, onNewOrder),
-        // In a browser tab: offer the installed terminal (own window, desktop icon) / the Windows and macOS app.
-        if (kIsWeb && pwaInstallState() != PwaInstall.installed)
-          btn('terminal-desktop-app', Icons.install_desktop, 'Download Terminal for Windows / Mac', true, () => context.push('/desktop-terminal')),
-        const Spacer(),
-        const _ConnectionStatus(),
-        if (isDesktopApp) const _DesktopAccountMenu(),
-        btn('terminal-toggle-toolbox', Icons.view_agenda_outlined, 'Toolbox (Ctrl+T)', toolboxOpen, onToggleToolbox),
-        btn('terminal-toggle-watch', Icons.view_list_outlined, 'Market Watch (Ctrl+M)', watchOpen, onToggleWatch),
-      ]),
-    );
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      btn('terminal-new-order', Icons.add_circle_outline, 'New Order', true, onNewOrder),
+      // In a browser tab: offer the installed terminal (own window, desktop icon) / the Windows and macOS app.
+      if (kIsWeb && pwaInstallState() != PwaInstall.installed)
+        btn('terminal-desktop-app', Icons.install_desktop, 'Download Terminal', true, () => context.push('/desktop-terminal')),
+      const _ConnectionStatus(),
+      if (isDesktopApp) const _DesktopAccountMenu(),
+      Tooltip(
+        message: toolboxOpen ? 'Hide trades (Ctrl+T)' : 'Show trades and history (Ctrl+T)',
+        child: btn('terminal-toggle-toolbox', toolboxOpen ? Icons.keyboard_arrow_down : Icons.keyboard_arrow_up, 'Trades', toolboxOpen, onToggleToolbox),
+      ),
+      Tooltip(message: 'Market Watch (Ctrl+M)', child: btn('terminal-toggle-watch', Icons.view_list_outlined, 'Market Watch', watchOpen, onToggleWatch)),
+    ]);
   }
 }
 
@@ -322,7 +338,10 @@ class _ConnectionStatus extends ConsumerWidget {
 /// window. The same figures as before, when the line sat in the toolbox between positions and orders (display
 /// only: nothing here changes an amount).
 class _AccountLine extends ConsumerWidget {
-  const _AccountLine();
+  const _AccountLine({this.trailing});
+
+  /// The terminal's buttons (New Order, connection, Trades, Market Watch), on the right of the same bar.
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -363,9 +382,12 @@ class _AccountLine extends ConsumerWidget {
     final ccy = acctCcy ?? '';
     rows.add(Container(
       key: const ValueKey('tb-account-line'),
-      height: 28,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
+      height: 32,
+      padding: const EdgeInsets.only(left: 10),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
+        border: Border(top: BorderSide(color: Theme.of(context).dividerColor)),
+      ),
       child: Row(children: [
         Expanded(
           child: Text(
@@ -384,7 +406,8 @@ class _AccountLine extends ConsumerWidget {
         ),
         Text(mt5Money(floatingV),
             style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: floatingV >= 0 ? tc.profit : tc.loss, fontFeatures: const [FontFeature.tabularFigures()])),
-        const SizedBox(width: 28),
+        const SizedBox(width: 12),
+        if (trailing != null) trailing!,
       ]),
     ));
 

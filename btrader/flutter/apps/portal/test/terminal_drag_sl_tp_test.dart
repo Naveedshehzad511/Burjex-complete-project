@@ -168,6 +168,9 @@ void main() {
     final api = await _pump(t, desk, seed: _seed);
     final entry = _levels(t, 'p1', LevelKind.entry).single;
     expect(entry.draggable, isTrue);
+    // At rest the line keeps its own label (side and lots), not an SL / TP preview.
+    expect(entry.labelFor!(entry.price), entry.label);
+    expect(entry.label, startsWith('BUY 0.50'));
     expect(entry.labelFor!(1.0990), startsWith('SL'));
     expect(entry.labelFor!(1.1050), startsWith('TP'));
 
