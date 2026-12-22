@@ -373,57 +373,17 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
       Future<Response<dynamic>> send([String? code]) => ref
           .read(crmDioProvider)
           .post('/withdrawals/', data: FormData.fromMap({...fields, if (code != null) 'otp_code': code}));
-      var res = await send();
-      // With withdrawal OTP on, the first call only emails a code (HTTP 200, otp_required). The request is created
-      // when the same details come back with the right code.
-      var otp = _otpInfo(res.data);
-      String? otpError;
-      while (otp != null) {
-        if (!mounted) return;
-        final code = await showDialog<String>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => WithdrawOtpDialog(
-            destination: '${otp!['otp_destination'] ?? ''}',
-            message: crmMessage(res.data, 'A verification code was sent to your email.'),
-            resendIn: (otp['otp_resend_in'] as num?)?.toInt() ?? 60,
-            error: otpError,
-          ),
-        );
-        if (code == null) {
-          _error = 'Verification cancelled. The withdrawal was not submitted.';
-          if (mounted) setState(() => _busy = false);
-          return;
-        }
-        try {
-          if (code == WithdrawOtpDialog.resend) {
-            res = await send();
-            otp = _otpInfo(res.data);
-            otpError = null;
-            continue;
-          }
-          res = await send(code);
-          otp = _otpInfo(res.data);
-        } on DioException catch (e) {
-          final status = e.response?.statusCode;
-          if (status != 400) rethrow;
-          otpError = crmMessage(e, 'Invalid verification code.');
-          final lower = otpError.toLowerCase();
-          // The code is gone (expired, used, too many tries, details changed): the next try needs a new one.
-          if (lower.contains('request a new code')) {
-            res = await send();
-            otp = _otpInfo(res.data);
-          }
-          if (otp == null) {
-            _error = otpError;
-            if (mounted) setState(() => _busy = false);
-            return;
-          }
-        }
+      final res = await sendWithWithdrawOtp(context, send);
+      if (res == null) {
+        _error = 'Verification cancelled. The withdrawal was not submitted.';
+        if (mounted) setState(() => _busy = false);
+        return;
       }
       ref.invalidate(crmDashboardProvider);
       ref.invalidate(cashbackSummaryProvider);
       _done = crmMessage(res.data, 'Withdrawal request submitted. It is pending approval.');
+    } on WithdrawOtpFailure catch (e) {
+      _error = e.message;
     } on DioException catch (e) {
       _error = crmMessage(e, 'The withdrawal request failed. Please try again.');
     }
@@ -639,6 +599,57 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
       ),
     );
   }
+}
+
+/// The code check ended without a request (the code ran out and no new one could be sent, for example).
+class WithdrawOtpFailure implements Exception {
+  WithdrawOtpFailure(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
+/// Sends a withdrawal request. With withdrawal OTP on, the first call only emails a code (HTTP 200, otp_required);
+/// this asks for it and sends the same request again with the code. Returns the final answer, or null when the
+/// client cancelled. Throws [WithdrawOtpFailure] when no code can be used, and DioException for other failures.
+Future<Response<dynamic>?> sendWithWithdrawOtp(BuildContext context, Future<Response<dynamic>> Function([String? code]) send) async {
+  var res = await send();
+  var otp = _otpInfo(res.data);
+  String? otpError;
+  while (otp != null) {
+    if (!context.mounted) return null;
+    final code = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => WithdrawOtpDialog(
+        destination: '${otp!['otp_destination'] ?? ''}',
+        message: crmMessage(res.data, 'A verification code was sent to your email.'),
+        resendIn: (otp['otp_resend_in'] as num?)?.toInt() ?? 60,
+        error: otpError,
+      ),
+    );
+    if (code == null) return null;
+    try {
+      if (code == WithdrawOtpDialog.resend) {
+        res = await send();
+        otp = _otpInfo(res.data);
+        otpError = null;
+        continue;
+      }
+      res = await send(code);
+      otp = _otpInfo(res.data);
+    } on DioException catch (e) {
+      if (e.response?.statusCode != 400) rethrow;
+      otpError = crmMessage(e, 'Invalid verification code.');
+      // The code is gone (expired, used, too many tries, details changed): the next try needs a new one.
+      if (otpError.toLowerCase().contains('request a new code')) {
+        res = await send();
+        otp = _otpInfo(res.data);
+      }
+      if (otp == null) throw WithdrawOtpFailure(otpError);
+    }
+  }
+  return res;
 }
 
 /// The OTP part of a `/withdrawals/` answer, or null when the request went through without one.

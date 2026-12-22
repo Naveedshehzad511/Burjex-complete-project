@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:burjex_portal/crm/crm.dart';
+import 'package:burjex_portal/screens/ib_screens.dart';
 import 'package:burjex_portal/screens/withdraw_screen.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -43,6 +44,28 @@ class _FakeCrm implements HttpClientAdapter {
         created++;
         status = 201;
         out = ok({'transaction_id': 9}, 'Withdrawal request submitted.');
+      } else {
+        status = 400;
+        out = {'success': false, 'message': 'Invalid verification code. 4 attempt(s) left.'};
+      }
+    } else if (o.path.endsWith('/ib/withdraw/') && o.method == 'GET') {
+      out = ok({
+        'available_balance': '250.00',
+        'methods': {'internal': false, 'bank': false, 'crypto': false, 'manual': true},
+        'banks': [],
+        'cryptos': [],
+        'history': [],
+      });
+    } else if (o.path.endsWith('/ib/withdraw/')) {
+      final f = (o.data as Map).map((k, v) => MapEntry('$k', '$v'));
+      posts.add(f);
+      final code = f['otp_code'];
+      if (code == null) {
+        out = ok({'otp_required': true, 'otp_destination': 'ib****@example.test', 'otp_resend_in': 60}, 'Code sent.');
+      } else if (code == '654321') {
+        created++;
+        status = 201;
+        out = ok({'id': 3}, 'IB withdrawal request submitted.');
       } else {
         status = 400;
         out = {'success': false, 'message': 'Invalid verification code. 4 attempt(s) left.'};
@@ -134,5 +157,34 @@ void main() {
     expect(find.byKey(const ValueKey('withdraw-otp-dialog')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('withdraw-otp-cancel')));
     await t.pumpAndSettle();
+  });
+
+  testWidgets('IB withdrawal also asks for the emailed code before it is submitted', (t) async {
+    t.view.physicalSize = const Size(1000, 2400);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final fake = _FakeCrm();
+    final dio = Dio(BaseOptions(baseUrl: 'http://crm.test'))..httpClientAdapter = fake;
+    await t.pumpWidget(ProviderScope(
+      overrides: [crmDioProvider.overrideWithValue(dio)],
+      child: const MaterialApp(home: IbWithdrawScreen()),
+    ));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Withdrawal method'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Manual request').last);
+    await t.pumpAndSettle();
+    await t.enterText(find.widgetWithText(TextField, 'Amount (USD)'), '100');
+    await t.tap(find.text('Request withdrawal'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('withdraw-otp-dialog')), findsOneWidget);
+    expect(fake.created, 0);
+    await t.enterText(find.byKey(const ValueKey('withdraw-otp-code')), '654321');
+    await t.tap(find.byKey(const ValueKey('withdraw-otp-confirm')));
+    await t.pumpAndSettle();
+    expect(fake.created, 1);
+    expect(find.textContaining('IB withdrawal request submitted'), findsOneWidget);
+    expect(fake.posts.last['otp_code'], '654321');
+    expect(fake.posts.map((p) => p['amount']).toSet().length, 1);
   });
 }

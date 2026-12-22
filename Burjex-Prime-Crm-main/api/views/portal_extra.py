@@ -341,6 +341,44 @@ class IBTreeAPIView(APIView):
         )
 
 
+def _ib_withdraw_otp_gate(request, method, amount, account_details):
+    """Withdrawal email OTP for IB commission withdrawals (same rules as client withdrawals).
+
+    Returns a response to send back (code emailed, or a wrong code) or None when the request may go ahead.
+    """
+    from admin_panel.models import ComplianceSettings
+    from api.services import withdraw_otp
+
+    if not ComplianceSettings.get_solo().otp_email_enabled:
+        return None
+    user = request.user
+    fp = withdraw_otp.fingerprint(user.id, "ib", method, format(amount, ".2f"), "USD", account_details)
+    submitted = (request.data.get("otp_code") or "").strip()
+    if not submitted:
+        sent = withdraw_otp.issue(user, fp, f"{amount} USD")
+        if sent["error"]:
+            return error_response(sent["error"])
+        return success_response(
+            {
+                "otp_required": True,
+                "otp_channel": "email",
+                "otp_destination": withdraw_otp.mask_email(user.email),
+                "otp_expires_in": withdraw_otp.OTP_TTL,
+                "otp_resend_in": sent["resend_in"],
+            },
+            message=(
+                "A verification code was sent to your email. Enter it to submit the withdrawal."
+                if sent["sent"]
+                else "A verification code was already sent to your email. Enter it to submit the withdrawal."
+            ),
+            status=200,
+        )
+    otp_error = withdraw_otp.verify(user, fp, submitted)
+    if otp_error:
+        return error_response(otp_error)
+    return None
+
+
 class IBWithdrawAPIView(APIView):
     permission_classes = [IsAuthenticatedClient]
 
@@ -452,6 +490,10 @@ class IBWithdrawAPIView(APIView):
                 f"Verified Crypto ID: {selected.id}"
             )
         from django.db import transaction as db_transaction
+
+        otp_response = _ib_withdraw_otp_gate(request, method, amount, account_details)
+        if otp_response is not None:
+            return otp_response
 
         with db_transaction.atomic():
             locked_user = User.objects.select_for_update().get(pk=request.user.pk)

@@ -1300,28 +1300,23 @@ def withdraw_feature(request):
                 or ws.require_2fa_wallet_withdraw
             )
             if otp_required:
-                session_key = f"withdraw_otp_{request.user.id}_{gateway.id}"
+                from api.services import withdraw_otp
+
+                # This older page re-asks for the form after the code is sent, so the code is bound to the user
+                # and the method only (the app / web portal bind it to the whole request).
+                otp_fp = withdraw_otp.fingerprint(request.user.id, "legacy-withdraw", gateway.id)
                 submitted_otp = (request.POST.get("otp_code") or "").strip()
                 if not submitted_otp:
-                    otp = get_random_string(6, allowed_chars="0123456789")
-                    request.session[session_key] = otp
-                    if compliance_settings.otp_email_enabled and request.user.email:
-                        try:
-                            send_dynamic_email(
-                                request.user.email,
-                                "Withdrawal OTP",
-                                f"Your withdrawal OTP is: {otp}",
-                                user=request.user,
-                            )
-                        except Exception:
-                            logger.exception("Withdrawal OTP email failed", extra={"user_id": request.user.id})
-                    messages.info(request, "OTP sent. Enter OTP to submit withdrawal.")
+                    sent = withdraw_otp.issue(request.user, otp_fp, f"{amount} {gateway.currency or 'USD'}")
+                    if sent["error"]:
+                        messages.error(request, sent["error"])
+                    else:
+                        messages.info(request, "A verification code was sent to your email. Enter it to submit the withdrawal.")
                     return redirect(f"{reverse('user-withdraw')}?gateway={gateway.id}&otp=1")
-                expected_otp = request.session.get(session_key, "")
-                if not expected_otp or submitted_otp != expected_otp:
-                    messages.error(request, "Invalid OTP.")
+                otp_error = withdraw_otp.verify(request.user, otp_fp, submitted_otp)
+                if otp_error:
+                    messages.error(request, otp_error)
                     return redirect(f"{reverse('user-withdraw')}?gateway={gateway.id}&otp=1")
-                request.session.pop(session_key, None)
             try:
                 with transaction.atomic():
                     locked_user = User.objects.select_for_update().get(id=request.user.id)
@@ -2512,6 +2507,18 @@ def ib_withdraw_request(request):
                         f"Verified Crypto ID: {selected_crypto.id}"
                     )
                 
+                # This older page has no field for the emailed code: with withdrawal OTP on, IB withdrawals go
+                # through the app / client portal, which asks for it.
+                from admin_panel.models import ComplianceSettings as _Cs
+
+                if _Cs.get_solo().otp_email_enabled:
+                    messages.error(
+                        request,
+                        "For your security, IB withdrawals need an email verification code. "
+                        "Please submit the withdrawal from the Burjex Prime app or client portal.",
+                    )
+                    return redirect("user-ib-withdraw-request")
+
                 # Atomic re-check under user lock so concurrent IB withdraws
                 # cannot both pass the pre-lock available_balance check.
                 from django.db import transaction as db_transaction

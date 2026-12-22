@@ -12,6 +12,7 @@ import '../state/crypto_policy.dart';
 import '../main.dart' show kNavy;
 import '../widgets/ib_share.dart';
 import '../widgets/portal_ui.dart';
+import 'withdraw_screen.dart' show WithdrawOtpFailure, sendWithWithdrawOtp;
 import '../state/cache_for.dart';
 import 'package:btrader_core/btrader_core.dart';
 
@@ -985,12 +986,23 @@ class _IbWithdrawScreenState extends ConsumerState<IbWithdrawScreen> {
       final body = <String, dynamic>{'method': _method, 'amount': amt, 'notes': _notes.text.trim()};
       if (_method == 'bank' && _bankId != null) body['bank_id'] = _bankId;
       if (_method == 'crypto' && _cryptoId != null) body['crypto_id'] = _cryptoId;
-      final res = await ref.read(crmDioProvider).post('/ib/withdraw/', data: body);
+      final res = await sendWithWithdrawOtp(
+        context,
+        ([code]) => ref.read(crmDioProvider).post('/ib/withdraw/', data: {...body, if (code != null) 'otp_code': code}),
+      );
+      if (res == null) {
+        _ok = false;
+        _msg = 'Verification cancelled. The withdrawal was not submitted.';
+        return;
+      }
       _ok = true;
       _msg = crmMessage(res.data, 'Withdrawal request submitted.');
       _amount.clear();
       _notes.clear();
       ref.invalidate(_ibWithdrawProvider);
+    } on WithdrawOtpFailure catch (e) {
+      _ok = false;
+      _msg = e.message;
     } on DioException catch (e) {
       _ok = false;
       _msg = crmMessage(e, 'Could not submit the withdrawal.');

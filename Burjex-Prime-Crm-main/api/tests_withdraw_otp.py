@@ -144,3 +144,69 @@ class WithdrawOtpTests(TestCase):
         tpl.save()
         withdraw_otp.ensure_template()
         self.assertEqual(EmailTemplate.objects.get(event_key="withdrawal_otp").subject, "Custom")
+
+
+@override_settings(CACHES=LOCMEM)
+class IbWithdrawOtpTests(TestCase):
+    def setUp(self):
+        from ib.models import IBProfile
+
+        cache.clear()
+        self.sent = []
+        patcher = mock.patch.object(withdraw_otp, "_send", side_effect=lambda u, c, a: self.sent.append(c) or True)
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        cs = ComplianceSettings.get_solo()
+        cs.otp_email_enabled = True
+        cs.save()
+        self.ib = User.objects.create_user(username="ib1", email="ib.one@example.test", password="x", role=User.Roles.IB)
+        IBProfile.objects.create(user=self.ib, ib_code="IBTEST1")
+        # 300 USD of approved commission in the IB wallet.
+        Transaction.objects.create(
+            tx_type=Transaction.TxType.IB_WITHDRAW,
+            status=Transaction.Status.APPROVED,
+            actor=self.ib,
+            amount=Decimal("300.00"),
+            currency="USD",
+        )
+        self.api = APIClient()
+        self.api.force_authenticate(self.ib)
+
+    def _post(self, amount="100", **extra):
+        return self.api.post("/api/v1/ib/withdraw/", {"method": "manual", "amount": amount, **extra}, format="json")
+
+    def _pending(self):
+        return Transaction.objects.filter(actor=self.ib, tx_type=Transaction.TxType.PENDING_IB_WITHDRAW).count()
+
+    def test_ib_withdrawal_needs_the_emailed_code(self):
+        r = self._post()
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.json()["data"]["otp_required"])
+        self.assertEqual(self._pending(), 0)
+        wrong = "000000" if self.sent[0] != "000000" else "111111"
+        self.assertEqual(self._post(otp_code=wrong).status_code, 400)
+        self.assertEqual(self._post(amount="250", otp_code=self.sent[0]).status_code, 400)
+        self.assertEqual(self._pending(), 0)
+        r = self._post(otp_code=self.sent[0])
+        self.assertEqual(r.status_code, 201, r.content)
+        self.assertEqual(self._pending(), 1)
+        self.assertEqual(self._post(otp_code=self.sent[0]).status_code, 400)
+        self.assertEqual(self._pending(), 1)
+
+    def test_without_the_setting_ib_withdrawal_goes_straight_through(self):
+        cs = ComplianceSettings.get_solo()
+        cs.otp_email_enabled = False
+        cs.save()
+        self.assertEqual(self._post().status_code, 201)
+        self.assertEqual(self.sent, [])
+
+    def test_old_portal_ib_withdrawal_is_refused_while_otp_is_on(self):
+        self.client.force_login(self.ib)
+        self.client.post("/user/ib-program/withdraw-request/", {"method": "manual", "amount": "100", "account_details": "x"})
+        self.assertEqual(self._pending(), 0)
+        # The same request goes through on the old page once withdrawal OTP is off (so the refusal above is the OTP).
+        cs = ComplianceSettings.get_solo()
+        cs.otp_email_enabled = False
+        cs.save()
+        self.client.post("/user/ib-program/withdraw-request/", {"method": "manual", "amount": "100", "account_details": "x"})
+        self.assertEqual(self._pending(), 1)
