@@ -54,8 +54,8 @@ class ComputedIndicator {
   /// Draw a zero baseline in the pane (MACD).
   final bool zeroLine;
 
-  /// Volume pane: draw `lines[0]` as bars rising from zero, colored by each
-  /// candle's up/down direction rather than by a fixed line color.
+  /// Volume pane, as MT5's Volumes: `lines[0]` drawn as bars rising from zero, `lines[0].width` pixels wide, in
+  /// `lines[0]`'s colour when the volume is higher than the previous bar's and in `lines[1]`'s colour otherwise.
   final bool volumeBars;
 
   /// Ichimoku: fill the Kumo cloud between `lines[2]` (Senkou A) and `lines[3]`
@@ -260,7 +260,11 @@ ComputedIndicator computeIndicator(IndicatorConfig cfg, List<Candle> candles) {
         id: cfg.id,
         type: t,
         isOverlay: false,
-        lines: [ComputedLine([for (final k in candles) k.v], color(0), label: lbl(0))],
+        lines: [
+          ComputedLine([for (final k in candles) k.v], color(0), label: lbl(0), width: cfg.paramInt('width').clamp(1, 5).toDouble()),
+          // Only carries the "volume fell" colour: no values of its own (kept aligned with the candles).
+          ComputedLine(List<double?>.filled(candles.length, null), color(1), label: lbl(1)),
+        ],
         volumeBars: true,
       );
     case IndicatorType.ichimoku:

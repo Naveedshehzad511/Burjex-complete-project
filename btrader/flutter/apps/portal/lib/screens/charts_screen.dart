@@ -194,7 +194,11 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     final overlays = <ComputedIndicator>[];
     final oscillators = <ComputedIndicator>[];
     for (final cfg in enabled) {
-      final ind = computeIndicator(cfg, candles).withLabel(cfg.summary);
+      // MT5 shows the Volumes pane as "Volumes 1850": the last bar's volume.
+      final label = cfg.type == IndicatorType.volume && candles.isNotEmpty
+          ? 'Volumes ${candles.last.v.round()}'
+          : cfg.summary;
+      final ind = computeIndicator(cfg, candles).withLabel(label);
       (ind.isOverlay ? overlays : oscillators).add(ind);
     }
     final bundle = _IndicatorBundle(overlays, oscillators);

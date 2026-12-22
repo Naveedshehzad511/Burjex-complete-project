@@ -281,7 +281,8 @@ class _IndicatorEditorState extends ConsumerState<_IndicatorEditor> {
   }
 
   Widget _colorRow(String label, int idx) {
-    final color = Color(idx < _colors.length ? _colors[idx] : 0xFF2196F3);
+    final defaults = widget.config.type.defaultColors;
+    final color = Color(idx < _colors.length ? _colors[idx] : (idx < defaults.length ? defaults[idx] : 0xFF2196F3));
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(children: [
@@ -319,8 +320,9 @@ class _IndicatorEditorState extends ConsumerState<_IndicatorEditor> {
                 InkWell(
                   onTap: () {
                     setState(() {
+                      final defaults = widget.config.type.defaultColors;
                       while (_colors.length <= idx) {
-                        _colors.add(0xFF2196F3);
+                        _colors.add(_colors.length < defaults.length ? defaults[_colors.length] : 0xFF2196F3);
                       }
                       _colors[idx] = c;
                     });

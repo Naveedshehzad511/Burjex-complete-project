@@ -226,7 +226,8 @@ extension IndicatorTypeMeta on IndicatorType {
             IndicatorParamField('step', 'Step', min: 0.001, max: 1, isInt: false, step: 0.01),
             IndicatorParamField('max', 'Max Step', min: 0.01, max: 1, isInt: false, step: 0.02),
           ],
-        IndicatorType.volume => const [],
+        // MT5's Volumes: the bar thickness (its "Width" style), 1 = a thin line as in MT5.
+        IndicatorType.volume => const [IndicatorParamField('width', 'Width', max: 5)],
         IndicatorType.ichimoku => const [
             IndicatorParamField('tenkan', 'Tenkan'),
             IndicatorParamField('kijun', 'Kijun'),
@@ -299,7 +300,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.cci => {'period': 20},
         IndicatorType.adx => {'period': 14},
         IndicatorType.psar => {'step': 0.02, 'max': 0.2},
-        IndicatorType.volume => {},
+        IndicatorType.volume => {'width': 1},
         IndicatorType.ichimoku => {'tenkan': 9, 'kijun': 26, 'senkouB': 52, 'displacement': 26},
         IndicatorType.adxMt5 => {'period': 14},
         IndicatorType.ama => {'period': 9, 'fast': 2, 'slow': 30},
@@ -343,7 +344,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.cci => const ['CCI'],
         IndicatorType.adx => const ['ADX', '+DI', '-DI'],
         IndicatorType.psar => const ['SAR'],
-        IndicatorType.volume => const ['Volume'],
+        IndicatorType.volume => const ['Volume up', 'Volume down'],
         IndicatorType.ichimoku => const ['Tenkan', 'Kijun', 'Senkou A', 'Senkou B', 'Chikou'],
         IndicatorType.adxMt5 => const ['ADX', '+DI', '-DI'],
         IndicatorType.ama => const ['AMA'],
@@ -387,7 +388,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.cci => const [0xFF26A69A],
         IndicatorType.adx => const [0xFFFFB74D, 0xFF42A5F5, 0xFFEF5350],
         IndicatorType.psar => const [0xFF26C6DA],
-        IndicatorType.volume => const [0xFF78909C],
+        IndicatorType.volume => const [0xFF26A69A, 0xFFEF5350],
         IndicatorType.ichimoku => const [0xFF2196F3, 0xFFEF5350, 0xFF66BB6A, 0xFFEF9A9A, 0xFF9C7BF0],
         IndicatorType.adxMt5 => const [0xFF42A5F5, 0xFF66BB6A, 0xFFFFB74D],
         IndicatorType.ama => const [0xFFEF5350],
@@ -469,6 +470,8 @@ class IndicatorConfig {
   /// Short "type period" summary for the manage list, e.g. "EMA 20" or
   /// "MACD 12,26,9".
   String get summary {
+    // MT5 names the pane "Volumes"; its only setting is the bar width, which is not worth repeating.
+    if (type == IndicatorType.volume) return 'Volumes';
     final ps = type.paramFields
         .map((f) => f.isInt ? paramInt(f.key).toString() : _fmt(paramDouble(f.key)))
         .join(',');
@@ -501,8 +504,15 @@ class IndicatorConfig {
       ),
       params: (j['params'] as Map?)?.map((k, v) => MapEntry(k as String, (v as num).toDouble())) ??
           Map<String, double>.from(type.defaultParams),
-      colors: (j['colors'] as List?)?.map((e) => (e as num).toInt()).toList() ??
-          List<int>.from(type.defaultColors),
+      colors: _colorsFor(type, (j['colors'] as List?)?.map((e) => (e as num).toInt()).toList()),
     );
+  }
+
+  /// Saved colours, or the type's defaults. A Volume saved before it had MT5's two colours (one grey colour) takes
+  /// MT5's green / red.
+  static List<int> _colorsFor(IndicatorType type, List<int>? saved) {
+    if (saved == null) return List<int>.from(type.defaultColors);
+    if (type == IndicatorType.volume && saved.length < 2) return List<int>.from(type.defaultColors);
+    return saved;
   }
 }

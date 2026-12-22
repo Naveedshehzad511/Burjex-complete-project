@@ -3100,19 +3100,24 @@ class _CandlePainter extends CustomPainter {
       }
     }
 
-    // Volume bars (rising from zero, colored by each candle's direction), or
-    // the regular oscillator lines.
+    // Volume bars as MT5's Volumes: rising from zero, the indicator's "up" colour when the volume is higher than the
+    // previous bar's, its "down" colour otherwise, and as wide as its Width setting (1 = a thin line). Otherwise the
+    // regular oscillator lines.
     if (ind.volumeBars && ind.lines.isNotEmpty) {
-      final vals = ind.lines.first.values;
+      final line = ind.lines.first;
+      final vals = line.values;
+      final upC = Color(line.colorArgb);
+      final downC = ind.lines.length > 1 ? Color(ind.lines[1].colorArgb) : upC;
       final zeroY = yy(0);
-      final bw = (slot * 0.6).clamp(1.0, 9.0);
+      final bw = line.width.clamp(1.0, math.max(1.0, slot - 1));
       for (var i = 0; i < candles.length; i++) {
-        final v = vals[winStart + i];
+        final k = winStart + i;
+        final v = vals[k];
         if (v == null) continue;
+        final prev = k > 0 ? vals[k - 1] : null;
+        final c = prev == null || v > prev ? upC : downC;
         final cx = slot * i + slot / 2;
-        final c = volumeColor ?? (candles[i].c >= candles[i].o ? up : down);
-        canvas.drawRect(Rect.fromLTRB(cx - bw / 2, yy(v), cx + bw / 2, zeroY),
-            Paint()..color = c.withValues(alpha: 0.5));
+        canvas.drawRect(Rect.fromLTRB(cx - bw / 2, yy(v), cx + bw / 2, zeroY), Paint()..color = c);
       }
     } else {
       for (final ln in ind.lines) {
@@ -3131,7 +3136,7 @@ class _CandlePainter extends CustomPainter {
     // Right-axis: hi / lo (fixed-range panes also show the midpoint).
     final tp = TextPainter(textDirection: TextDirection.ltr);
     void axisLabel(double v, double atY) {
-      tp.text = TextSpan(text: _oscNum(v), style: TextStyle(fontFamily: kAppFontFamily, fontFeatures: appFigures, color: text, fontSize: 8));
+      tp.text = TextSpan(text: ind.volumeBars ? v.round().toString() : _oscNum(v), style: TextStyle(fontFamily: kAppFontFamily, fontFeatures: appFigures, color: text, fontSize: 8));
       tp.layout();
       tp.paint(canvas, Offset(chartW + 4, atY - 4));
     }
