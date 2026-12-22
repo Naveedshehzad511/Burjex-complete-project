@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:btrader_core/btrader_core.dart';
 
 import '../widgets/trade_result.dart';
+import 'close_position_screen.dart';
 import '../widgets/margin_warning.dart';
 import '../widgets/trailing_stop_sheet.dart';
 import '../widgets/ios_glass.dart';
@@ -259,7 +260,14 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
         barrierColor: Colors.black.withValues(alpha: 0.25),
         builder: (ctx) {
           final actions = <Widget>[
-            if (!readonly) action(ctx, 'close', 'Close Position', () => close(p), red: true),
+            // MT5 iOS: Close Position opens the position's order window; the orange "Close #… with Loss / Profit"
+            // button there is the one that closes it.
+            if (!readonly)
+              action(ctx, 'close', 'Close Position', () {
+                Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+                  builder: (_) => ClosePositionScreen(position: p, onClose: (v) => close(p, volume: v)),
+                ));
+              }, red: true),
             if (!readonly) action(ctx, 'modify', 'Modify Position', () => _modify(context, ref, p, refresh)),
             if (!readonly) action(ctx, 'partial', 'Partial Close', () => partialClose(p)),
             if (!readonly)

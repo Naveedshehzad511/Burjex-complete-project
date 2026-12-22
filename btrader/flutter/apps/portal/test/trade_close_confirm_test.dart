@@ -111,7 +111,7 @@ void main() {
     await t.pumpAndSettle();
   });
 
-  testWidgets('iPhone: tapping a position opens the MT5-style card and action list; Close Position closes it', (t) async {
+  testWidgets('iPhone: tapping a position opens the MT5-style card and action list; Close Position opens the confirm window, whose orange button closes it', (t) async {
     final (_, api) = await _open(t, closeFails: false);
     await t.tap(find.textContaining('buy 0.1'));
     await t.pumpAndSettle();
@@ -121,6 +121,13 @@ void main() {
     }
     expect(find.text('Close trade'), findsNothing, reason: 'the Android list is not shown on iPhone');
     await t.tap(find.byKey(const ValueKey('ios-pos-close')));
+    for (var i = 0; i < 6; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    // MT5 iOS: Close Position first opens the order window with the orange confirm button; nothing is sent yet.
+    expect(api.closed, isFalse);
+    expect(find.textContaining('by Market with'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('close-confirm')));
     for (var i = 0; i < 6; i++) {
       await t.pump(const Duration(milliseconds: 50));
     }
