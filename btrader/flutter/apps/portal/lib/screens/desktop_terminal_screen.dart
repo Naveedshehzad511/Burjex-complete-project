@@ -195,7 +195,7 @@ class _DesktopTerminalScreenState extends ConsumerState<DesktopTerminalScreen> {
                     ),
                   ]),
                   const SizedBox(height: 14),
-                  feature(Icons.space_dashboard_outlined, 'MT5-style layout: chart, Market Watch and Toolbox (trades, history, journal) on one screen.'),
+                  feature(Icons.space_dashboard_outlined, 'Chart, Market Watch and Toolbox (trades, history, journal) on one screen.'),
                   feature(Icons.mouse_outlined, 'Made for the mouse: right-click menus, double-click a symbol to trade, wheel to zoom, drag to resize panels.'),
                   feature(Icons.keyboard_outlined, 'Keyboard shortcuts: F9 New Order, Ctrl+M Market Watch, Ctrl+T Toolbox, Esc exit full screen.'),
                   feature(Icons.sync, 'Same account, balance and trades as the app and the website, updated live.'),
