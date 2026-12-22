@@ -18,7 +18,7 @@
     <div class="hidden sm:flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 dark:text-indigo-400 mr-2">
       <i class="fa-solid fa-bolt text-lg"></i>
     </div>
-    <a href="{% url 'admin-change-mt5-password' %}" class="h-10 px-5 rounded-lg text-white text-sm font-semibold shadow-sm transition-all flex items-center gap-2 btn-gradient border-0 whitespace-nowrap cursor-pointer"><i class="fa-solid fa-key"></i> Change MT5 Password</a>
+    <a href="{% url 'admin-change-mt5-password' %}" class="h-10 px-5 rounded-lg text-white text-sm font-semibold shadow-sm transition-all flex items-center gap-2 btn-gradient border-0 whitespace-nowrap cursor-pointer"><i class="fa-solid fa-key"></i> Change BTrader Password</a>
     <button type="button" onclick="document.getElementById('user-settings-panel').classList.toggle('hidden')" class="relative z-10 h-10 px-5 rounded-lg bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm font-semibold hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer"><i class="fa-solid fa-gear"></i> User Settings</button>
     <a href="{% url 'admin-user-edit' u.pk %}" class="h-10 px-5 rounded-lg text-white text-sm font-semibold shadow-sm transition-all flex items-center gap-2 btn-gradient border-0 whitespace-nowrap cursor-pointer"><i class="fa-solid fa-user-pen"></i> Edit Profile</a>
   </div>
@@ -38,11 +38,11 @@
         <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable withdraw</span><input type="checkbox" name="disable_withdraw" {% if restriction.disable_withdraw %}checked{% endif %} /></div>
         <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable transfer</span><input type="checkbox" name="disable_transfer" {% if restriction.disable_transfer %}checked{% endif %} /></div>
         <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable internal transfer</span><input type="checkbox" name="disable_internal_transfer" {% if restriction.disable_internal_transfer %}checked{% endif %} /></div>
-        <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable wallet to MT5</span><input type="checkbox" name="disable_wallet_to_mt5" {% if restriction.disable_wallet_to_mt5 %}checked{% endif %} /></div>
-        <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable MT5 to wallet</span><input type="checkbox" name="disable_mt5_to_wallet" {% if restriction.disable_mt5_to_wallet %}checked{% endif %} /></div>
+        <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable wallet to BTrader</span><input type="checkbox" name="disable_wallet_to_mt5" {% if restriction.disable_wallet_to_mt5 %}checked{% endif %} /></div>
+        <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable BTrader to wallet</span><input type="checkbox" name="disable_mt5_to_wallet" {% if restriction.disable_mt5_to_wallet %}checked{% endif %} /></div>
         <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable IB withdraw</span><input type="checkbox" name="disable_ib_withdraw" {% if restriction.disable_ib_withdraw %}checked{% endif %} /></div>
         <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable trading</span><input type="checkbox" name="disable_trading" {% if restriction.disable_trading %}checked{% endif %} /></div>
-        <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable create MT5</span><input type="checkbox" name="disable_create_mt5" {% if restriction.disable_create_mt5 %}checked{% endif %} /></div>
+        <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable create BTrader account</span><input type="checkbox" name="disable_create_mt5" {% if restriction.disable_create_mt5 %}checked{% endif %} /></div>
         <div class="flex items-center justify-between py-2 border-b border-slate-100 dark:border-slate-800 text-sm font-medium text-slate-700 dark:text-slate-300"><span>Disable profile access</span><input type="checkbox" name="disable_profile_access" {% if restriction.disable_profile_access %}checked{% endif %} /></div>
       </div>
       <div class="flex items-center gap-3 pt-2 mt-4">
@@ -242,7 +242,7 @@
       </div>
       <div>
         <div class="text-xl font-bold text-slate-900 dark:text-white mb-0.5">{{ mt5_accounts|length }}</div>
-        <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">MT5 Accounts</div>
+        <div class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">BTrader Accounts</div>
       </div>
     </div>
     <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl p-4 shadow-sm hover:shadow-md hover:border-indigo-200 dark:hover:border-indigo-800 transition-all cursor-pointer flex items-center gap-4 group" onclick="openModal('m-bank')">
@@ -349,7 +349,7 @@
       <div class="flex overflow-x-auto gap-2 p-1 bg-slate-50 dark:bg-slate-800/50 rounded-lg" id="um-tabs">
         <button type="button" class="bp-tab active px-4 py-2 rounded-md text-sm font-semibold bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm transition-colors whitespace-nowrap" data-tab="t-dep">Deposits</button>
         <button type="button" class="bp-tab px-4 py-2 rounded-md text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-white/50 dark:hover:bg-slate-700/50 transition-colors whitespace-nowrap" data-tab="t-wdr">Withdrawals</button>
-        <button type="button" class="bp-tab px-4 py-2 rounded-md text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-white/50 dark:hover:bg-slate-700/50 transition-colors whitespace-nowrap" data-tab="t-mt5">MT5 Accounts</button>
+        <button type="button" class="bp-tab px-4 py-2 rounded-md text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-white/50 dark:hover:bg-slate-700/50 transition-colors whitespace-nowrap" data-tab="t-mt5">BTrader Accounts</button>
         <button type="button" class="bp-tab px-4 py-2 rounded-md text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-white/50 dark:hover:bg-slate-700/50 transition-colors whitespace-nowrap" data-tab="t-bank">Banks</button>
         <button type="button" class="bp-tab px-4 py-2 rounded-md text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-white/50 dark:hover:bg-slate-700/50 transition-colors whitespace-nowrap" data-tab="t-crypto">Crypto</button>
         <button type="button" class="bp-tab px-4 py-2 rounded-md text-sm font-medium text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-300 hover:bg-white/50 dark:hover:bg-slate-700/50 transition-colors whitespace-nowrap" data-tab="t-xfer">
@@ -403,22 +403,24 @@
 
       <div id="t-mt5" class="um-tab-panel hidden">
         <div class="">
-          <button type="button" onclick="openModal('m-mt5')" class="h-9 px-4 rounded-lg btn-gradient border-0 text-white text-xs font-bold transition-colors shadow-sm shadow-indigo-600/20 flex items-center justify-center gap-1.5 whitespace-nowrap">+ Create MT5 Account</button>
+          <button type="button" onclick="openModal('m-mt5')" class="h-9 px-4 rounded-lg btn-gradient border-0 text-white text-xs font-bold transition-colors shadow-sm shadow-indigo-600/20 flex items-center justify-center gap-1.5 whitespace-nowrap">+ Create BTrader Account</button>
         </div>
         <div class="overflow-x-auto w-full">
           <table class="w-full text-left border-collapse text-sm whitespace-nowrap">
-            <thead><tr class="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800"><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Login</th><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Balance</th><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Credit</th><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Equity</th><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Leverage</th></tr></thead>
+            <thead><tr class="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-100 dark:border-slate-800"><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Login</th><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Type</th><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Group</th><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Balance</th><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Credit</th><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Equity</th><th class="px-4 py-3 font-semibold text-slate-600 dark:text-slate-400 text-xs uppercase tracking-wider">Leverage</th></tr></thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-800/50">
               {% for a in mt5_accounts %}
                 <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors">
-                  <td class="">{{ a.login_id }}</td>
+                  <td class="px-4 py-3 font-semibold text-slate-900 dark:text-white">{{ a.login_id }}</td>
+                  <td class="px-4 py-3">{% if a.account_type == "DEMO" %}<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">DEMO</span>{% else %}<span class="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-bold bg-emerald-100 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-400">REAL</span>{% endif %}</td>
+                  <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ a.group|default:"-" }}</td>
                   <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ a.balance }}</td>
                   <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ a.credit }}</td>
                   <td class="px-4 py-3 text-slate-700 dark:text-slate-300">{{ a.equity }}</td>
                   <td class="px-4 py-3 text-slate-700 dark:text-slate-300">1:{{ a.leverage }}</td>
                 </tr>
               {% empty %}
-                <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors"><td class="" colspan="5">No MT5 accounts.</td></tr>
+                <tr class="hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors"><td class="" colspan="7">No BTrader accounts.</td></tr>
               {% endfor %}
             </tbody>
           </table>
@@ -570,7 +572,7 @@
           <select name="destination" class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all">
             <option value="wallet">Wallet</option>
             {% for acc in mt5_accounts %}
-            <option value="mt5_{{ acc.login_id }}">MT5 - {{ acc.login_id }} ({{ acc.group.platform_group_name }})</option>
+            <option value="mt5_{{ acc.login_id }}">BTrader - {{ acc.login_id }} ({% if acc.account_type == "DEMO" %}Demo{% else %}Real{% endif %}) - {{ acc.group.platform_group_name }}</option>
             {% endfor %}
           </select>
         </div>
@@ -627,7 +629,7 @@
           <select name="source" class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all">
             <option value="wallet">Wallet</option>
             {% for acc in mt5_accounts %}
-            <option value="mt5_{{ acc.login_id }}">MT5 - {{ acc.login_id }} ({{ acc.group.platform_group_name }})</option>
+            <option value="mt5_{{ acc.login_id }}">BTrader - {{ acc.login_id }} ({% if acc.account_type == "DEMO" %}Demo{% else %}Real{% endif %}) - {{ acc.group.platform_group_name }}</option>
             {% endfor %}
           </select>
         </div>
@@ -673,7 +675,7 @@
   <!-- MT5 Create -->
   <div id="m-mt5" class="um-modal hidden fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm transition-opacity" onclick="if(event.target===this)closeModal('m-mt5')">
     <div class="um-modal-box bg-white dark:bg-slate-900 rounded-xl shadow-xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in-95 duration-200" onclick="event.stopPropagation()">
-      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30"><h3 class="font-bold text-lg text-slate-900 dark:text-white">Create MT5 Account</h3></div>
+      <div class="px-6 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30"><h3 class="font-bold text-lg text-slate-900 dark:text-white">Create BTrader Account</h3></div>
       <form class="p-6 space-y-4" method="post" action="{% url 'admin-user-quick-action' u.pk %}">
         {% csrf_token %}
         <input type="hidden" name="action" value="create_mt5" />
@@ -684,7 +686,7 @@
         <select name="leverage" class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500">
           {% for lv in leverages %}<option value="{{ lv }}" {% if lv == 100 %}selected{% endif %}>1:{{ lv }}</option>{% endfor %}
         </select>
-        <input type="password" name="mt5_password" placeholder="MT5 password (optional)" class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500" />
+        <input type="password" name="mt5_password" placeholder="BTrader password (optional)" class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500" />
         <div class="flex flex-col sm:flex-row items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 mt-4"><button type="submit" class="h-10 px-6 rounded-lg btn-gradient border-0 text-white text-sm font-bold transition-colors shadow-sm shadow-indigo-600/20 flex items-center justify-center gap-2 w-full sm:w-auto">Create Account</button>
 <button type="button" onclick="closeModal('m-mt5')" class="h-10 px-6 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-sm font-bold hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors flex items-center justify-center gap-2 w-full sm:w-auto">Cancel</button></div>
       </form>
@@ -740,11 +742,11 @@
         {% csrf_token %}
         <input type="hidden" name="action" value="internal_transfer" />
         <select name="direction" class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500">
-          <option value="wallet_to_mt5">Wallet to MT5</option>
-          <option value="mt5_to_wallet">MT5 to Wallet</option>
+          <option value="wallet_to_mt5">Wallet to BTrader</option>
+          <option value="mt5_to_wallet">BTrader to Wallet</option>
         </select>
         <select name="mt5_account_id" class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500" required>
-          {% for a in mt5_accounts %}<option value="{{ a.id }}">{{ a.login_id }} (bal {{ a.balance }})</option>{% empty %}<option value="">No MT5 accounts — create one first</option>{% endfor %}
+          {% for a in mt5_accounts %}<option value="{{ a.id }}">{{ a.login_id }} - {% if a.account_type == "DEMO" %}Demo{% else %}Real{% endif %} (bal {{ a.balance }})</option>{% empty %}<option value="">No BTrader accounts — create one first</option>{% endfor %}
         </select>
         <input type="number" step="0.01" name="amount" placeholder="Amount" class="w-full h-10 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm text-slate-900 dark:text-white focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all placeholder:text-slate-400 dark:placeholder:text-slate-500" required />
         <div class="flex flex-col sm:flex-row items-center gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 mt-4"><button type="submit" class="h-10 px-6 rounded-lg btn-gradient border-0 text-white text-sm font-bold transition-colors shadow-sm shadow-indigo-600/20 flex items-center justify-center gap-2 w-full sm:w-auto">Submit Transfer</button>
