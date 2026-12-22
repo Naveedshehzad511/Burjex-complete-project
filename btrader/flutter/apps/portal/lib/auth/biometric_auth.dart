@@ -23,6 +23,7 @@ class BiometricAuth {
             const FlutterSecureStorage(
               aOptions: AndroidOptions(encryptedSharedPreferences: true),
               iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock_this_device),
+        mOptions: MacOsOptions(useDataProtectionKeyChain: false), // the Mac app: works without the Keychain Sharing entitlement
             );
 
   final LocalAuthentication _auth;

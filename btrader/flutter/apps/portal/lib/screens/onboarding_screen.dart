@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../state/start_route.dart' show isDesktopApp;
 import '../widgets/landing_hero.dart';
 import '../widgets/social_brand_icons.dart';
 
@@ -166,7 +167,8 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Widget build(BuildContext context) {
     // Apple's button shows where Apple sign-in is available: iOS, and the web build.
     final showApple = kIsWeb || defaultTargetPlatform == TargetPlatform.iOS;
-    if (kIsWeb) return _webLanding(showApple);
+    // Website and the Windows / macOS app: the centred sign-in card (the phone landing is made for a phone).
+    if (kIsWeb || isDesktopApp) return _webLanding(showApple);
     // App landing (first open, or after sign-out), on white: brand bar, an animated hero (silver
     // candles, a navy trend arrow, flipping coins), a headline and the sign-in choices.
     return AnnotatedRegion<SystemUiOverlayStyle>(

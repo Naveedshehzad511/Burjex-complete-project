@@ -92,7 +92,8 @@ class ManagedAccount {
 /// don't expose WebCrypto (plain-http LAN pages).
 class _SecureBox {
   static const _key = 'bx_managed_accounts_v1';
-  static const _s = FlutterSecureStorage();
+  // The Mac app: the file keychain, which works without the Keychain Sharing entitlement (other platforms unchanged).
+  static const _s = FlutterSecureStorage(mOptions: MacOsOptions(useDataProtectionKeyChain: false));
 
   static Future<String?> read() async {
     try {

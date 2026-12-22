@@ -28,7 +28,10 @@ class PushService {
   StreamSubscription<String>? _refreshSub;
 
   Future<bool> _init() async {
-    if (kIsWeb) return false;
+    // Website and the Windows / macOS app: no Firebase push (no Firebase configuration for desktop).
+    if (kIsWeb || defaultTargetPlatform == TargetPlatform.windows || defaultTargetPlatform == TargetPlatform.macOS || defaultTargetPlatform == TargetPlatform.linux) {
+      return false;
+    }
     // iPhone / iPad: push only in a build made with it switched on (`--dart-define=IOS_PUSH=true`, set by Codemagic
     // when the APNs key, the Push capability and GoogleService-Info.plist are all in place). Otherwise it stays off:
     // the Firebase configuration added for Analytics alone must not ask for notification permission and register

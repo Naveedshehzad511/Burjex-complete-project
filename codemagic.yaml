@@ -121,3 +121,122 @@ workflows:
       app_store_connect:
         auth: integration
         submit_to_testflight: true
+
+  # ---------------------------------------------------------------------------------------------------------------
+  # Burjex Prime Terminal for laptops / desktops: the same app (lib/) built for Windows and macOS. On a window at
+  # least 1000 px wide it opens on the MT5-style Trading Terminal. Not run yet: the first build will show mistakes.
+  #
+  # After a build, upload the file from Artifacts somewhere public (for example the portal server) and paste its
+  # link in CRM > Trading Platform settings (Windows / macOS download link). The portal's Desktop Terminal page and
+  # Trading Platform page then show the Download button.
+
+  windows-desktop:
+    name: Burjex Prime Terminal - Windows (.exe installer)
+    instance_type: windows_x2
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      vars:
+        APP_DIR: btrader/flutter/apps/portal
+        DESKTOP_VERSION: "1.0.0"
+    scripts:
+      - name: Get Flutter packages
+        script: |
+          cd $env:APP_DIR
+          flutter config --enable-windows-desktop
+          flutter packages pub get
+      - name: Build the Windows app (production backend)
+        script: |
+          cd $env:APP_DIR
+          # Windows file versions are 16-bit per part, so the build number is Codemagic's own counter, not a date.
+          flutter build windows --release `
+            --build-name="$env:DESKTOP_VERSION" `
+            --build-number="$env:PROJECT_BUILD_NUMBER" `
+            --dart-define-from-file=config/burjexprime.json
+      - name: Add the Visual C++ runtime (a fresh Windows may not have it)
+        script: |
+          cd $env:APP_DIR
+          $out = "build\windows\x64\runner\Release"
+          foreach ($dll in "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll") {
+            Copy-Item "C:\Windows\System32\$dll" $out -ErrorAction Stop
+          }
+          Get-ChildItem $out
+      - name: Make the installer (Inno Setup)
+        script: |
+          cd $env:APP_DIR
+          choco install innosetup -y --no-progress
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:DESKTOP_VERSION" windows\installer\burjex_prime.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "build\installer\BurjexPrime-Terminal-$env:DESKTOP_VERSION-portable.zip"
+          Get-ChildItem build\installer
+    artifacts:
+      - btrader/flutter/apps/portal/build/installer/*.exe
+      - btrader/flutter/apps/portal/build/installer/*.zip
+
+  macos-desktop:
+    name: Burjex Prime Terminal - macOS (.dmg)
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      vars:
+        APP_DIR: btrader/flutter/apps/portal
+        DESKTOP_VERSION: "1.0.0"
+      # Optional, so Macs open the app without a warning: create the variable group "macos_signing" with
+      #   MACOS_DEVID_P12           "Developer ID Application" certificate (.p12), base64-encoded (Secure)
+      #   MACOS_DEVID_P12_PASSWORD  its password (Secure)
+      #   NOTARY_KEY_ID / NOTARY_ISSUER_ID / NOTARY_KEY   an App Store Connect API key (.p8 text, Secure) for notarizing
+      # and add it here as  groups: [macos_signing]  (left out until it exists).
+      # Without them the .dmg is still built, but unsigned: the client must right-click the app > Open the first time
+      # (macOS 15: System Settings > Privacy & Security > Open Anyway).
+    scripts:
+      - name: Get Flutter packages
+        script: |
+          cd "$APP_DIR"
+          flutter config --enable-macos-desktop
+          flutter packages pub get
+      - name: Build the macOS app (production backend)
+        script: |
+          cd "$APP_DIR"
+          flutter build macos --release \
+            --build-name="$DESKTOP_VERSION" \
+            --build-number="$PROJECT_BUILD_NUMBER" \
+            --dart-define-from-file=config/burjexprime.json
+          ls build/macos/Build/Products/Release
+      - name: Sign and notarize (only when the macos_signing group is set)
+        script: |
+          cd "$APP_DIR"
+          APP="build/macos/Build/Products/Release/Burjex Prime Terminal.app"
+          if [ -z "${MACOS_DEVID_P12:-}" ]; then
+            echo "No Developer ID certificate: the app stays unsigned (right-click > Open the first time)."
+            exit 0
+          fi
+          echo "$MACOS_DEVID_P12" | base64 --decode > /tmp/devid.p12
+          keychain initialize
+          keychain add-certificates --certificate /tmp/devid.p12 --certificate-password "$MACOS_DEVID_P12_PASSWORD"
+          IDENTITY=$(security find-identity -v -p codesigning | grep "Developer ID Application" | head -1 | sed -E 's/.*"(.*)"/\1/')
+          echo "Signing with: $IDENTITY"
+          codesign --force --deep --options runtime --timestamp \
+            --entitlements macos/Runner/Release.entitlements --sign "$IDENTITY" "$APP"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          if [ -n "${NOTARY_KEY:-}" ]; then
+            echo "$NOTARY_KEY" > /tmp/notary.p8
+            ditto -c -k --keepParent "$APP" /tmp/app.zip
+            xcrun notarytool submit /tmp/app.zip --key /tmp/notary.p8 --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID" --wait
+            xcrun stapler staple "$APP"
+            rm -f /tmp/notary.p8
+          fi
+          rm -f /tmp/devid.p12
+      - name: Make the .dmg
+        script: |
+          cd "$APP_DIR"
+          mkdir -p build/dmg/src build/installer
+          cp -R "build/macos/Build/Products/Release/Burjex Prime Terminal.app" build/dmg/src/
+          ln -s /Applications build/dmg/src/Applications
+          hdiutil create -volname "Burjex Prime Terminal" -srcfolder build/dmg/src -ov -format UDZO \
+            "build/installer/BurjexPrime-Terminal-$DESKTOP_VERSION.dmg"
+          ls -la build/installer
+    artifacts:
+      - btrader/flutter/apps/portal/build/installer/*.dmg
