@@ -9,6 +9,8 @@ const SENTIMENT_TTL_MS = 60_000;
 @Injectable()
 export class SentimentService {
   async forTenant(tenantId: string): Promise<{ asOf: number; items: SymbolSentiment[] }> {
+    // Switched off by the owner: the apps show no "Clients x% buy" line. SENTIMENT_ENABLED=true turns it back on.
+    if (process.env.SENTIMENT_ENABLED !== 'true') return { asOf: Date.now(), items: [] };
     return ttlWrap(`sentiment:${tenantId}`, SENTIMENT_TTL_MS, async () => {
       const grouped = await prisma.position.groupBy({
         by: ['symbolId', 'side', 'accountId'],

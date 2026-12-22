@@ -81,26 +81,16 @@ void main() {
     expect(parseSentiment(null), isEmpty);
   });
 
-  testWidgets('the chart caption shows the clients\' buy / sell split', (t) async {
+  testWidgets('the chart shows no clients buy / sell line, even when the server has the data', (t) async {
     final api = await _pump(t, {
       'asOf': 0,
       'items': [
-        {'symbol': 'EURUSD', 'buyPct': 68, 'sellPct': 32}
+        {'symbol': 'EURUSD', 'buyPct': 100, 'sellPct': 0}
       ]
     });
-    expect(api.sentimentGets, greaterThan(0));
-    expect(find.byKey(const ValueKey('chart-sentiment')), findsOneWidget);
-    expect(find.text('68% buy'), findsOneWidget);
-    expect(find.text('32% sell'), findsOneWidget);
-    await _unmount(t);
-  });
-
-  testWidgets('no line for a symbol without data, or when the server has no such endpoint', (t) async {
-    await _pump(t, {'items': [{'symbol': 'XAUUSD', 'buyPct': 60}]});
+    expect(api.sentimentGets, 0);
     expect(find.byKey(const ValueKey('chart-sentiment')), findsNothing);
-    await _unmount(t);
-    await _pump(t, Exception('404'));
-    expect(find.byKey(const ValueKey('chart-sentiment')), findsNothing);
+    expect(find.textContaining('% buy'), findsNothing);
     await _unmount(t);
   });
 }
