@@ -23,7 +23,14 @@ TradeResultController showTradeResult(BuildContext context) {
     transitionDuration: const Duration(milliseconds: 140),
     pageBuilder: (ctx, _, __) {
       c._ctx = ctx;
-      return _TradeResultCard(state: c._state);
+      // A tap anywhere (card or around it) closes the result at once; the waiting card stays until the answer.
+      return GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          if (c._state.value.phase != _Phase.pending) c._close();
+        },
+        child: _TradeResultCard(state: c._state),
+      );
     },
     transitionBuilder: (_, a, __, child) => FadeTransition(opacity: a, child: child),
   ).whenComplete(() {
@@ -57,7 +64,9 @@ class TradeResultController {
 
   bool get isOpen => _open;
 
-  void done(TradeResultText t) => _finish(_ResultState.done(t), const Duration(milliseconds: 2000));
+  /// A confirmed trade's card goes after 1 second, as in MT5 (it stayed 2 seconds); a failure stays 2 seconds so the
+  /// reason can be read. A tap anywhere closes either at once.
+  void done(TradeResultText t) => _finish(_ResultState.done(t), const Duration(milliseconds: 1000));
 
   void failed(String reason) => _finish(_ResultState.failed(reason), const Duration(milliseconds: 2000));
 
