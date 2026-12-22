@@ -51,6 +51,7 @@ EVENT_LABELS: list[tuple[str, str]] = [
     ("demo_account_created", "Demo Account Created"),
     ("login_alert", "Login Alert"),
     ("otp_verification", "OTP Verification"),
+    ("withdrawal_otp", "Withdrawal OTP"),
 ]
 
 
@@ -63,6 +64,7 @@ def _infer_template_type(event_key: str) -> str:
         "email_verification": EmailTemplate.TemplateType.EMAIL_VERIFICATION,
         "email_verified": EmailTemplate.TemplateType.EMAIL_VERIFICATION,
         "otp_verification": EmailTemplate.TemplateType.OTP_VERIFICATION,
+        "withdrawal_otp": EmailTemplate.TemplateType.OTP_VERIFICATION,
         "kyc_approved": EmailTemplate.TemplateType.KYC_APPROVED,
         "kyc_rejected": EmailTemplate.TemplateType.KYC_REJECTED,
         "deposit_submitted": EmailTemplate.TemplateType.DEPOSIT_CONFIRMATION,
@@ -600,6 +602,11 @@ def ensure_default_email_templates() -> None:
             "<p>Dear {{user.name}},</p><p>Your verification code: <strong>{{password}}</strong></p><p>Regards,<br/>{{company_name}}</p>",
         ),
     ]
+    from api.services.withdraw_otp import DEFAULT_BODY as _WD_OTP_BODY, DEFAULT_SUBJECT as _WD_OTP_SUBJECT
+
+    extra_defaults.append(
+        ("withdrawal_otp", "Withdrawal OTP", "withdrawal-otp", _WD_OTP_SUBJECT, EmailTemplate.Category.USER, _WD_OTP_BODY)
+    )
     for key, name, slug, subj, category, body in extra_defaults:
         EmailTemplate.objects.get_or_create(
             event_key=key,

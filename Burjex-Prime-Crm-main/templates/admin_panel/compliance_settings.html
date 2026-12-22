@@ -33,7 +33,7 @@
         <label><input type="checkbox" name="allow_withdraw_without_kyc" {% if s.allow_withdraw_without_kyc %}checked{% endif %}> Allow withdrawal without approved KYC</label>
         <label><input type="checkbox" name="allow_deposit_without_kyc" {% if s.allow_deposit_without_kyc %}checked{% endif %}> Allow deposit without approved KYC</label>
         <label><input type="checkbox" name="allow_ib_request_without_kyc" {% if s.allow_ib_request_without_kyc %}checked{% endif %}> Allow IB programme application without approved KYC</label>
-        <label><input type="checkbox" name="otp_email_enabled" {% if s.otp_email_enabled %}checked{% endif %}> Enable Email OTP (flag)</label>
+        <label><input type="checkbox" name="otp_email_enabled" {% if s.otp_email_enabled %}checked{% endif %}> Withdrawal email OTP: client must enter a code sent to their email before a withdrawal is submitted</label>
         <label><input type="checkbox" name="otp_sms_enabled" {% if s.otp_sms_enabled %}checked{% endif %}> Enable SMS OTP (flag)</label>
         <label><input type="checkbox" name="otp_google_auth_future" {% if s.otp_google_auth_future %}checked{% endif %}> Google Authenticator (future)</label>
         <div class="md:col-span-2">

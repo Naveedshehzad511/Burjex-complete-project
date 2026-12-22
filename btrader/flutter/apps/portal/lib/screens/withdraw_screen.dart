@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -368,7 +370,57 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
           'manual_crypto_network': _network,
         },
       };
-      final res = await ref.read(crmDioProvider).post('/withdrawals/', data: FormData.fromMap(fields));
+      Future<Response<dynamic>> send([String? code]) => ref
+          .read(crmDioProvider)
+          .post('/withdrawals/', data: FormData.fromMap({...fields, if (code != null) 'otp_code': code}));
+      var res = await send();
+      // With withdrawal OTP on, the first call only emails a code (HTTP 200, otp_required). The request is created
+      // when the same details come back with the right code.
+      var otp = _otpInfo(res.data);
+      String? otpError;
+      while (otp != null) {
+        if (!mounted) return;
+        final code = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => WithdrawOtpDialog(
+            destination: '${otp!['otp_destination'] ?? ''}',
+            message: crmMessage(res.data, 'A verification code was sent to your email.'),
+            resendIn: (otp['otp_resend_in'] as num?)?.toInt() ?? 60,
+            error: otpError,
+          ),
+        );
+        if (code == null) {
+          _error = 'Verification cancelled. The withdrawal was not submitted.';
+          if (mounted) setState(() => _busy = false);
+          return;
+        }
+        try {
+          if (code == WithdrawOtpDialog.resend) {
+            res = await send();
+            otp = _otpInfo(res.data);
+            otpError = null;
+            continue;
+          }
+          res = await send(code);
+          otp = _otpInfo(res.data);
+        } on DioException catch (e) {
+          final status = e.response?.statusCode;
+          if (status != 400) rethrow;
+          otpError = crmMessage(e, 'Invalid verification code.');
+          final lower = otpError.toLowerCase();
+          // The code is gone (expired, used, too many tries, details changed): the next try needs a new one.
+          if (lower.contains('request a new code')) {
+            res = await send();
+            otp = _otpInfo(res.data);
+          }
+          if (otp == null) {
+            _error = otpError;
+            if (mounted) setState(() => _busy = false);
+            return;
+          }
+        }
+      }
       ref.invalidate(crmDashboardProvider);
       ref.invalidate(cashbackSummaryProvider);
       _done = crmMessage(res.data, 'Withdrawal request submitted. It is pending approval.');
@@ -585,6 +637,110 @@ class _WithdrawScreenState extends ConsumerState<WithdrawScreen> {
           ]);
         },
       ),
+    );
+  }
+}
+
+/// The OTP part of a `/withdrawals/` answer, or null when the request went through without one.
+Map<String, dynamic>? _otpInfo(Object? body) {
+  final data = body is Map ? body['data'] : null;
+  return data is Map && data['otp_required'] == true ? data.cast<String, dynamic>() : null;
+}
+
+/// Asks for the 6-digit code emailed for a withdrawal. Pops the code, [resend] for a new code, or null to cancel.
+class WithdrawOtpDialog extends StatefulWidget {
+  const WithdrawOtpDialog(
+      {super.key, required this.destination, required this.message, this.resendIn = 60, this.error});
+
+  static const resend = '__resend__';
+
+  final String destination;
+  final String message;
+  final int resendIn;
+  final String? error;
+
+  @override
+  State<WithdrawOtpDialog> createState() => _WithdrawOtpDialogState();
+}
+
+class _WithdrawOtpDialogState extends State<WithdrawOtpDialog> {
+  final _code = TextEditingController();
+  Timer? _timer;
+  late int _wait = widget.resendIn;
+  String? _local;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (_wait <= 0) {
+        t.cancel();
+        return;
+      }
+      setState(() => _wait--);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _code.dispose();
+    super.dispose();
+  }
+
+  void _confirm() {
+    final v = _code.text.trim();
+    if (!RegExp(r'^\d{6}$').hasMatch(v)) {
+      setState(() => _local = 'Enter the 6-digit code from the email.');
+      return;
+    }
+    Navigator.of(context).pop(v);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final err = _local ?? widget.error;
+    return AlertDialog(
+      key: const ValueKey('withdraw-otp-dialog'),
+      title: const Text('Email verification'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(widget.destination.isEmpty ? widget.message : 'Enter the 6-digit code we sent to ${widget.destination}.'),
+        const SizedBox(height: 14),
+        TextField(
+          key: const ValueKey('withdraw-otp-code'),
+          controller: _code,
+          autofocus: true,
+          keyboardType: TextInputType.number,
+          maxLength: 6,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700, letterSpacing: 8),
+          decoration: InputDecoration(counterText: '', hintText: '000000', errorText: err, errorMaxLines: 3),
+          onChanged: (_) {
+            if (_local != null) setState(() => _local = null);
+          },
+          onSubmitted: (_) => _confirm(),
+        ),
+        const SizedBox(height: 6),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const ValueKey('withdraw-otp-resend'),
+            onPressed: _wait > 0 ? null : () => Navigator.of(context).pop(WithdrawOtpDialog.resend),
+            child: Text(_wait > 0 ? 'Resend code in ${_wait}s' : 'Resend code'),
+          ),
+        ),
+      ]),
+      actions: [
+        TextButton(
+            key: const ValueKey('withdraw-otp-cancel'),
+            onPressed: () => Navigator.of(context).pop(),
+            child: const Text('Cancel')),
+        FilledButton(
+            key: const ValueKey('withdraw-otp-confirm'),
+            onPressed: _confirm,
+            style: navyButton(),
+            child: const Text('Confirm')),
+      ],
     );
   }
 }

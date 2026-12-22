@@ -1586,6 +1586,7 @@ class EmailTemplate(models.Model):
         REAL_ACCOUNT_CREATED = "real_account_created", "Real Account Created"
         DEMO_ACCOUNT_CREATED = "demo_account_created", "Demo Account Created"
         OTP_VERIFICATION = "otp_verification", "OTP Verification"
+        WITHDRAWAL_OTP = "withdrawal_otp", "Withdrawal OTP"
 
     class Category(models.TextChoices):
         USER = "user", "User Emails"

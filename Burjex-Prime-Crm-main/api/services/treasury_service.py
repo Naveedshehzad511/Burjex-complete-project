@@ -579,31 +579,36 @@ def create_withdraw(request, user, data: dict) -> tuple[bool, dict]:
         or ws.require_2fa_wallet_withdraw
     )
     if otp_required:
-        session_key = f"withdraw_otp_{user.id}_{gateway.id}"
+        from api.services import withdraw_otp
+
+        # The code confirms this exact request: who, from where, how much, by which method, and to which
+        # bank account / wallet address. Changing any of them needs a new code.
+        fp = withdraw_otp.fingerprint(
+            user.id, gateway.id, withdraw_from.lower(), amount, gateway.currency, account_details
+        )
         submitted_otp = (data.get("otp_code") or "").strip()
         if not submitted_otp:
-            otp = get_random_string(6, allowed_chars="0123456789")
-            request.session[session_key] = otp
-            if compliance_settings.otp_email_enabled and user.email:
-                try:
-                    send_dynamic_email(
-                        user.email,
-                        "Withdrawal OTP",
-                        f"Your withdrawal OTP is: {otp}",
-                        user=user,
-                    )
-                except Exception:
-                    logger.exception("Withdrawal OTP email failed", extra={"user_id": user.id})
+            amount_text = f"{amount} {gateway.currency or 'USD'}"
+            sent = withdraw_otp.issue(user, fp, amount_text)
+            if sent["error"]:
+                return False, {"message": sent["error"]}
             return True, {
                 "otp_required": True,
+                "otp_channel": "email",
+                "otp_destination": withdraw_otp.mask_email(user.email),
+                "otp_expires_in": withdraw_otp.OTP_TTL,
+                "otp_resend_in": sent["resend_in"],
                 "gateway_id": gateway.id,
                 "request_uid": request_uid,
-                "message": "OTP sent. Enter OTP to submit withdrawal.",
+                "message": (
+                    "A verification code was sent to your email. Enter it to submit the withdrawal."
+                    if sent["sent"]
+                    else "A verification code was already sent to your email. Enter it to submit the withdrawal."
+                ),
             }
-        expected_otp = request.session.get(session_key, "")
-        if not expected_otp or submitted_otp != expected_otp:
-            return False, {"message": "Invalid OTP.", "errors": {"otp_code": ["Invalid OTP."]}}
-        request.session.pop(session_key, None)
+        otp_error = withdraw_otp.verify(user, fp, submitted_otp)
+        if otp_error:
+            return False, {"message": otp_error, "errors": {"otp_code": [otp_error]}}
 
     if source_account is not None:
         return _create_trading_withdraw(
