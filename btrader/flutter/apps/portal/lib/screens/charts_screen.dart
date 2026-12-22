@@ -2834,7 +2834,8 @@ class _SymbolCaption extends StatelessWidget {
                 Text(symbol,
                     style: TextStyle(
                         fontSize: ios ? 13.5 : 13,
-                        fontWeight: ios ? FontWeight.w400 : appW800,
+                        // iPhone: semi-bold symbol name, as MT5 ("XAUUSD ▾ M1"); the timeframe stays regular.
+                        fontWeight: ios ? FontWeight.w600 : appW800,
                         letterSpacing: ios ? 0 : null,
                         color: symColor)),
                 Icon(Icons.arrow_drop_down, size: ios ? 15 : 16, color: symColor),

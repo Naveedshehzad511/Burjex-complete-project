@@ -2159,12 +2159,14 @@ class _LevelsPainter extends CustomPainter {
       if (iosGlass && (lv.kind == LevelKind.sl || lv.kind == LevelKind.tp) && (lv.draggable || dragging)) {
         // MT5 iOS, while a position / order is being modified: its SL / TP are SOLID lines with a round dot to drag
         // them by. At rest they are plain dashed lines with no dot (below), as MT5.
-        final c = lv.color.withValues(alpha: dragging ? 1.0 : 0.9);
+        // Full colour: the line matches its label text ("SL, -15.20 USD, -152 points") and price box, as MT5.
+        final c = lv.color;
         canvas.drawRect(Rect.fromLTRB(0, yy - 0.5, chartW, yy + 0.5), Paint()..color = c);
         canvas.drawCircle(Offset(chartW / 2, yy), 4.5, Paint()..color = c);
         continue;
       }
-      final color = lv.color.withValues(alpha: dragging ? 0.95 : 0.7);
+      // iPhone: full colour, so a line and its label read as the same colour (MT5); elsewhere a little faded as before.
+      final color = iosGlass ? lv.color : lv.color.withValues(alpha: dragging ? 0.95 : 0.7);
       final width = dragging ? 1.0 : kLevelStroke;
       final paint = shaders.putIfAbsent(
           Object.hash(color.toARGB32(), width),

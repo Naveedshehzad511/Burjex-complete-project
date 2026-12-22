@@ -141,9 +141,9 @@ class _TradeResultCard extends StatelessWidget {
                           const SizedBox(height: 6),
                           CupertinoActivityIndicator(radius: 14, color: grey),
                           const SizedBox(height: 14),
-                          Text('Please wait…', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: ink)),
+                          Text('Please wait…', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: ink)),
                           const SizedBox(height: 2),
-                          Text('Order has been sent to server', textAlign: TextAlign.center, style: TextStyle(fontSize: 15.5, color: grey)),
+                          Text('Order has been sent to server', textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: grey)),
                         ]),
                       _Phase.done => Column(key: const ValueKey('trade-result-done'), mainAxisSize: MainAxisSize.min, children: [
                           const _Badge(color: _green, icon: Icons.check_rounded),
@@ -153,7 +153,7 @@ class _TradeResultCard extends StatelessWidget {
                       _Phase.failed => Column(key: const ValueKey('trade-result-failed'), mainAxisSize: MainAxisSize.min, children: [
                           _Badge(color: _red, icon: Icons.close_rounded),
                           const SizedBox(height: 14),
-                          Text(s.reason!, textAlign: TextAlign.center, style: TextStyle(fontSize: 16.5, height: 1.3, color: ink)),
+                          Text(s.reason!, textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.3, color: ink)),
                         ]),
                     };
                     return AnimatedSwitcher(duration: const Duration(milliseconds: 160), child: body);
@@ -168,11 +168,12 @@ class _TradeResultCard extends StatelessWidget {
   }
 
   Widget _doneText(TradeResultText t, Color ink) {
-    final base = TextStyle(fontSize: 17.5, height: 1.35, color: ink, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()]);
+    // Smaller and regular weight, as in MT5 (client: the card's text was too big).
+    final base = TextStyle(fontSize: 15, height: 1.35, color: ink, fontWeight: FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()]);
     return Text.rich(
       TextSpan(children: [
         TextSpan(text: '${t.ticket} '),
-        TextSpan(text: t.what, style: TextStyle(color: t.buy ? _blue : _red, fontWeight: FontWeight.w600)),
+        TextSpan(text: t.what, style: TextStyle(color: t.buy ? _blue : _red, fontWeight: FontWeight.w500)),
         TextSpan(text: ' ${t.symbol}'),
         if (t.price != null) TextSpan(text: ' at\n${t.price}'),
         TextSpan(text: '\n${t.result}'),
@@ -196,8 +197,8 @@ class _Badge extends StatelessWidget {
         curve: Curves.easeOutBack,
         builder: (_, v, child) => Transform.scale(scale: v, child: child),
         child: Container(
-          width: 58,
-          height: 58,
+          width: 50,
+          height: 50,
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
           child: Icon(icon, color: Colors.white, size: 38),
         ),

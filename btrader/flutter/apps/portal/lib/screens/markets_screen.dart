@@ -92,8 +92,41 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
     // Drop stale watchlist entries from other account types/groups.
     final filteredWatch = shown.isEmpty && allCodes.isNotEmpty ? allCodes : shown;
 
+    // iPhone: MT5 iOS Quotes header - a round button on the left (Price Alerts), "Quotes" bold and centred, and a
+    // capsule on the right with Add Symbol and the light / dark switch. Same actions as before, MT5's layout.
+    final PreferredSizeWidget? iosBar = !iosGlass
+        ? null
+        : PreferredSize(
+            preferredSize: const Size.fromHeight(60),
+            child: SafeArea(
+              bottom: false,
+              child: SizedBox(
+                height: 60,
+                child: Row(children: [
+                  const SizedBox(width: 17),
+                  _IosHeaderButtons(items: [
+                    (const Key('quotes-alerts'), iosText('Price Alerts', 'Price alerts'), Icons.notifications_none_rounded,
+                        () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const PriceAlertsScreen()))),
+                  ]),
+                  const Expanded(
+                    child: Center(
+                      child: Text('Quotes', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700, color: Colors.black)),
+                    ),
+                  ),
+                  _IosHeaderButtons(items: [
+                    (const Key('quotes-add'), iosText('Add Symbol', 'Add symbols'), Icons.add,
+                        () => _manageSheet(context, ref, list, filteredWatch, allCodes)),
+                    (const Key('quotes-theme'), 'Toggle theme', mode == ThemeMode.dark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                        () => ref.read(themeModeProvider.notifier).toggle()),
+                  ]),
+                  const SizedBox(width: 17),
+                ]),
+              ),
+            ),
+          );
+
     return Scaffold(
-      appBar: AppBar(
+      appBar: iosBar ?? AppBar(
         // iPhone (MT5 iOS): the title in the narrow condensed font, as on Trade and History.
         title: Text('Quotes', style: iosGlass ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 23, fontWeight: FontWeight.w500) : null),
         actions: [
@@ -173,7 +206,20 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
 
   // ── Tap menu: New Order / Chart / Properties / Remove ───────────────────────
   void _quoteMenu(BuildContext context, WidgetRef ref, TradeSymbol s, List<String> allCodes) {
-    // iPhone: Apple's action sheet. Android / web: the same bottom sheet as before.
+    // iPhone: MT5's centred glass popup ("XAUUSD: Gold vs US Dollar", then Trade / Chart / Details ... as capsule
+    // buttons, MT5's semi-bold black text). Android / web: the same bottom sheet as before.
+    if (iosGlass) {
+      final d = s.description?.trim() ?? '';
+      showGlassMenu(context, title: d.isEmpty || d == s.displaySymbol ? s.displaySymbol : '${s.displaySymbol}: $d', actions: [
+        GlassMenuAction('Trade', () => TraderNav.openTrade(context, s.symbol), key: const Key('quote-menu-trade')),
+        GlassMenuAction('Chart', () => TraderNav.openChart(context, s.symbol), key: const Key('quote-menu-chart')),
+        GlassMenuAction('Details', () => _properties(context, s), key: const Key('quote-menu-details')),
+        GlassMenuAction('Price Alert', () => showPriceAlertSheet(context, s), key: const Key('quote-menu-alert')),
+        GlassMenuAction('Hide Symbol', () => ref.read(watchlistProvider.notifier).remove(s.symbol, allCodes),
+            destructive: true, key: const Key('quote-menu-hide')),
+      ]);
+      return;
+    }
     showIosActionSheet(context, title: s.displaySymbol, message: s.description ?? s.klass, actions: [
       IosSheetAction('New Order', () => TraderNav.openTrade(context, s.symbol), icon: Icons.add_chart_rounded),
       IosSheetAction('Chart', () => TraderNav.openChart(context, s.symbol), icon: Icons.candlestick_chart_rounded),
@@ -473,8 +519,12 @@ class _QuoteRowState extends State<_QuoteRow> {
                   ]),
                 ),
                 if (stat != null) ...[
-                  priceCol(Text('L: ${price(stat!.low, digits)}', style: small)),
-                  priceCol(Text('H: ${price(stat!.high, digits)}', style: small)),
+                  // One line always: a long Low / High (EURJPY with 5 digits: "L: 173.02200") shrinks to fit its
+                  // column instead of breaking onto two lines.
+                  priceCol(FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
+                      child: Text('L: ${price(stat!.low, digits)}', maxLines: 1, softWrap: false, style: small))),
+                  priceCol(FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerRight,
+                      child: Text('H: ${price(stat!.high, digits)}', maxLines: 1, softWrap: false, style: small))),
                 ],
                 ]),
               ),
@@ -512,4 +562,41 @@ class _SpreadGlyph extends CustomPainter {
 
   @override
   bool shouldRepaint(_SpreadGlyph old) => false;
+}
+
+/// MT5 iOS header button: one icon in a white circle, or several in one white capsule (MT5's ✎ 🔍 pair).
+class _IosHeaderButtons extends StatelessWidget {
+  const _IosHeaderButtons({required this.items});
+  final List<(Key, String, IconData, VoidCallback)> items;
+
+  @override
+  Widget build(BuildContext context) {
+    final light = Theme.of(context).brightness == Brightness.light;
+    final ink = light ? const Color(0xFF1A1A1A) : Colors.white;
+    return Container(
+      height: 44,
+      padding: EdgeInsets.symmetric(horizontal: items.length > 1 ? 4 : 0),
+      decoration: ShapeDecoration(
+        shape: StadiumBorder(side: BorderSide(color: Colors.black.withValues(alpha: 0.06), width: 0.8)),
+        color: light ? Colors.white : const Color(0xFF2A2D35),
+        shadows: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 2))],
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (final (key, tip, icon, onTap) in items)
+          Tooltip(
+            message: tip,
+            child: Semantics(
+              button: true,
+              label: tip,
+              child: GestureDetector(
+                key: key,
+                behavior: HitTestBehavior.opaque,
+                onTap: onTap,
+                child: SizedBox(width: 44, height: 44, child: Icon(icon, size: 24, color: ink)),
+              ),
+            ),
+          ),
+      ]),
+    );
+  }
 }
