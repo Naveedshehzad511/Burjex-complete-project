@@ -163,12 +163,33 @@ workflows:
           Get-ChildItem $out
       - name: Make the installer (Inno Setup)
         script: |
+          $ErrorActionPreference = "Stop"
           cd $env:APP_DIR
-          choco install innosetup -y --no-progress
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:DESKTOP_VERSION" windows\installer\burjex_prime.iss
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "build\installer\BurjexPrime-Terminal-portable.zip"
-          Get-ChildItem build\installer
+          New-Item -ItemType Directory -Force build\installer | Out-Null
+          # Inno Setup's compiler: already on the machine, else installed with Chocolatey. Any failure stops the build
+          # here (before, a missing compiler went unnoticed and only the portable zip was published).
+          $candidates = @(
+            "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
+            "C:\Program Files\Inno Setup 6\ISCC.exe",
+            "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+          )
+          $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            choco install innosetup -y --no-progress
+            Write-Host "choco exit code: $LASTEXITCODE"
+            $iscc = $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) {
+            $found = Get-ChildItem -Path "C:\Program Files*", "C:\ProgramData\chocolatey" -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+            if ($found) { $iscc = $found.FullName }
+          }
+          if (-not $iscc) { Write-Error "Inno Setup (ISCC.exe) not found after installing it" }
+          Write-Host "Inno Setup compiler: $iscc"
+          & $iscc "/DAppVersion=$env:DESKTOP_VERSION" windows\installer\burjex_prime.iss
+          if ($LASTEXITCODE -ne 0) { Write-Error "Inno Setup failed with exit code $LASTEXITCODE" }
+          if (-not (Test-Path "build\installer\BurjexPrime-Terminal-Setup.exe")) { Write-Error "The installer was not created" }
+          Compress-Archive -Force -Path "build\windows\x64\runner\Release\*" -DestinationPath "build\installer\BurjexPrime-Terminal-portable.zip"
+          Get-ChildItem build\installer | Format-Table Name, Length
     artifacts:
       - btrader/flutter/apps/portal/build/installer/*.exe
       - btrader/flutter/apps/portal/build/installer/*.zip
