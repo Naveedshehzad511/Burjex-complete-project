@@ -49,3 +49,6 @@ btrader/.tools/
 caddy_data/
 caddy_config/
 _dockercfg/
+
+# Desktop terminal installers (.exe / .dmg) put on the server by hand: never in git.
+web/portal/downloads/
