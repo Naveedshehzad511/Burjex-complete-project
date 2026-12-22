@@ -119,7 +119,8 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
           ? _Empty(onAdd: () => _manageSheet(context, ref, list, filteredWatch, allCodes))
           : ListView.separated(
               itemCount: filteredWatch.length,
-              separatorBuilder: (_, __) => const Divider(height: 1),
+              // MT5 iOS draws no lines between the rows.
+              separatorBuilder: (_, __) => iosGlass ? const SizedBox.shrink() : const Divider(height: 1),
               // Per-row select: apply each tick immediately without rebuilding
               // the entire Quotes list on every symbol update.
               itemBuilder: (_, i) {
@@ -312,7 +313,13 @@ class _Empty extends StatelessWidget {
       );
 }
 
-class _QuoteRow extends StatelessWidget {
+/// MT5 iOS Quotes colours, sampled from MT5's own screen: a price that last rose, one that last fell, and the grey of
+/// the small lines.
+const kMt5QuoteUp = Color(0xFF3478F6);
+const kMt5QuoteDown = Color(0xFFD54A36);
+const kMt5QuoteGrey = Color(0xFF4C4B51);
+
+class _QuoteRow extends StatefulWidget {
   const _QuoteRow(
       {required this.symbol, required this.display, required this.tick, required this.stat, required this.onTap, this.alerted = false});
   final TradeSymbol symbol;
@@ -325,7 +332,30 @@ class _QuoteRow extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
+  State<_QuoteRow> createState() => _QuoteRowState();
+}
+
+class _QuoteRowState extends State<_QuoteRow> {
+  /// MT5 iOS colours a price by its last move: blue after a rise, red after a fall, black until it has moved.
+  int _lastMove = 0;
+
+  @override
+  void didUpdateWidget(_QuoteRow old) {
+    super.didUpdateWidget(old);
+    final a = old.tick?.bid, b = widget.tick?.bid;
+    if (a != null && b != null && b != a) _lastMove = b > a ? 1 : -1;
+  }
+
+  TradeSymbol get symbol => widget.symbol;
+  Tick? get tick => widget.tick;
+  DayStat? get stat => widget.stat;
+
+  @override
   Widget build(BuildContext context) {
+    if (iosGlass && Theme.of(context).brightness == Brightness.light) return _mt5Ios(context);
+    final display = widget.display;
+    final alerted = widget.alerted;
+    final onTap = widget.onTap;
     final tc = Theme.of(context).extension<TradeColors>()!;
     final faint = Theme.of(context).hintColor;
     final digits = symbol.digits;
@@ -395,8 +425,121 @@ class _QuoteRow extends StatelessWidget {
     );
   }
 
+  /// The row as MT5 iOS (light) draws it, measured on MT5's own screen at the same size: the change in % and in
+  /// points; the symbol in the condensed font with Bid / Ask on its baseline; time, spread and the day's Low / High
+  /// under them, each under its own price. No lines between rows.
+  Widget _mt5Ios(BuildContext context) {
+    final t = tick;
+    final digits = symbol.digits;
+    final point = math.pow(10, -digits).toDouble();
+    final open = stat?.open;
+    final moved = t != null && open != null && open > 0;
+    final diff = moved ? t.bid - open : 0.0;
+    final pctTxt = moved ? '${(diff / open * 100).toStringAsFixed(2)}%' : '';
+    final pts = moved ? (diff / point).round() : 0;
+    final changeColor = diff < 0 ? kMt5QuoteDown : kMt5QuoteUp;
+    final priceColor = _lastMove > 0 ? kMt5QuoteUp : (_lastMove < 0 ? kMt5QuoteDown : Colors.black);
+    final spread = t == null ? 0 : ((t.ask - t.bid) / point).round();
+    const small = TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: kMt5QuoteGrey, height: 1.2, letterSpacing: 0.4, fontFeatures: [FontFeature.tabularFigures()]);
+    const col = 96.0; // each price column, right-aligned, as MT5
+
+    Widget priceCol(Widget child) => SizedBox(width: col, child: Align(alignment: Alignment.centerRight, child: child));
+
+    return InkWell(
+      onTap: widget.onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(12, 7, 13, 7),
+        child: Row(children: [
+          SizedBox(width: 45, child: Align(alignment: Alignment.centerLeft, child: SymbolIcon(widget.display, klass: symbol.klass, size: 31))),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text.rich(
+                TextSpan(children: [
+                  TextSpan(text: pctTxt, style: small.copyWith(color: changeColor)),
+                  if (moved) TextSpan(text: ' ${pts > 0 ? '+' : ''}$pts'),
+                ]),
+                style: small,
+              ),
+              // Lifted as on MT5: the big price digits would otherwise push the symbol line down.
+              Transform.translate(
+                offset: const Offset(0, -6),
+                child: Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
+                Expanded(
+                  child: Row(children: [
+                    Flexible(
+                      child: Text(widget.display,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontFamily: kMt5TitleFont, fontWeight: FontWeight.w500, fontSize: 20, height: 1.3, letterSpacing: -1.4, color: Colors.black)),
+                    ),
+                    if (widget.alerted) ...[
+                      const SizedBox(width: 4),
+                      Icon(Icons.notifications_active, size: 13, color: kAlertLineColor, key: Key('quote-bell-${symbol.symbol}')),
+                    ],
+                  ]),
+                ),
+                if (t == null)
+                  priceCol(const Text('—', style: small))
+                else ...[
+                  priceCol(_mt5IosPrice(t.bid, digits, priceColor)),
+                  priceCol(_mt5IosPrice(t.ask, digits, priceColor)),
+                ],
+                ]),
+              ),
+              Transform.translate(
+                offset: const Offset(0, -2.3),
+                child: Row(children: [
+                Expanded(
+                  child: Row(children: [
+                    Flexible(
+                        child: Text(t == null ? symbol.description ?? '' : hms(DateTime.fromMillisecondsSinceEpoch(t.ts)),
+                            maxLines: 1, overflow: TextOverflow.ellipsis, style: small)),
+                    if (t != null) ...[
+                      const SizedBox(width: 3),
+                      const CustomPaint(size: Size(10, 11), painter: _SpreadGlyph()),
+                      const SizedBox(width: 3),
+                      Text(symbol.quoteCostLabel(spread), style: small),
+                    ],
+                  ]),
+                ),
+                if (stat != null) ...[
+                  priceCol(Text('L: ${price(stat!.low, digits)}', style: small)),
+                  priceCol(Text('H: ${price(stat!.high, digits)}', style: small)),
+                ],
+                ]),
+              ),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  /// MT5 iOS's price: the leading digits, the two big digits and a raised last digit, in the condensed font.
+  static Widget _mt5IosPrice(double v, int digits, Color color) => BigFigurePrice(
+      value: v, digits: digits, color: color, fontFamily: kMt5TitleFont, baseSize: 19, weight: FontWeight.w500, bigWeight: FontWeight.w600, raisedSup: true);
+
   /// Bid / Ask. iPhone: MT5 iOS's condensed figures, a little larger, the big pips semibold.
   static Widget _price(double v, int digits, Color color, bool ios) => ios
       ? BigFigurePrice(value: v, digits: digits, color: color, fontFamily: kMt5TitleFont, baseSize: 16.5, weight: FontWeight.w500, bigWeight: FontWeight.w600)
       : BigFigurePrice(value: v, digits: digits, color: color);
+}
+
+/// MT5 iOS's spread mark in the Quotes row: a "⊔" over a "⊓", in light grey.
+class _SpreadGlyph extends CustomPainter {
+  const _SpreadGlyph();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = const Color(0xFFA9AFB7)
+      ..strokeWidth = 1.1
+      ..style = PaintingStyle.stroke;
+    final w = size.width, h = size.height, a = h * 0.42, b = h * 0.62;
+    canvas.drawPath(Path()..moveTo(0.5, 0)..lineTo(0.5, a)..lineTo(w - 0.5, a)..lineTo(w - 0.5, 0), p);
+    canvas.drawPath(Path()..moveTo(0.5, h)..lineTo(0.5, b)..lineTo(w - 0.5, b)..lineTo(w - 0.5, h), p);
+  }
+
+  @override
+  bool shouldRepaint(_SpreadGlyph old) => false;
 }

@@ -13,8 +13,12 @@ class BigFigurePrice extends StatelessWidget {
     this.fontFamily,
     this.weight = FontWeight.w600,
     this.bigWeight = FontWeight.w700,
+    this.raisedSup = false,
   });
   final FontWeight weight, bigWeight;
+
+  /// MT5 iOS: the last digit as a true superscript, its top level with the big digits' top.
+  final bool raisedSup;
   final double value;
   final int digits;
   final Color color;
@@ -38,7 +42,17 @@ class BigFigurePrice extends StatelessWidget {
         children: [
           TextSpan(text: f.normal),
           TextSpan(text: f.big, style: base.copyWith(fontSize: baseSize * 1.6, fontWeight: bigWeight)),
-          if (f.sup.isNotEmpty)
+          if (f.sup.isNotEmpty && raisedSup)
+            WidgetSpan(
+              alignment: PlaceholderAlignment.baseline,
+              baseline: TextBaseline.alphabetic,
+              child: Transform.translate(
+                // Lift it by the big digits' cap height less its own: 0.71 em of each.
+                offset: Offset(0, -baseSize * (1.6 - 0.8) * 0.71),
+                child: Text(f.sup, style: base.copyWith(fontSize: baseSize * 0.8)),
+              ),
+            )
+          else if (f.sup.isNotEmpty)
             WidgetSpan(
               alignment: PlaceholderAlignment.top,
               child: Transform.translate(
