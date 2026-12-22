@@ -80,6 +80,11 @@ Color? chartDefaultColor(ChartColorKey k, Brightness b) {
     if (k == ChartColorKey.foreground) return const Color(0xFF5E5E60); // MT5 iOS grey scale text (was near-black)
     if (k == ChartColorKey.grid) return const Color(0xFFF4F4F4);
   }
+  // iPhone: the default reds (falling candles / bars, Ask line, SL) are Apple's system red. A scheme the user picks
+  // (Color on White, Green on Black, ...) keeps its own colours.
+  if (iosGlass && const {ChartColorKey.barDown, ChartColorKey.bearCandle, ChartColorKey.askLine, ChartColorKey.slLine}.contains(k)) {
+    return b == Brightness.dark ? kIosSystemRedDark : kIosSystemRed;
+  }
   return kDefaultChartColors[k];
 }
 

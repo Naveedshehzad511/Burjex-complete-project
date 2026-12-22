@@ -139,7 +139,7 @@ struct BxLines: View {
           Text("\(line.d == "SELL" ? "sell" : "buy") \(BxFmt.lots(line.v))")
             .font(compact ? .caption2 : .caption)
             .monospacedDigit()
-            .foregroundColor(line.d == "SELL" ? Color(red: 1.0, green: 0.45, blue: 0.42) : Color(red: 0.45, green: 0.66, blue: 1.0))
+            .foregroundColor(line.d == "SELL" ? Color.red : Color(red: 0.45, green: 0.66, blue: 1.0))
           Spacer(minLength: 6)
           Text(BxFmt.money(line.p, state.currency, signed: true))
             .font((compact ? Font.caption : Font.footnote).weight(.semibold))
@@ -157,7 +157,7 @@ struct BxLines: View {
 enum BxFmt {
   static func color(_ v: Double) -> Color {
     if v > 0.004 { return Color(red: 0.20, green: 0.80, blue: 0.40) }
-    if v < -0.004 { return Color(red: 1.0, green: 0.30, blue: 0.27) }
+    if v < -0.004 { return Color.red } // Apple's system red, as in the app
     return .white
   }
 

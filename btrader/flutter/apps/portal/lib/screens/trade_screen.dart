@@ -1405,7 +1405,7 @@ class _DotLeader extends CustomPainter {
 
 // ── MT5 iOS look (iPhone only) ──
 const kIosMt5Blue = Color(0xFF3478F6); // sampled from MT5 iOS
-const kIosMt5Red = Color(0xFFD54A36); // sampled from MT5 iOS
+const kIosMt5Red = kIosSystemRed; // Apple's system red (was MT5's #D54A36)
 const kIosMt5Placed = Color(0xFF0B3A73);
 const kIosMt5Bar = Color(0xFFF8F8F8);
 const kIosMt5Grey = Color(0xFF3C3C3C);

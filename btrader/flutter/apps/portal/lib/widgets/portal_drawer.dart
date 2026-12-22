@@ -234,8 +234,8 @@ class PortalDrawer extends ConsumerWidget {
               icon: const Icon(Icons.logout, size: 22),
               label: const Text('Logout', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
               style: OutlinedButton.styleFrom(
-                foregroundColor: const Color(0xFFE5524D),
-                side: const BorderSide(color: Color(0xFFE5524D), width: 1.5),
+                foregroundColor: iosGlass ? kIosSystemRed : const Color(0xFFE5524D),
+                side: BorderSide(color: iosGlass ? kIosSystemRed : const Color(0xFFE5524D), width: 1.5),
                 minimumSize: const Size.fromHeight(48),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
               ),

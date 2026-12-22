@@ -286,7 +286,7 @@ class _Empty extends StatelessWidget {
 /// MT5 iOS Quotes colours, sampled from MT5's own screen: a price that last rose, one that last fell, and the grey of
 /// the small lines.
 const kMt5QuoteUp = Color(0xFF3478F6);
-const kMt5QuoteDown = Color(0xFFD54A36);
+const kMt5QuoteDown = kIosSystemRed; // Apple's system red (was MT5's #D54A36)
 const kMt5QuoteGrey = Color(0xFF4C4B51);
 
 class _QuoteRow extends StatefulWidget {

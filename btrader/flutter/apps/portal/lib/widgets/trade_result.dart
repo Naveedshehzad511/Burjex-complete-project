@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:flutter/cupertino.dart' show CupertinoActivityIndicator;
 import 'package:flutter/material.dart';
 
+import 'ios_glass.dart';
+
 /// MT5-style order result card, shown while an order or a close goes to the server (outside the chart):
 /// "Please wait… Order has been sent to server", then a green tick and
 /// "#ticket market buy 0.01 XAUUSD at 3622.538 done", or a red cross and the reason.
@@ -101,7 +103,7 @@ class _TradeResultCard extends StatelessWidget {
   final ValueNotifier<_ResultState> state;
 
   static const _blue = Color(0xFF2F7CF6);
-  static const _red = Color(0xFFEF5350);
+  static Color get _red => iosGlass ? kIosSystemRed : const Color(0xFFEF5350);
   static const _green = Color(0xFF34C759);
 
   @override
@@ -140,7 +142,7 @@ class _TradeResultCard extends StatelessWidget {
                           _doneText(s.text!, ink),
                         ]),
                       _Phase.failed => Column(key: const ValueKey('trade-result-failed'), mainAxisSize: MainAxisSize.min, children: [
-                          const _Badge(color: _red, icon: Icons.close_rounded),
+                          _Badge(color: _red, icon: Icons.close_rounded),
                           const SizedBox(height: 14),
                           Text(s.reason!, textAlign: TextAlign.center, style: TextStyle(fontSize: 16.5, height: 1.3, color: ink)),
                         ]),

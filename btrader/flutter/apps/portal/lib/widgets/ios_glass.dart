@@ -25,6 +25,11 @@ String lotText(double v) {
   return t.replaceFirst(RegExp(r'\.?0+$'), '');
 }
 
+/// Apple's system red (iOS light / dark). The iPhone app uses it for every red: Sell, loss, down ticks, SL,
+/// falling candles, the one-click blink and destructive actions. Android and the website keep their own red.
+const Color kIosSystemRed = Color(0xFFFF3B30);
+const Color kIosSystemRedDark = Color(0xFFFF453A);
+
 /// All glass look values in one place (never in screens).
 class GlassTheme {
   static const double blur = 22;
@@ -114,7 +119,7 @@ Future<void> showGlassMenu(
     ),
     pageBuilder: (ctx, _, __) {
       final cs = Theme.of(ctx).colorScheme;
-      final red = destructiveColor ?? const Color(0xFFE5484D);
+      final red = destructiveColor ?? kIosSystemRed;
       Widget pill(String label, VoidCallback onTap, {Color? color, Key? key, FontWeight weight = FontWeight.w600}) => Padding(
             padding: const EdgeInsets.only(top: 10),
             child: Material(
@@ -261,5 +266,10 @@ ThemeData withIosGlass(ThemeData t) {
       elevation: 10,
     ),
     dialogTheme: t.dialogTheme.copyWith(backgroundColor: fill, surfaceTintColor: Colors.transparent, shape: round),
+    // Every red of the trading colours (Sell, loss, down) is Apple's system red on iPhone.
+    extensions: [
+      for (final e in t.extensions.values)
+        if (e is TradeColors) e.copyWith(sell: dark ? kIosSystemRedDark : kIosSystemRed, loss: dark ? kIosSystemRedDark : kIosSystemRed, down: dark ? kIosSystemRedDark : kIosSystemRed) else e,
+    ],
   );
 }

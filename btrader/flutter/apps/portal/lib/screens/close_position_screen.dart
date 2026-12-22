@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../widgets/ios_glass.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:btrader_core/btrader_core.dart';
@@ -31,7 +32,7 @@ class ClosePositionScreen extends ConsumerStatefulWidget {
 
 /// MT5 iOS colours of this window, sampled from MT5's own screen.
 const kMt5CloseOrange = Color(0xFFE09335);
-const kMt5SellBtn = Color(0xFFCE6555);
+const kMt5SellBtn = kIosSystemRed; // Apple's system red (was MT5's #CE6555)
 const kMt5BuyBtn = Color(0xFF5C91EC);
 const _bg = Color(0xFFF0F0F0);
 const _grey = Color(0xFF4C4B51);

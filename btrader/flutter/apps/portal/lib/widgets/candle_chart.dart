@@ -3097,7 +3097,7 @@ class _CandlePainter extends CustomPainter {
             final prev = k > 0 ? hist.values[k - 1] : null;
             // Gator's lower half grows downwards: there a bar further from zero is "rising".
             final rising = prev == null || (identical(hist, ind.histogram2) ? v.abs() >= prev.abs() : v >= prev);
-            c = rising ? const Color(0xFF26A69A) : const Color(0xFFEF5350);
+            c = rising ? const Color(0xFF26A69A) : (iosGlass ? kIosSystemRed : const Color(0xFFEF5350));
         }
         final cx = slot * i + slot / 2;
         final vy = yy(v);
