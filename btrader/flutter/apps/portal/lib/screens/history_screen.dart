@@ -8,6 +8,7 @@ import '../widgets/trade_stats_view.dart';
 import '../session/sessions.dart';
 import '../widgets/account_panel.dart';
 import '../widgets/ios_glass.dart';
+import '../widgets/ios_ui.dart';
 import 'trade_screen.dart' show kMt5TitleFont, kIosMt5Blue, kIosMt5Red;
 
 /// MT5-style account history: closed trades (entry → exit, profit) and balance
@@ -128,12 +129,15 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   Future<void> _pickPeriod(_Period p) async {
     if (p == _Period.custom) {
       final now = DateTime.now();
-      final r = await showDateRangePicker(
-        context: context,
-        firstDate: DateTime(now.year - 10),
-        lastDate: now,
-        initialDateRange: ref.read(_customRangeProvider),
-      );
+      // iPhone: Apple's date wheel (From | To). Android / web: the Material range picker.
+      final r = iosGlass
+          ? await showIosDateRange(context, first: DateTime(now.year - 10), last: now, initial: ref.read(_customRangeProvider))
+          : await showDateRangePicker(
+              context: context,
+              firstDate: DateTime(now.year - 10),
+              lastDate: now,
+              initialDateRange: ref.read(_customRangeProvider),
+            );
       if (r == null || !mounted) return;
       ref.read(_customRangeProvider.notifier).state = r;
     }
@@ -184,6 +188,22 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         title: Text('History', style: iosGlass ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 23, fontWeight: FontWeight.w500) : null),
         // Period filter (MT5's calendar menu). History itself refetches on trade events.
         actions: [
+          if (iosGlass)
+            Builder(
+              builder: (anchor) => IconButton(
+                key: const ValueKey('history-period'),
+                tooltip: 'Period',
+                icon: const Icon(Icons.calendar_month_outlined),
+                onPressed: () async {
+                  final cur = ref.read(_periodProvider);
+                  final p = await showIosPullDown<_Period>(anchor, [
+                    for (final p in _Period.values) IosMenuItem(p, p == _Period.custom ? '${p.label}…' : p.label, checked: p == cur, key: ValueKey('period-${p.name}')),
+                  ]);
+                  if (p != null && mounted) _pickPeriod(p);
+                },
+              ),
+            )
+          else
           PopupMenuButton<_Period>(
             tooltip: 'Period',
             icon: const Icon(Icons.calendar_month_outlined),
@@ -199,7 +219,14 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
           preferredSize: const Size.fromHeight(44),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-            child: Row(children: [
+            // iPhone: Apple's segmented control. Android / web: the two chips.
+            child: iosGlass
+                ? IosSegmented<bool>(
+                    value: _stats,
+                    items: const {false: 'Deals', true: 'Stats'},
+                    onChanged: (v) => setState(() => _stats = v),
+                  )
+                : Row(children: [
               for (final (stats, label) in [(false, iosText('Deals', 'Trades')), (true, 'Stats')])
                 Padding(
                   padding: const EdgeInsets.only(right: 8),

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../state/order_submit.dart' show errorMessage;
 import '../state/price_alerts.dart';
 import 'ios_glass.dart';
+import 'ios_ui.dart';
 
 /// Opens the "Price alert" sheet for [s]: Bid or Ask, a price (starts at the current one), and the condition
 /// follows from it (over the price = "rises to", under = "falls to"). The server sends a push when it is reached.
@@ -68,16 +69,19 @@ class _PriceAlertSheetState extends ConsumerState<PriceAlertSheet> {
       _error = null;
     });
     final nav = Navigator.of(context);
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final notice = Notice.of(context);
     try {
       await createPriceAlert(ref,
           symbol: s.symbol, field: _ask ? 'ASK' : 'BID', op: op, price: price, note: _note.text);
       if (!mounted) return;
       nav.pop();
-      messenger?.showSnackBar(
-        SnackBar(content: Text('Alert set: ${s.displaySymbol} ${_ask ? 'Ask' : 'Bid'} ${op == 'ABOVE' ? '≥' : '≤'} '
-            '${price.toStringAsFixed(s.digits)}')),
-      );
+      final what = '${s.displaySymbol} ${_ask ? 'Ask' : 'Bid'} ${op == 'ABOVE' ? '≥' : '≤'} ${price.toStringAsFixed(s.digits)}';
+      // iPhone: banner from the top ("Price Alert Set" + the rule). Elsewhere: the same SnackBar text as before.
+      if (iosGlass) {
+        notice.show('Price Alert Set', subtitle: what, kind: NoticeKind.alert);
+      } else {
+        notice.show('Alert set: $what');
+      }
     } catch (e) {
       if (mounted) setState(() => _error = errorMessage(e));
     } finally {

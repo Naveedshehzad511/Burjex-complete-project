@@ -7,7 +7,6 @@ import 'package:btrader_core/btrader_core.dart';
 
 import '../widgets/account_panel.dart' show symbolNameProvider;
 import '../widgets/big_figure_price.dart';
-import '../widgets/ios_glass.dart';
 import '../widgets/trade_result.dart';
 import 'trade_screen.dart' show kMt5TitleFont, kIosMt5Blue, kIosMt5Red, mt5Volume;
 

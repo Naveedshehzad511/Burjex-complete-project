@@ -25,6 +25,7 @@ import '../widgets/drawings_sheet.dart';
 import '../widgets/indicators_sheet.dart';
 import '../widgets/manage_accounts.dart';
 import '../widgets/ios_glass.dart';
+import '../widgets/ios_ui.dart';
 import '../widgets/mt5_toolbar_icons.dart';
 import '../widgets/pending_panel.dart';
 import '../widgets/portal_drawer.dart';
@@ -575,7 +576,10 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     final digits = _spec()?.digits ?? 5;
     final what = sl ? 'Stop Loss' : 'Take Profit';
     final name = pos != null ? '${pos.side} ${lotText(pos.volume)} ${pos.symbol}' : '${ord!.label} ${ord.symbol}';
-    final ok = await showDialog<bool>(
+    final ok = iosGlass
+        // iPhone: Apple's alert, same question, same answer.
+        ? await showIosConfirm(context, title: 'Modify $what', message: '$name\n$what: ${v.toStringAsFixed(digits)}', confirm: 'Modify')
+        : await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         key: const ValueKey('terminal-drag-confirm'),
@@ -2607,8 +2611,15 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       ('Properties', properties, false, const ValueKey('drawing-properties')),
     ];
     if (iosGlass) {
-      showGlassMenu(context, title: d.displayName, actions: [
-        for (final a in actions) GlassMenuAction(a.$1, a.$2, destructive: a.$3, key: a.$4),
+      // iPhone: Apple's action sheet; Delete asks once more in an alert.
+      Future<void> confirmDelete() async {
+        final ok = await showIosConfirm(context,
+            title: 'Delete ${d.displayName}?', message: 'This object will be removed from the chart.', confirm: 'Delete', destructive: true);
+        if (ok) ctrl.remove(d.id);
+      }
+
+      showIosActionSheet(context, title: d.displayName, actions: [
+        for (final a in actions) IosSheetAction(a.$1, a.$1 == 'Delete' ? confirmDelete : a.$2, destructive: a.$3, key: a.$4),
       ]);
       return;
     }

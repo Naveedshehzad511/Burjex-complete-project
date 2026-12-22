@@ -9,6 +9,7 @@ import '../state/market_order.dart';
 import '../widgets/margin_warning.dart';
 import '../widgets/trailing_stop_sheet.dart';
 import '../widgets/ios_glass.dart';
+import '../widgets/ios_ui.dart';
 import '../widgets/state_views.dart';
 import '../nav.dart';
 import '../services/sound_service.dart';
@@ -101,12 +102,12 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     // The row leaves the list as soon as the server confirms the close (its answer or the engine's push,
     // whichever comes first), not when the reload that follows lands. A failed close leaves it as it is.
     Future<void> close(Position p, {double? volume}) async {
-      final messenger = ScaffoldMessenger.of(context);
+      final notice = Notice.of(context);
       // Market closed / no live price: nothing is sent, and the user is told why.
       final block = orderBlockFor(ref.read, p.symbol);
       if (block != null) {
         SoundService.instance.error();
-        messenger.showSnackBar(SnackBar(content: Text(block)));
+        notice.show(block, kind: NoticeKind.error);
         return;
       }
       final closes = ref.read(positionClosesProvider);
@@ -540,18 +541,28 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   else
                     const SizedBox(width: 40),
                   Expanded(
-                    child: PopupMenuButton<_Sort>(
+                    // iPhone: tapping the P/L opens Apple's pull-down sort menu (✓ on the current key).
+                    child: Builder(builder: (anchor) => GestureDetector(
                       key: const ValueKey('trade-sort'),
-                      tooltip: 'Sort',
-                      onSelected: (k) => setState(() {
-                        if (k == _sort) {
-                          _desc = !_desc;
-                        } else {
-                          _sort = k;
-                          _desc = false;
-                        }
-                      }),
-                      itemBuilder: (_) => _sortItems(),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () async {
+                        final k = await showIosPullDown<_Sort>(anchor, [
+                          for (final k in _Sort.values)
+                            IosMenuItem(k, _sortLabel(k),
+                                checked: k == _sort,
+                                trailing: k == _sort ? (_desc ? Icons.arrow_downward : Icons.arrow_upward) : null,
+                                key: ValueKey('sort-${k.name}')),
+                        ]);
+                        if (k == null || !mounted) return;
+                        setState(() {
+                          if (k == _sort) {
+                            _desc = !_desc;
+                          } else {
+                            _sort = k;
+                            _desc = false;
+                          }
+                        });
+                      },
                       child: Center(
                         child: Text(iosTitle,
                             maxLines: 1,
@@ -564,7 +575,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                                 color: posList.isEmpty ? Colors.black : plColor,
                                 fontFeatures: const [FontFeature.tabularFigures()])),
                       ),
-                    ),
+                    )),
                   ),
                   _IosRoundButton(
                     key: const ValueKey('trade-account-menu'),
@@ -678,7 +689,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                             _ => null,
                           };
                           if (scope != null && id != null && !_bulkBusy) {
-                            final messenger = ScaffoldMessenger.of(context);
+                            final notice = Notice.of(context);
                             // Nothing to close right now (every symbol is blocked): do not send it. A
                             // mix is sent; the server closes the open ones and reports the rest.
                             final all = positions.valueOrNull ?? const <Position>[];
@@ -692,7 +703,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                                       if (inBulkScope(scope, resolvePositionPl(hp, livePl: livePL, quotes: quotes, symbols: symbols, snap: liveSnap, accountCurrency: acctCcy))) hp,
                                   ];
                             if (scope != BulkClose.all && held.isEmpty) {
-                              messenger.showSnackBar(SnackBar(content: Text(scope.nothingToClose)));
+                              notice.show(scope.nothingToClose);
                               return;
                             }
                             String? firstBlock;
@@ -707,7 +718,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                             }
                             if (allBlocked && firstBlock != null) {
                               SoundService.instance.error();
-                              messenger.showSnackBar(SnackBar(content: Text(firstBlock)));
+                              notice.show(firstBlock, kind: NoticeKind.error);
                               return;
                             }
                             final Object? res;
@@ -718,7 +729,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                               res = await api.post(scope.path(id), scope.body);
                             } catch (e) {
                               SoundService.instance.error();
-                              messenger.showSnackBar(SnackBar(content: Text(apiErrorMessage(e, fallback: iosText('Close all positions failed', 'Close all failed')))));
+                              notice.show(apiErrorMessage(e, fallback: iosText('Close all positions failed', 'Close all failed')), kind: NoticeKind.error);
                               ref.read(positionsRefreshProvider).request();
                               return;
                             } finally {
@@ -727,8 +738,9 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                             // Some positions were skipped (blocked symbol or a failed close): say exactly so.
                             final skipped = res is Map ? res['skipped'] : null;
                             final summary = res is Map ? res['message'] : null;
-                            if (skipped is num && skipped > 0 && summary is String && summary.isNotEmpty) {
-                              messenger.showSnackBar(SnackBar(content: Text(summary)));
+                            final partly = skipped is num && skipped > 0 && summary is String && summary.isNotEmpty;
+                            if (partly) {
+                              notice.show(summary, kind: NoticeKind.error);
                             }
                             // The server says how many it closed: one sound per closed position. Each row
                             // already left the list on its own confirmed close push; this reload only
@@ -737,12 +749,16 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                             if (scope != BulkClose.all && closed is num && closed == 0) {
                               // The server found nothing in that category (the P/L moved): say so, close nothing.
                               if (summary is String && summary.isNotEmpty && !(skipped is num && skipped > 0)) {
-                                messenger.showSnackBar(SnackBar(content: Text(summary)));
+                                notice.show(summary);
                               }
                               ref.read(positionsRefreshProvider).request();
                               return;
                             }
                             SoundService.instance.tradeClose(count: closed is num ? closed.toInt() : 1);
+                            // iPhone: a "closed" banner at the top (the server's own count). Android / web unchanged.
+                            if (iosGlass && !partly && closed is num && closed > 0) {
+                              notice.show(closed == 1 ? 'Position Closed' : '${closed.toInt()} Positions Closed', kind: NoticeKind.success);
+                            }
                             ref.read(positionsRefreshProvider).request();
                             ref.read(accountsRefreshProvider).request();
                             ref.read(tradeEventEpochProvider.notifier).state++;
@@ -763,20 +779,35 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   ];
                 }
 
-                // iPhone: MT5's "Bulk Operations" glass popup. Same choices and the same close code.
+                // iPhone: Apple's action sheet, then an alert to confirm. Same choices and the same close code.
                 if (iosGlass) {
+                  int countIn(BulkClose b) => [
+                        for (final hp in positions.valueOrNull ?? const <Position>[])
+                          if (inBulkScope(b, resolvePositionPl(hp, livePl: livePL, quotes: quotes, symbols: symbols, snap: liveSnap, accountCurrency: acctCcy))) hp,
+                      ].length;
+                  Future<void> confirmBulk(String v, BulkClose b) async {
+                    final n = countIn(b);
+                    final ok = await showIosConfirm(
+                      context,
+                      title: '${b.menuLabel}?',
+                      message: '$n position${n == 1 ? '' : 's'} will be closed at the market price.',
+                      confirm: b == BulkClose.all ? 'Close All' : 'Close',
+                      destructive: true,
+                    );
+                    if (ok && mounted) await onBulk(v);
+                  }
+
                   return IconButton(
+                    key: const ValueKey('positions-menu'),
                     tooltip: 'Positions menu',
                     style: IconButton.styleFrom(minimumSize: const Size(40, 28), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
-                    icon: Icon(Icons.more_horiz, color: iosGlass ? const Color(0xFF929292) : Theme.of(context).hintColor),
-                    onPressed: () => showGlassMenu(
+                    icon: const Icon(Icons.more_horiz, color: Color(0xFF929292)),
+                    onPressed: () => showIosActionSheet(
                       context,
                       title: 'Bulk Operations',
-                      cancel: false,
-                      destructiveColor: tc.loss,
                       actions: [
                         for (final (v, b) in bulkOptions())
-                          GlassMenuAction(b.menuLabel, () => onBulk(v), destructive: true, key: ValueKey('bulk-$v')),
+                          IosSheetAction(b.menuLabel, () => confirmBulk(v, b), destructive: true, key: ValueKey('bulk-$v')),
                       ],
                     ),
                   );
@@ -841,6 +872,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
     );
   }
 
+  static String _sortLabel(_Sort k) => switch (k) { _Sort.order => 'Order', _Sort.time => 'Time', _Sort.symbol => 'Symbol', _Sort.profit => 'Profit' };
+
   List<PopupMenuEntry<_Sort>> _sortItems() => [
         for (final k in _Sort.values)
           PopupMenuItem(
@@ -868,26 +901,33 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
   }
 
   Future<void> _deleteOrders(String label, bool Function(PendingOrder)? test, int count) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(label),
-        content: Text('Cancel $count pending order${count == 1 ? '' : 's'}?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
-          TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes')),
-        ],
-      ),
-    );
-    if (ok != true || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
+    final bool ok;
+    if (iosGlass) {
+      ok = await showIosConfirm(context,
+          title: '$label?', message: '$count pending order${count == 1 ? '' : 's'} will be cancelled.', confirm: 'Delete', destructive: true);
+    } else {
+      ok = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text(label),
+              content: Text('Cancel $count pending order${count == 1 ? '' : 's'}?'),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('No')),
+                TextButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Yes')),
+              ],
+            ),
+          ) ==
+          true;
+    }
+    if (!ok || !mounted) return;
+    final notice = Notice.of(context);
     final done = await ref.read(pendingOrdersProvider.notifier).cancelWhere(test);
     if (!mounted) return;
     if (done > 0) SoundService.instance.orderCancelled(count: done); // one per cancelled pending order
     if (done < count) {
       SoundService.instance.error();
       final why = ref.read(pendingOrdersProvider.notifier).lastCancelMessage;
-      messenger.showSnackBar(SnackBar(content: Text('Cancelled $done of $count orders${why == null ? '' : ' — $why'}')));
+      notice.show('Cancelled $done of $count orders${why == null ? '' : ' — $why'}', kind: NoticeKind.error);
     }
   }
 
@@ -951,14 +991,14 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 title: Text(iosText('Delete Order', 'Delete order'), style: TextStyle(color: tc.loss, fontWeight: FontWeight.w600)),
                 onTap: () {
                   Navigator.pop(ctx);
-                  final messenger = ScaffoldMessenger.of(context);
+                  final notice = Notice.of(context);
                   ref.read(pendingOrdersProvider.notifier).cancelWhere((x) => x.id == o.id).then((n) {
                     if (n > 0) {
                       SoundService.instance.orderCancelled(count: n);
                     } else {
                       SoundService.instance.error();
                       final why = ref.read(pendingOrdersProvider.notifier).lastCancelMessage;
-                      if (why != null) messenger.showSnackBar(SnackBar(content: Text(why)));
+                      if (why != null) notice.show(why, kind: NoticeKind.error);
                     }
                   });
                 },
@@ -976,7 +1016,21 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
         child: Row(children: [
           Text('Orders', style: _barText(context)),
           const Spacer(),
-          if (!readonly)
+          if (!readonly && iosGlass)
+            IconButton(
+              key: const ValueKey('orders-menu'),
+              tooltip: 'Orders menu',
+              style: IconButton.styleFrom(minimumSize: const Size(40, 23), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+              icon: Icon(Icons.more_horiz, color: hint),
+              onPressed: () => showIosActionSheet(context, title: 'Orders', actions: [
+                IosSheetAction('Delete All Orders', () => _deleteOrders('Delete All Orders', null, orders.length), destructive: true),
+                if (limits > 0) IosSheetAction('Delete Limit Orders', () => _deleteOrders('Delete Limit Orders', (o) => o.isLimitKind, limits), destructive: true),
+                if (stops > 0) IosSheetAction('Delete Stop Orders', () => _deleteOrders('Delete Stop Orders', (o) => o.isStopKind, stops), destructive: true),
+                if (stopLimits > 0)
+                  IosSheetAction('Delete Stop Limit Orders', () => _deleteOrders('Delete Stop Limit Orders', (o) => o.isStopLimit, stopLimits), destructive: true),
+              ]),
+            ),
+          if (!readonly && !iosGlass)
             PopupMenuButton<String>(
               tooltip: 'Orders menu',
               style: IconButton.styleFrom(minimumSize: Size(40, iosGlass ? 23 : 28), padding: EdgeInsets.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
@@ -1153,7 +1207,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 final block = orderBlockFor(ref.read, p.symbol);
                 if (block != null) {
                   SoundService.instance.error();
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(block)));
+                  Notice.of(context).show(block, kind: NoticeKind.error);
                   return;
                 }
                 try {
@@ -1167,7 +1221,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   // Server is authoritative — say why it refused, and reconcile.
                   SoundService.instance.error();
                   if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(apiErrorMessage(e, fallback: iosText('Stop Loss / Take Profit not saved', 'Could not save SL/TP')))));
+                    Notice.of(context).show(apiErrorMessage(e, fallback: iosText('Stop Loss / Take Profit not saved', 'Could not save SL/TP')), kind: NoticeKind.error);
                   }
                 }
                 await refresh();

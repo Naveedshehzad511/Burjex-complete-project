@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:btrader_core/btrader_core.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -174,7 +175,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             shadowColor: Colors.black26,
             child: InkWell(
               customBorder: const CircleBorder(),
-              onTap: onTap,
+              onTap: () {
+                if (iosGlass) HapticFeedback.selectionClick();
+                onTap();
+              },
               child: Tooltip(message: tip, child: SizedBox(width: btn, height: btn, child: Icon(i, size: btn * 0.5))),
             ),
           ),
@@ -187,14 +191,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       drawerScrimColor: Colors.black.withValues(alpha: 0.45),
       backgroundColor: dark ? null : const Color(0xFFF4F6F9),
       body: SafeArea(
-        child: RefreshIndicator(
+        // iPhone: Apple's spinner when pulled, and the list bounces at the ends. Same refresh.
+        child: RefreshIndicator.adaptive(
           onRefresh: () async {
+            if (iosGlass) HapticFeedback.mediumImpact();
             ref.invalidate(crmDashboardProvider);
             _refreshKycIfPending();
             await ref.read(crmDashboardProvider.future).catchError((_) => const CrmDashboard(real: CrmMetrics(), demo: CrmMetrics(), accounts: [], userName: '', walletBalance: 0));
           },
           child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
+            physics: iosGlass ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()) : const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
             children: [
               Row(children: [
@@ -604,7 +610,10 @@ class _ModeSwitch extends StatelessWidget {
         selected: on,
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onTap: () => onChanged(value),
+          onTap: () {
+            if (iosGlass && demo != value) HapticFeedback.selectionClick();
+            onChanged(value);
+          },
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 160),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -940,7 +949,12 @@ class _RoundAction extends StatelessWidget {
       opacity: enabled ? 1 : 0.4,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
+        onTap: onTap == null
+            ? null
+            : () {
+                if (iosGlass) HapticFeedback.lightImpact();
+                onTap!();
+              },
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Column(mainAxisSize: MainAxisSize.min, children: [

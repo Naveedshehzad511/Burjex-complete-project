@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/order_submit.dart' show errorMessage;
 import 'ios_glass.dart';
+import 'ios_ui.dart';
 
 /// The smallest distance the server accepts for either setting, in points (trailing.rs MIN_PROTECT_POINTS).
 const kMinProtectPoints = 10;
@@ -95,7 +96,7 @@ class _TrailingStopSheetState extends ConsumerState<TrailingStopSheet> {
       _error = null;
     });
     final nav = Navigator.of(context);
-    final messenger = ScaffoldMessenger.maybeOf(context);
+    final notice = Notice.of(context);
     try {
       await ref.read(apiClientProvider).patch('/positions/${widget.position.id}/trailing', {
         'trailingPoints': tr,
@@ -104,9 +105,8 @@ class _TrailingStopSheetState extends ConsumerState<TrailingStopSheet> {
       await widget.onSaved?.call();
       if (!mounted) return;
       nav.pop();
-      messenger?.showSnackBar(SnackBar(
-        content: Text(tr == null && be == null ? iosText('Trailing Stop and Breakeven off', 'Trailing stop and break-even off') : iosText('Saved: the server now manages the Stop Loss', 'Saved: the server now manages the stop loss')),
-      ));
+      notice.show(tr == null && be == null ? iosText('Trailing Stop and Breakeven off', 'Trailing stop and break-even off') : iosText('Saved: the server now manages the Stop Loss', 'Saved: the server now manages the stop loss'),
+          kind: NoticeKind.success);
     } catch (e) {
       if (mounted) setState(() => _error = errorMessage(e));
     } finally {

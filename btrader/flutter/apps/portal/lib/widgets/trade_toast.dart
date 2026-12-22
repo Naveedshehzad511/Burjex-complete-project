@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 
+import 'ios_glass.dart';
+
 /// Lightweight, non-blocking trade notifications. Cards slide in at the TOP of
 /// the screen (never over the bottom trade buttons), auto-dismiss after 2s,
 /// stack/overlap when fired rapidly, and each has a close button. Showing a
@@ -117,6 +119,7 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
     final faint = Theme.of(context).hintColor;
 
     final anim = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
+    if (iosGlass) return _iosBanner(context, anim, isDark);
     return FadeTransition(
       opacity: anim,
       child: SizeTransition(
@@ -162,6 +165,57 @@ class _ToastCardState extends State<_ToastCard> with SingleTickerProviderStateMi
                 onPressed: widget.onClose,
               ),
             ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// iPhone: the same toast as an iOS notification banner (frosted, rounded, coloured badge).
+  /// Same text, same timing; tap to hide.
+  Widget _iosBanner(BuildContext context, Animation<double> anim, bool isDark) {
+    final a = widget.data.accent;
+    final hue = HSVColor.fromColor(a).hue;
+    final bad = hue < 25 || hue > 335; // the red "loss" accent marks a failure
+    return FadeTransition(
+      opacity: anim,
+      child: SizeTransition(
+        sizeFactor: anim,
+        axisAlignment: -1.0,
+        child: SlideTransition(
+          position: Tween(begin: const Offset(0, -0.6), end: Offset.zero).animate(anim),
+          child: GestureDetector(
+            onTap: widget.onClose,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+              child: GlassSurface(
+                radius: 20,
+                padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
+                child: Row(children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(color: a, borderRadius: BorderRadius.circular(8)),
+                    child: Icon(bad ? Icons.priority_high_rounded : Icons.check_rounded, color: Colors.white, size: 21),
+                  ),
+                  const SizedBox(width: 11),
+                  Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                      Text(widget.data.title,
+                          style: TextStyle(color: isDark ? Colors.white : Colors.black, fontWeight: FontWeight.w600, fontSize: 15)),
+                      if (widget.data.subtitle.isNotEmpty)
+                        Text(widget.data.subtitle,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                                color: isDark ? Colors.white70 : const Color(0x993C3C43),
+                                fontSize: 13,
+                                fontFeatures: const [FontFeature.tabularFigures()])),
+                    ]),
+                  ),
+                ]),
+              ),
+            ),
           ),
         ),
       ),

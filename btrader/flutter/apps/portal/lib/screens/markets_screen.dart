@@ -12,6 +12,7 @@ import '../widgets/price_alert_sheet.dart';
 import '../state/price_alerts.dart';
 import 'price_alerts_screen.dart';
 import '../widgets/ios_glass.dart';
+import '../widgets/ios_ui.dart';
 import 'trade_screen.dart' show kMt5TitleFont;
 
 /// MT5-style Quotes watchlist. Pure quotes — add/remove pairs with +/swipe, and
@@ -125,17 +126,7 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
               // the entire Quotes list on every symbol update.
               itemBuilder: (_, i) {
                 final s = byCode[filteredWatch[i]]!;
-                return Dismissible(
-                  key: ValueKey(s.symbol),
-                  direction: DismissDirection.endToStart,
-                  background: Container(
-                    color: const Color(0xFFE5484D),
-                    alignment: Alignment.centerRight,
-                    padding: const EdgeInsets.only(right: 20),
-                    child: const Icon(Icons.delete_outline, color: Colors.white),
-                  ),
-                  onDismissed: (_) => ref.read(watchlistProvider.notifier).remove(s.symbol, allCodes),
-                  child: Consumer(
+                final row = Consumer(
                     builder: (context, ref, _) {
                       final raw = ref.watch(quotesProvider.select((m) => m[s.symbol]));
                       final stat = ref.watch(dayStatsProvider.select((m) => m[s.symbol]));
@@ -150,7 +141,30 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
                         onTap: () => _quoteMenu(context, ref, s, allCodes),
                       );
                     },
+                  );
+                // iPhone: swipe left shows Alert / Hide (iOS Mail style). Elsewhere: swipe removes.
+                if (iosGlass) {
+                  return IosSwipeRow(
+                    key: ValueKey(s.symbol),
+                    actions: [
+                      IosSwipeAction('Alert', kIosOrange, () => showPriceAlertSheet(context, s), key: ValueKey('swipe-alert-${s.symbol}')),
+                      IosSwipeAction('Hide', kIosRed, () => ref.read(watchlistProvider.notifier).remove(s.symbol, allCodes),
+                          key: ValueKey('swipe-hide-${s.symbol}')),
+                    ],
+                    child: row,
+                  );
+                }
+                return Dismissible(
+                  key: ValueKey(s.symbol),
+                  direction: DismissDirection.endToStart,
+                  background: Container(
+                    color: const Color(0xFFE5484D),
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.only(right: 20),
+                    child: const Icon(Icons.delete_outline, color: Colors.white),
                   ),
+                  onDismissed: (_) => ref.read(watchlistProvider.notifier).remove(s.symbol, allCodes),
+                  child: row,
                 );
               },
             ),
@@ -159,60 +173,16 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
 
   // ── Tap menu: New Order / Chart / Properties / Remove ───────────────────────
   void _quoteMenu(BuildContext context, WidgetRef ref, TradeSymbol s, List<String> allCodes) {
-    showModalBottomSheet(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Column(mainAxisSize: MainAxisSize.min, children: [
-          ListTile(
-            title: Text(s.displaySymbol, style: const TextStyle(fontWeight: FontWeight.w700)),
-            subtitle: Text(s.description ?? s.klass),
-          ),
-          const Divider(height: 1),
-          ListTile(
-            leading: const Icon(Icons.add_chart_rounded),
-            title: const Text('New Order'),
-            onTap: () {
-              Navigator.pop(ctx);
-              TraderNav.openTrade(context, s.symbol);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.candlestick_chart_rounded),
-            title: const Text('Chart'),
-            onTap: () {
-              Navigator.pop(ctx);
-              TraderNav.openChart(context, s.symbol);
-            },
-          ),
-          ListTile(
-            key: const Key('quote-menu-alert'),
-            leading: const Icon(Icons.notifications_none_rounded),
-            title: Text(iosText('Price Alert', 'Price alert')),
-            onTap: () {
-              Navigator.pop(ctx);
-              showPriceAlertSheet(context, s);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.info_outline_rounded),
-            title: const Text('Properties'),
-            onTap: () {
-              Navigator.pop(ctx);
-              _properties(context, s);
-            },
-          ),
-          ListTile(
-            leading: const Icon(Icons.delete_outline, color: Color(0xFFE5484D)),
-            title: Text(iosText('Hide Symbol', 'Remove from Quotes'), style: TextStyle(color: Color(0xFFE5484D))),
-            onTap: () {
-              Navigator.pop(ctx);
-              ref.read(watchlistProvider.notifier).remove(s.symbol, allCodes);
-            },
-          ),
-        ]),
-      ),
-    );
+    // iPhone: Apple's action sheet. Android / web: the same bottom sheet as before.
+    showIosActionSheet(context, title: s.displaySymbol, message: s.description ?? s.klass, actions: [
+      IosSheetAction('New Order', () => TraderNav.openTrade(context, s.symbol), icon: Icons.add_chart_rounded),
+      IosSheetAction('Chart', () => TraderNav.openChart(context, s.symbol), icon: Icons.candlestick_chart_rounded),
+      IosSheetAction(iosText('Price Alert', 'Price alert'), () => showPriceAlertSheet(context, s),
+          key: const Key('quote-menu-alert'), icon: Icons.notifications_none_rounded),
+      IosSheetAction('Properties', () => _properties(context, s), icon: Icons.info_outline_rounded),
+      IosSheetAction(iosText('Hide Symbol', 'Remove from Quotes'), () => ref.read(watchlistProvider.notifier).remove(s.symbol, allCodes),
+          destructive: true, icon: Icons.delete_outline),
+    ]);
   }
 
   void _properties(BuildContext context, TradeSymbol s) {
