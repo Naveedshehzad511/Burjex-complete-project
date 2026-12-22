@@ -525,7 +525,11 @@ const double _kMaxHeadroomFraction = 0.6;
 /// and still fits the 18px time strip.
 double get _kTimeFont => iosGlass ? 12.8 : 12; // MT5 size (was 10)
 /// Price-scale labels and the price tags on it, MT5 size (was 9 / 9.5).
-double get _kPriceFont => iosGlass ? 13 : 13; // MT5 iOS size (was 13.6 on iPhone)
+double get _kPriceFont => iosGlass ? 13.2 : 13; // iPhone: MT5 iOS digit height (device screenshots), was 13
+/// Price-scale labels on iPhone, measured against MT5 iOS on the same phone: the digits are as tall as ours but
+/// medium weight and spread out (8 figures ≈ 65 pt wide), so the scale reads larger. Android / web unchanged.
+FontWeight get _kPriceWeight => iosGlass ? FontWeight.w600 : FontWeight.normal;
+double? get _kPriceSpacing => iosGlass ? 1.5 : null;
 /// The coloured price boxes on the axis (live Bid / Ask, positions, pending orders, SL / TP): a little smaller than
 /// the axis figures so a box sits neatly on its line.
 double get _kTagFont => iosGlass ? 13 : 11.5; // iPhone: MT5 iOS size, same as the price scale
@@ -557,14 +561,14 @@ class _TextCache {
     }
   }
 
-  static TextPainter get(String text, double size, Color color, [FontWeight weight = FontWeight.normal]) {
-    final key = '$size|${weight.index}|${color.toARGB32()}|$text';
+  static TextPainter get(String text, double size, Color color, [FontWeight weight = FontWeight.normal, double? spacing]) {
+    final key = '$size|${weight.index}|$spacing|${color.toARGB32()}|$text';
     final hit = _m.remove(key);
     if (hit != null) return _m[key] = hit; // re-insert: most recently used goes last
     _trim();
     return _m[key] = TextPainter(
       textDirection: TextDirection.ltr,
-      text: TextSpan(text: text, style: TextStyle(fontFamily: kAppFontFamily, fontFeatures: appFigures, color: color, fontSize: size, fontWeight: weight)),
+      text: TextSpan(text: text, style: TextStyle(fontFamily: kAppFontFamily, fontFeatures: appFigures, color: color, fontSize: size, fontWeight: weight, letterSpacing: spacing)),
     )..layout();
   }
 
@@ -578,7 +582,7 @@ class _TextCache {
   }
 
   /// Width only (the axis-width probe): colour does not affect it.
-  static double width(String text, double size, FontWeight weight) => get(text, size, const Color(0xFF000000), weight).width;
+  static double width(String text, double size, FontWeight weight, [double? spacing]) => get(text, size, const Color(0xFF000000), weight, spacing).width;
 }
 
 /// Which axis a single-finger drag that started on an axis strip is zooming.
@@ -963,11 +967,11 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
   /// constant, so a 2-digit symbol (e.g. gold) doesn't carry the same margin
   /// as a 5-digit one (e.g. a forex pair), and the axis never clips either way.
   double _computeAxisWidth(double hi, double lo, int digits, double? bid, double? ask) {
-    double widthFor(String text, double fontSize, FontWeight weight) => _TextCache.width(text, fontSize, weight);
+    double widthFor(String text, double fontSize, FontWeight weight, [double? spacing]) => _TextCache.width(text, fontSize, weight, spacing);
 
     var ladder = 0.0;
     for (final p in [hi, lo]) {
-      ladder = math.max(ladder, widthFor(p.toStringAsFixed(digits), _kPriceFont, FontWeight.normal));
+      ladder = math.max(ladder, widthFor(p.toStringAsFixed(digits), _kPriceFont, _kPriceWeight, _kPriceSpacing));
     }
     var tag = 0.0;
     for (final p in [bid, ask]) {
@@ -2397,7 +2401,8 @@ class _CandlePainter extends CustomPainter {
   static const double timeAxisH = 21; // bottom time-axis height (fits the 12 px MT5-size labels; was 18)
   /// MT5 spacing: one price label (and grid row) about every 34 px, so a tall chart gets more
   /// prices and smaller grid boxes instead of a fixed 8 rows.
-  static const double priceRowPx = 34;
+  // iPhone: MT5 iOS spaces its (larger) scale figures about 40 pt apart; Android / web keep 34.
+  static double get priceRowPx => iosGlass ? 40 : 34;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -2447,7 +2452,7 @@ class _CandlePainter extends CustomPainter {
       if (!iosGlass && yy > 2 && yy < plotBottom - 2) canvas.drawLine(Offset(chartW, yy), Offset(chartW + 4, yy), tickPaint);
       // Keep the first / last ladder price fully inside the frame instead of letting the
       // top / bottom rule strike through it.
-      final lp = _TextCache.get(p.toStringAsFixed(digits), _kPriceFont, text);
+      final lp = _TextCache.get(p.toStringAsFixed(digits), _kPriceFont, text, _kPriceWeight, _kPriceSpacing);
       lp.paint(canvas, Offset(chartW + 8, (yy - lp.height / 2).clamp(3.0, plotBottom - lp.height - 1)));
     }
 

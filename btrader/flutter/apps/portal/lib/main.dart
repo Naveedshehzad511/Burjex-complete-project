@@ -64,8 +64,25 @@ class PortalApp extends ConsumerWidget {
       themeMode: mode,
       routerConfig: router,
       // Outermost: an app older than the minimum build set in the CRM shows only the update page (Android / iPhone).
-      builder: (context, child) => UpdateGate(
-          child: GeoPromptHost(child: LockGate(child: ToastHost(child: child ?? const SizedBox.shrink())))),
+      builder: (context, child) => _IosRegularWeight(
+          child: UpdateGate(child: GeoPromptHost(child: LockGate(child: ToastHost(child: child ?? const SizedBox.shrink()))))),
     );
+  }
+}
+
+/// iPhone: the app keeps its own font weights when iOS "Bold Text" (Accessibility › Display & Text Size) is on,
+/// as MetaTrader 5 does. Without this, Flutter turns every plain text bold (times, L / H, symbols, the chart
+/// description) while the big prices stay as they are. Text size (Dynamic Type) is still followed.
+/// Android and the website are not changed.
+class _IosRegularWeight extends StatelessWidget {
+  const _IosRegularWeight({required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!iosGlass) return child;
+    final mq = MediaQuery.of(context);
+    if (!mq.boldText) return child;
+    return MediaQuery(data: mq.copyWith(boldText: false), child: child);
   }
 }
