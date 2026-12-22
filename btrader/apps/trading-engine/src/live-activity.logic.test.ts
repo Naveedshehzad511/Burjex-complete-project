@@ -1,4 +1,4 @@
-import { buildLaState, laApnsBody, laKey, laShouldSend, parseLaKey, validLaToken } from './live-activity.logic';
+import { buildLaState, laApnsBody, laKey, laPriority, laShouldSend, parseLaKey, validLaToken } from './live-activity.logic';
 
 describe('live activity', () => {
   it('keys round-trip', () => {
@@ -54,5 +54,13 @@ describe('live activity', () => {
     expect(laApnsBody(s, 'end', 1000)).toEqual({
       aps: { timestamp: 1000, event: 'end', 'content-state': s, 'dismissal-date': 1120 },
     });
+  });
+
+  it('sends routine figures at priority 5, so Apple does not stop delivering them; 10 now and then and for the end', () => {
+    expect(laPriority(undefined, 1000, false)).toBe(10); // the first push
+    expect(laPriority(1000, 4000, false)).toBe(5);
+    expect(laPriority(1000, 30_999, false)).toBe(5);
+    expect(laPriority(1000, 31_000, false)).toBe(10);
+    expect(laPriority(1000, 4000, true)).toBe(10); // the end always goes at once
   });
 });

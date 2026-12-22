@@ -11,21 +11,21 @@
 //    APNS_TEAM_ID         default 549WP6843N (Burjex Prime Ltd)
 //    APNS_BUNDLE_ID       default com.burjexprime.mobile
 //    APNS_HOST            default api.push.apple.com (TestFlight and App Store builds)
-//    LIVE_ACTIVITY_INTERVAL_MS  default 5000 (lowest 2000)
+//    LIVE_ACTIVITY_INTERVAL_MS  default 3000 (lowest 2000)
 // ============================================================================
 
 import * as crypto from 'crypto';
 import * as http2 from 'http2';
 import type Redis from 'ioredis';
 import { prisma } from '@btrader/db';
-import { buildLaState, laApnsBody, laShouldSend, LA_PREFIX, parseLaKey, type LaPosition } from './live-activity.logic';
+import { buildLaState, laApnsBody, laPriority, laShouldSend, LA_PREFIX, parseLaKey, type LaPosition } from './live-activity.logic';
 
 const KEY_B64 = process.env.APNS_KEY_P8_BASE64 ?? '';
 const KEY_ID = (process.env.APNS_KEY_ID ?? '').trim();
 const TEAM_ID = (process.env.APNS_TEAM_ID ?? '549WP6843N').trim();
 const BUNDLE_ID = (process.env.APNS_BUNDLE_ID ?? 'com.burjexprime.mobile').trim();
 const APNS_HOST = (process.env.APNS_HOST ?? 'api.push.apple.com').trim();
-export const LA_INTERVAL_MS = Math.max(2000, Number(process.env.LIVE_ACTIVITY_INTERVAL_MS ?? 5000) || 5000);
+export const LA_INTERVAL_MS = Math.max(2000, Number(process.env.LIVE_ACTIVITY_INTERVAL_MS ?? 3000) || 3000);
 
 export function liveActivityEnabled(): boolean {
   return KEY_B64.trim().length > 0 && KEY_ID.length > 0;
@@ -63,7 +63,7 @@ function apnsSession(): http2.ClientHttp2Session {
 }
 
 /** POSTs one push; answers Apple's status and reason ("BadDeviceToken", ...). */
-function apnsSend(token: string, body: object): Promise<{ status: number; reason: string }> {
+function apnsSend(token: string, body: object, priority: 5 | 10): Promise<{ status: number; reason: string }> {
   return new Promise((resolve) => {
     let req: http2.ClientHttp2Stream;
     try {
@@ -73,7 +73,7 @@ function apnsSend(token: string, body: object): Promise<{ status: number; reason
         authorization: `bearer ${apnsJwt()}`,
         'apns-topic': `${BUNDLE_ID}.push-type.liveactivity`,
         'apns-push-type': 'liveactivity',
-        'apns-priority': '10',
+        'apns-priority': String(priority),
         'content-type': 'application/json',
       });
     } catch (e: any) {
@@ -109,6 +109,8 @@ function apnsSend(token: string, body: object): Promise<{ status: number; reason
 
 // ---- The sweep ----------------------------------------------------------------------------------------------------
 const lastSent = new Map<string, { pl: number; at: number }>();
+/** When each activity last got a priority-10 push (see laPriority). */
+const lastHigh = new Map<string, number>();
 
 async function registeredKeys(redis: Redis): Promise<string[]> {
   const out: string[] = [];
@@ -133,6 +135,7 @@ export async function liveActivitySweep(redis: Redis): Promise<void> {
     .filter((r) => r.token);
   const live = new Set(regs.map((r) => r.key));
   for (const k of lastSent.keys()) if (!live.has(k)) lastSent.delete(k);
+  for (const k of lastHigh.keys()) if (!live.has(k)) lastHigh.delete(k);
   if (regs.length === 0) return;
 
   const accountIds = [...new Set(regs.map((r) => r.accountId))];
@@ -166,10 +169,14 @@ export async function liveActivitySweep(redis: Redis): Promise<void> {
       const open = posByAcc.get(r.accountId) ?? [];
       const state = buildLaState(num(acc.balance), num(acc.credit), acc.currency, open);
       const ending = open.length === 0;
-      if (!ending && !laShouldSend(lastSent.get(r.key), state.pl, now, LA_INTERVAL_MS)) return;
-      const res = await apnsSend(r.token, laApnsBody(state, ending ? 'end' : 'update', nowSec));
+      // A little under the sweep's own interval: the timer and the DB reads jitter, and with exactly the interval every
+      // other sweep was skipped (an update every 6 s instead of 3).
+      if (!ending && !laShouldSend(lastSent.get(r.key), state.pl, now, LA_INTERVAL_MS - 500)) return;
+      const priority = laPriority(lastHigh.get(r.key), now, ending);
+      const res = await apnsSend(r.token, laApnsBody(state, ending ? 'end' : 'update', nowSec), priority);
       if (res.status === 200) {
         lastSent.set(r.key, { pl: state.pl, at: now });
+        if (priority === 10) lastHigh.set(r.key, now);
         if (ending) await redis.del(r.key);
         return;
       }
@@ -177,6 +184,7 @@ export async function liveActivitySweep(redis: Redis): Promise<void> {
       if (res.status === 410 || (res.status === 400 && /BadDeviceToken|DeviceTokenNotForTopic/.test(res.reason))) {
         await redis.del(r.key);
         lastSent.delete(r.key);
+        lastHigh.delete(r.key);
         return;
       }
       if (res.status === 403 && /ExpiredProviderToken/.test(res.reason)) jwt = null;

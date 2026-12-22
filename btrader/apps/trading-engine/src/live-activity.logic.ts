@@ -94,6 +94,17 @@ export function laShouldSend(
   return age >= intervalMs && Math.abs(pl - last.pl) >= 0.01;
 }
 
+/** Apple gives each Live Activity a budget of HIGH-priority (10) pushes and stops delivering them once it is used up,
+ *  which froze the figures after a while. So routine figures go at priority 5 (delivered without counting against
+ *  that budget), and priority 10 only for the end, and for an update when none went at 10 for [highEveryMs]. */
+export const LA_HIGH_EVERY_MS = 30_000;
+
+export function laPriority(lastHighAt: number | undefined, now: number, ending: boolean, highEveryMs = LA_HIGH_EVERY_MS): 5 | 10 {
+  if (ending) return 10;
+  if (lastHighAt === undefined) return 10;
+  return now - lastHighAt >= highEveryMs ? 10 : 5;
+}
+
 /** The APNs body. An update is marked stale after 3 minutes without another (server down: the phone shows it
  *  dimmed instead of an old figure as if live). The end keeps the last figures on the Lock Screen for 2 minutes. */
 export function laApnsBody(state: LaState, event: 'update' | 'end', nowSec: number): Record<string, unknown> {
