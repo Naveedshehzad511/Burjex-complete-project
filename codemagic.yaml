@@ -126,9 +126,9 @@ workflows:
   # Burjex Prime Terminal for laptops / desktops: the same app (lib/) built for Windows and macOS. On a window at
   # least 1000 px wide it opens on the MT5-style Trading Terminal. Not run yet: the first build will show mistakes.
   #
-  # After a build, upload the file from Artifacts somewhere public (for example the portal server) and paste its
-  # link in CRM > Trading Platform settings (Windows / macOS download link). The portal's Desktop Terminal page and
-  # Trading Platform page then show the Download button.
+  # After a build, put the file from Artifacts in the portal server's  web/portal/downloads/  folder, under the same
+  # name (BurjexPrime-Terminal-Setup.exe / BurjexPrime-Terminal.dmg). The portal's Download buttons turn on by
+  # themselves. (A link set in CRM > Trading Platform settings is used instead, if there is one.)
 
   windows-desktop:
     name: Burjex Prime Terminal - Windows (.exe installer)
@@ -167,7 +167,7 @@ workflows:
           choco install innosetup -y --no-progress
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$env:DESKTOP_VERSION" windows\installer\burjex_prime.iss
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "build\installer\BurjexPrime-Terminal-$env:DESKTOP_VERSION-portable.zip"
+          Compress-Archive -Path "build\windows\x64\runner\Release\*" -DestinationPath "build\installer\BurjexPrime-Terminal-portable.zip"
           Get-ChildItem build\installer
     artifacts:
       - btrader/flutter/apps/portal/build/installer/*.exe
@@ -236,7 +236,7 @@ workflows:
           cp -R "build/macos/Build/Products/Release/Burjex Prime Terminal.app" build/dmg/src/
           ln -s /Applications build/dmg/src/Applications
           hdiutil create -volname "Burjex Prime Terminal" -srcfolder build/dmg/src -ov -format UDZO \
-            "build/installer/BurjexPrime-Terminal-$DESKTOP_VERSION.dmg"
+            "build/installer/BurjexPrime-Terminal.dmg"
           ls -la build/installer
     artifacts:
       - btrader/flutter/apps/portal/build/installer/*.dmg

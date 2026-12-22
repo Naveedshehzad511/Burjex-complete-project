@@ -1,4 +1,6 @@
 import 'package:btrader_core/btrader_core.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -8,14 +10,39 @@ import '../main.dart' show kNavy;
 import '../services/pwa_install.dart';
 import '../widgets/portal_ui.dart';
 
-/// Windows / macOS download links, set by the admin in the CRM (Trading Platform settings). Empty until the
-/// desktop builds are published.
+/// Where the installers are kept on the portal server (folder `downloads` next to the portal's index.html). A
+/// file put there turns its button on by itself; a link set in the CRM (Trading Platform settings) wins over it.
+const kWindowsInstallerFile = 'downloads/BurjexPrime-Terminal-Setup.exe';
+const kMacInstallerFile = 'downloads/BurjexPrime-Terminal.dmg';
+
+/// The portal site that serves [kWindowsInstallerFile] / [kMacInstallerFile]: this page's own site in a browser,
+/// the production portal in the app.
+String get _portalOrigin {
+  final base = kIsWeb ? Uri.base : Uri.tryParse(BtConfig.apiBase);
+  if (base == null || base.host.isEmpty) return 'https://portal.burjexprime.net';
+  return '${base.scheme}://${base.host}${base.hasPort ? ':${base.port}' : ''}';
+}
+
+/// [url] when a real file is there: the portal answers a missing path with its own page (HTML), not a 404.
+Future<String> _ifPublished(String url) async {
+  try {
+    final res = await Dio(BaseOptions(connectTimeout: const Duration(seconds: 6), receiveTimeout: const Duration(seconds: 6)))
+        .head<void>(url, options: Options(followRedirects: true, validateStatus: (c) => c != null && c < 400));
+    final type = res.headers.value('content-type') ?? '';
+    return type.contains('text/html') ? '' : url;
+  } catch (_) {
+    return '';
+  }
+}
+
+/// Windows / macOS download links: from the CRM (Trading Platform settings) if the admin set one, else the file on
+/// the portal server if it is there. Empty ("Coming soon") until one exists.
 final desktopDownloadsProvider = FutureProvider.autoDispose<({String windows, String mac})>((ref) async {
   String s(Object? v) => (v ?? '').toString().trim();
+  var win = '', mac = '';
   try {
     final res = await ref.watch(crmDioProvider).get('/trading-platforms/');
     final d = (((res.data as Map)['data']) as Map).cast<String, dynamic>();
-    var win = '', mac = '';
     for (final p in (d['platforms'] as List? ?? const []).whereType<Map>()) {
       if (win.isEmpty) win = s(p['windows_link']);
       if (mac.isEmpty) mac = s(p['mac_link']);
@@ -25,10 +52,12 @@ final desktopDownloadsProvider = FutureProvider.autoDispose<({String windows, St
       if (win.isEmpty) win = s(st['windows_download_link']);
       if (mac.isEmpty) mac = s(st['macos_download_link']);
     }
-    return (windows: win, mac: mac);
-  } catch (_) {
-    return (windows: '', mac: '');
-  }
+  } catch (_) {/* fall back to the files on the portal server */}
+  final found = await Future.wait([
+    win.isEmpty ? _ifPublished('$_portalOrigin/$kWindowsInstallerFile') : Future.value(win),
+    mac.isEmpty ? _ifPublished('$_portalOrigin/$kMacInstallerFile') : Future.value(mac),
+  ]);
+  return (windows: found[0], mac: found[1]);
 });
 
 /// "Burjex Prime Terminal for your computer": install from the browser, or download the Windows / macOS app.

@@ -8,10 +8,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../crm/crm.dart';
 import '../nav.dart';
 import '../services/pwa_install.dart';
 import '../services/sound_service.dart';
 import '../session/sessions.dart';
+import '../state/chart_trade.dart';
+import '../state/start_route.dart';
 import '../state/pending_orders.dart';
 import '../state/watchlist.dart';
 import '../widgets/account_panel.dart';
@@ -39,7 +42,7 @@ class TerminalScreen extends ConsumerStatefulWidget {
 
 class _TerminalScreenState extends ConsumerState<TerminalScreen> {
   static double _watchWidth = 340;
-  static double _toolboxHeight = 250;
+  static double _toolboxHeight = 180;
   static bool _watchOpen = true;
   static bool _toolboxOpen = true;
   final _focus = FocusNode(debugLabel: 'terminal');
@@ -74,6 +77,11 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
     }
     if (e.logicalKey == LogicalKeyboardKey.f9) {
       _openTrade(ref.read(chartSymbolProvider));
+      return KeyEventResult.handled;
+    }
+    // MT5: Alt+T shows / hides One Click Trading (the Buy / Sell box on the chart).
+    if (HardwareKeyboard.instance.isAltPressed && e.logicalKey == LogicalKeyboardKey.keyT) {
+      ref.read(chartTradeProvider.notifier).togglePanel();
       return KeyEventResult.handled;
     }
     final ctrl = HardwareKeyboard.instance.isControlPressed || HardwareKeyboard.instance.isMetaPressed;
@@ -157,6 +165,9 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
                 onToggleToolbox: () => setState(() => _toolboxOpen = !_toolboxOpen),
                 onNewOrder: () => _openTrade(ref.read(chartSymbolProvider)),
               ),
+              // Balance / Credit / Equity / Margin: always on the window's bottom edge, the toolbox above it is free
+              // to be small so the chart gets the room.
+              if (!maximized) const _AccountLine(),
             ]);
           }),
         ),
@@ -258,11 +269,158 @@ class _StatusStrip extends StatelessWidget {
         btn('terminal-new-order', Icons.add_circle_outline, 'New Order (F9)', true, onNewOrder),
         // In a browser tab: offer the installed terminal (own window, desktop icon) / the Windows and macOS app.
         if (kIsWeb && pwaInstallState() != PwaInstall.installed)
-          btn('terminal-desktop-app', Icons.install_desktop, 'Install Terminal', true, () => context.push('/desktop-terminal')),
+          btn('terminal-desktop-app', Icons.install_desktop, 'Download Terminal for Windows / Mac', true, () => context.push('/desktop-terminal')),
         const Spacer(),
+        const _ConnectionStatus(),
+        if (isDesktopApp) const _DesktopAccountMenu(),
         btn('terminal-toggle-toolbox', Icons.view_agenda_outlined, 'Toolbox (Ctrl+T)', toolboxOpen, onToggleToolbox),
         btn('terminal-toggle-watch', Icons.view_list_outlined, 'Market Watch (Ctrl+M)', watchOpen, onToggleWatch),
       ]),
+    );
+  }
+}
+
+/// MT5's connection indicator (bottom right of the terminal): is the trading account open, and are prices coming
+/// in? Says what is wrong in words when it is not (the tooltip names the server), so a problem can be told apart:
+/// account not opened, server not reached, or no prices.
+class _ConnectionStatus extends ConsumerWidget {
+  const _ConnectionStatus();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(tradingSessionProvider);
+    final live = ref.watch(anyFeedLiveProvider);
+    final (Color color, String label, String detail) = switch (s) {
+      ActiveTrading(error: final e?) => (const Color(0xFFE53935), 'Not connected', e),
+      ActiveTrading(loading: true) || ActiveTrading(login: null) => (const Color(0xFFFFA000), 'Connecting…', 'Opening the trading account'),
+      _ when live => (const Color(0xFF2E7D32), 'Connected', 'Account ${s.login}: prices are coming in'),
+      _ => (const Color(0xFFFFA000), 'Waiting for prices', 'Account ${s.login} is open; no price has arrived yet'),
+    };
+    return Tooltip(
+      message: '$detail\nServer: ${Uri.tryParse(BtConfig.apiBase)?.host ?? BtConfig.apiBase}',
+      child: Padding(
+        key: const ValueKey('terminal-connection'),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Container(width: 8, height: 8, decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
+          const SizedBox(width: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 360),
+            child: Text(
+              s.error == null ? label : '$label: ${s.error}',
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 12, color: s.error == null ? Theme.of(context).hintColor : color),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// MT5's account line (Balance, Credit, Equity, Margin, Free margin, Level, floating P/L), at the bottom of the
+/// window. The same figures as before, when the line sat in the toolbox between positions and orders (display
+/// only: nothing here changes an amount).
+class _AccountLine extends ConsumerWidget {
+  const _AccountLine();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final tc = Theme.of(context).extension<TradeColors>()!;
+    final accounts = ref.watch(accountsProvider).valueOrNull ?? const <Account>[];
+    final liveAcc = ref.watch(liveAccountProvider);
+    final id = ref.watch(activeAccountIdProvider);
+    final switching = ref.watch(tradingSessionProvider.select((s) => s.loading));
+    final positions = switching ? const AsyncLoading<List<Position>>() : ref.watch(accountPositionsProvider);
+    final livePL = ref.watch(livePositionProvider);
+    final liveSnap = ref.watch(livePositionNotifierProvider);
+    final acctCcy = ref.watch(activeAccountCurrencyProvider);
+    final quotes = ref.watch(quotesProvider);
+    final symbols = ref.watch(symbolsProvider).valueOrNull ?? const <TradeSymbol>[];
+
+    Account? base;
+    for (final a in accounts) {
+      if (a.id == id) base = a;
+    }
+    final acc = (id != null ? liveAcc[id] : null) ?? base;
+    final posList = positions.valueOrNull ?? const <Position>[];
+    // The same figures as the Trade screen's summary.
+    double pl(Position p) => resolvePositionPl(p, livePl: livePL, quotes: quotes, symbols: symbols, snap: liveSnap, accountCurrency: acctCcy);
+    final balanceV = acc?.balance ?? 0;
+    final creditV = acc?.credit ?? 0;
+    var floatingV = 0.0;
+    for (final p in posList) {
+      floatingV += pl(p);
+    }
+    final marginV = posList.isEmpty ? 0.0 : (acc?.margin ?? 0);
+    final reservedV = acc?.reservedWithdraw ?? 0;
+    final equityV = balanceV + creditV + floatingV;
+    final freeMarginV = equityV - marginV - reservedV;
+    final levelV = marginV > 0 ? equityV / marginV * 100 : 0.0;
+    final List<Widget> rows = [];
+    // MT5's balance line, between positions and orders.
+    final level = marginV > 0 ? '${levelV.toStringAsFixed(2)}%' : '0.00%';
+    final ccy = acctCcy ?? '';
+    rows.add(Container(
+      key: const ValueKey('tb-account-line'),
+      height: 28,
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
+      child: Row(children: [
+        Expanded(
+          child: Text(
+            [
+              'Balance: ${mt5Money(balanceV)} $ccy',
+              if (creditV != 0) 'Credit: ${mt5Money(creditV)}',
+              'Equity: ${mt5Money(equityV)}',
+              'Margin: ${mt5Money(marginV)}',
+              'Free margin: ${mt5Money(freeMarginV)}',
+              'Level: $level',
+            ].join('    '),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
+          ),
+        ),
+        Text(mt5Money(floatingV),
+            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: floatingV >= 0 ? tc.profit : tc.loss, fontFeatures: const [FontFeature.tabularFigures()])),
+        const SizedBox(width: 28),
+      ]),
+    ));
+
+    return rows.single;
+  }
+}
+
+/// The Windows / Mac app (the terminal only): the account it is signed in to, and Log out.
+class _DesktopAccountMenu extends ConsumerWidget {
+  const _DesktopAccountMenu();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final login = ref.watch(tradingSessionProvider.select((s) => s.login));
+    return PopupMenuButton<String>(
+      key: const ValueKey('terminal-account-menu'),
+      tooltip: 'Account',
+      position: PopupMenuPosition.over,
+      onSelected: (v) async {
+        if (v != 'logout') return;
+        ref.read(tradingSessionProvider.notifier).reset();
+        await ref.read(managedAccountsProvider.notifier).clear();
+        await ref.read(crmSessionProvider.notifier).logout();
+      },
+      itemBuilder: (_) => const [
+        PopupMenuItem(value: 'logout', child: Row(children: [Icon(Icons.logout, size: 18), SizedBox(width: 10), Text('Log out')])),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.account_circle_outlined, size: 16, color: Theme.of(context).hintColor),
+          const SizedBox(width: 6),
+          Text(login == null ? 'Account' : '#$login', style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+          Icon(Icons.arrow_drop_up, size: 16, color: Theme.of(context).hintColor),
+        ]),
+      ),
     );
   }
 }
@@ -837,9 +995,6 @@ class _TradeTabState extends ConsumerState<_TradeTab> {
   Widget build(BuildContext context) {
     final tc = Theme.of(context).extension<TradeColors>()!;
     final hint = Theme.of(context).hintColor;
-    final accounts = ref.watch(accountsProvider).valueOrNull ?? const <Account>[];
-    final liveAcc = ref.watch(liveAccountProvider);
-    final id = ref.watch(activeAccountIdProvider);
     final switching = ref.watch(tradingSessionProvider.select((s) => s.loading));
     final positions = switching ? const AsyncLoading<List<Position>>() : ref.watch(accountPositionsProvider);
     final livePL = ref.watch(livePositionProvider);
@@ -851,25 +1006,8 @@ class _TradeTabState extends ConsumerState<_TradeTab> {
     final orders = ref.watch(pendingOrdersProvider).valueOrNull ?? const <PendingOrder>[];
     final symbolName = ref.watch(symbolNameProvider);
 
-    Account? base;
-    for (final a in accounts) {
-      if (a.id == id) base = a;
-    }
-    final acc = (id != null ? liveAcc[id] : null) ?? base;
     final posList = positions.valueOrNull ?? const <Position>[];
-    // The same figures as the Trade screen's summary.
     double pl(Position p) => resolvePositionPl(p, livePl: livePL, quotes: quotes, symbols: symbols, snap: liveSnap, accountCurrency: acctCcy);
-    final balanceV = acc?.balance ?? 0;
-    final creditV = acc?.credit ?? 0;
-    var floatingV = 0.0;
-    for (final p in posList) {
-      floatingV += pl(p);
-    }
-    final marginV = posList.isEmpty ? 0.0 : (acc?.margin ?? 0);
-    final reservedV = acc?.reservedWithdraw ?? 0;
-    final equityV = balanceV + creditV + floatingV;
-    final freeMarginV = equityV - marginV - reservedV;
-    final levelV = marginV > 0 ? equityV / marginV * 100 : 0.0;
 
     int digitsOf(String sym, int? fallback) {
       final s = symbols.where((x) => x.symbol == sym);
@@ -940,36 +1078,6 @@ class _TradeTabState extends ConsumerState<_TradeTab> {
         ),
       ));
     }
-
-    // MT5's balance line, between positions and orders.
-    final level = marginV > 0 ? '${levelV.toStringAsFixed(2)}%' : '0.00%';
-    final ccy = acctCcy ?? '';
-    rows.add(Container(
-      key: const ValueKey('tb-account-line'),
-      height: 26,
-      padding: const EdgeInsets.symmetric(horizontal: 10),
-      color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.06),
-      child: Row(children: [
-        Expanded(
-          child: Text(
-            [
-              'Balance: ${mt5Money(balanceV)} $ccy',
-              if (creditV != 0) 'Credit: ${mt5Money(creditV)}',
-              'Equity: ${mt5Money(equityV)}',
-              'Margin: ${mt5Money(marginV)}',
-              'Free margin: ${mt5Money(freeMarginV)}',
-              'Level: $level',
-            ].join('    '),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, fontFeatures: [FontFeature.tabularFigures()]),
-          ),
-        ),
-        Text(mt5Money(floatingV),
-            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: floatingV >= 0 ? tc.profit : tc.loss, fontFeatures: const [FontFeature.tabularFigures()])),
-        const SizedBox(width: 28),
-      ]),
-    ));
 
     final sortedOrders = [...orders]..sort((a, b) => (b.createdAt ?? DateTime(0)).compareTo(a.createdAt ?? DateTime(0)));
     for (final o in sortedOrders) {

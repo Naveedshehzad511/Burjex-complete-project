@@ -64,6 +64,9 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (needsSetup) return loc == '/security-setup' ? null : '/security-setup';
       if (loc == '/security-setup') return startRouteFor(context);
       if (onAuth) return startRouteFor(context);
+      // The Windows / Mac app is the trading terminal only (chart + Buy / Sell): no Home, Quotes, Trade, History,
+      // deposits or withdrawals there - those stay in the phone app and on the web portal.
+      if (isDesktopApp && loc != '/terminal') return '/terminal';
       return fundingRedirect(loc); // iPhone / iPad: no deposit or withdrawal
     },
     routes: [

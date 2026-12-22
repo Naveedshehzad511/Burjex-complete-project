@@ -154,8 +154,8 @@ class _PortalShellState extends ConsumerState<PortalShell> with WidgetsBindingOb
     final dest = [...PortalShell._dest, if (terminal) PortalShell._terminal];
     final loc = widget.state.matchedLocation;
     final onTerminal = loc.startsWith('/terminal');
-    // Full screen chart in the terminal: no side menu either.
-    if (onTerminal && context.isWide && ref.watch(terminalMaximizedProvider)) return Scaffold(body: widget.child);
+    // Full screen chart in the terminal, and the Windows / Mac app (the terminal only): no side menu.
+    if (isDesktopApp || (onTerminal && context.isWide && ref.watch(terminalMaximizedProvider))) return Scaffold(body: widget.child);
     final index = loc.startsWith('/new-order')
         ? dest.indexWhere((d) => d.path == '/trade')
         : dest.indexWhere((d) => loc.startsWith(d.path)).clamp(0, dest.length - 1);

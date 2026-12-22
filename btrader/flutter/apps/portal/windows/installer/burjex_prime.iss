@@ -25,7 +25,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
 OutputDir=..\..\build\installer
-OutputBaseFilename=BurjexPrime-Terminal-Setup-{#AppVersion}
+; A fixed name: on the server it is replaced by each new version, and the portal's download button keeps working.
+OutputBaseFilename=BurjexPrime-Terminal-Setup
 SetupIconFile=..\runner\resources\app_icon.ico
 UninstallDisplayIcon={app}\BurjexPrime.exe
 UninstallDisplayName=Burjex Prime Terminal

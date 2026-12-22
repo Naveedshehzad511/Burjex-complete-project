@@ -17,8 +17,9 @@ bool get isDesktopApp =>
 const double kTerminalMinWidth = 1000;
 
 /// A laptop / desktop browser or the desktop app, wide enough for the MT5-style terminal.
+/// The desktop app is only the terminal, at any window size.
 bool terminalAvailable(BuildContext context) =>
-    (kIsWeb || isDesktopApp) && MediaQuery.sizeOf(context).width >= kTerminalMinWidth;
+    isDesktopApp || (kIsWeb && MediaQuery.sizeOf(context).width >= kTerminalMinWidth);
 
 /// Start page for this screen: the Trading Terminal on a laptop / desktop, otherwise [kAppStartRoute].
 String startRouteFor(BuildContext context) => terminalAvailable(context) ? '/terminal' : kAppStartRoute;

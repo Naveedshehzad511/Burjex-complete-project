@@ -2266,7 +2266,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
           const ActiveAccountBar(compact: true, onlyWhenSpecial: true),
           if (trade.panelVisible && !bottomPanel && !inTerminal) tradePanel,
           Expanded(
-            child: _withDeskTradePanel(inTerminal && trade.panelVisible, tradePanel, _extraWindows.isEmpty
+            child: _withDeskTradePanel(inTerminal, trade.panelVisible, () => ref.read(chartTradeProvider.notifier).togglePanel(), tradePanel, _extraWindows.isEmpty
                 ? primaryChartPane()
                 : (_tileAxis == Axis.vertical
                     ? Row(children: [
@@ -2458,6 +2458,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
         item('zoom-out', Icons.zoom_out, 'Zoom Out', '−'),
         item('indicators', Icons.functions, 'Indicators'),
         item('objects', Icons.edit_outlined, 'Objects'),
+        item('one-click', Icons.touch_app_outlined, ref.read(chartTradeProvider).panelVisible ? 'Hide One Click Trading' : 'One Click Trading', 'Alt+T'),
         const PopupMenuDivider(),
         item('full', maximized ? Icons.fullscreen_exit : Icons.fullscreen, maximized ? 'Exit Full Screen' : 'Full Screen', maximized ? 'Esc' : null),
         item('settings', Icons.tune, 'Properties'),
@@ -2478,6 +2479,8 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
               _activeTool = t;
               _pendingAnchors = [];
             }));
+      case 'one-click':
+        ref.read(chartTradeProvider.notifier).togglePanel();
       case 'full':
         ref.read(terminalMaximizedProvider.notifier).state = !maximized;
       case 'settings':
@@ -3089,22 +3092,57 @@ class _StepIcon extends StatelessWidget {
 
 
 /// Desktop terminal: MT5 desktop's one-click panel, a small box floating over the chart's top-left corner
-/// (under the symbol name), instead of the phone's full-width bar above the chart.
-Widget _withDeskTradePanel(bool on, Widget panel, Widget chart) {
-  if (!on) return chart;
-  return Stack(children: [
-    Positioned.fill(child: chart),
-    Positioned(
-      key: const ValueKey('desk-trade-panel'),
-      top: 50,
-      left: 8,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(6),
-          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 2))],
+/// (under the symbol name), instead of the phone's full-width bar above the chart. A small tab with an arrow sits
+/// on top of it: arrow down opens the Buy / Sell box, arrow up closes it so the whole chart shows (also Alt+T, the
+/// toolbar button and the right-click menu).
+Widget _withDeskTradePanel(bool inTerminal, bool visible, VoidCallback toggle, Widget panel, Widget chart) {
+  if (!inTerminal) return chart;
+  return Builder(builder: (context) {
+    final cs = Theme.of(context).colorScheme;
+    final handle = Tooltip(
+      message: visible ? 'Close Buy / Sell (Alt+T)' : 'Open Buy / Sell (Alt+T)',
+      child: Material(
+        color: cs.surface.withValues(alpha: 0.95),
+        elevation: 2,
+        borderRadius: visible ? const BorderRadius.vertical(top: Radius.circular(6)) : BorderRadius.circular(6),
+        child: InkWell(
+          key: ValueKey(visible ? 'desk-trade-panel-hide' : 'desk-trade-panel-show'),
+          canRequestFocus: false,
+          onTap: toggle,
+          borderRadius: visible ? const BorderRadius.vertical(top: Radius.circular(6)) : BorderRadius.circular(6),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 2, 6, 2),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text('BUY / SELL', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: cs.onSurface.withValues(alpha: 0.75))),
+              const SizedBox(width: 2),
+              Icon(visible ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down, size: 18, color: cs.onSurface.withValues(alpha: 0.75)),
+            ]),
+          ),
         ),
-        child: ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 320, child: panel)),
       ),
-    ),
-  ]);
+    );
+    return Stack(children: [
+      Positioned.fill(child: chart),
+      Positioned(
+        key: const ValueKey('desk-trade-panel-area'),
+        top: 46,
+        left: 8,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          handle,
+          if (visible)
+            DecoratedBox(
+              key: const ValueKey('desk-trade-panel'),
+              decoration: BoxDecoration(
+                borderRadius: const BorderRadius.only(topRight: Radius.circular(6), bottomLeft: Radius.circular(6), bottomRight: Radius.circular(6)),
+                boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 2))],
+              ),
+              child: ClipRRect(
+                borderRadius: const BorderRadius.only(topRight: Radius.circular(6), bottomLeft: Radius.circular(6), bottomRight: Radius.circular(6)),
+                child: SizedBox(width: 320, child: panel),
+              ),
+            ),
+        ]),
+      ),
+    ]);
+  });
 }
