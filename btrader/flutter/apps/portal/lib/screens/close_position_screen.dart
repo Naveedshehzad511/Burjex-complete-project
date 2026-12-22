@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,11 +16,15 @@ import 'trade_screen.dart' show kMt5TitleFont, kIosMt5Blue, kIosMt5Red, mt5Volum
 /// "Close #2485836 buy 0.05 by Market with Loss -3.41". Nothing is sent until that button is tapped; then
 /// [onClose] runs the same close as before (null volume = the whole position) and the window goes away.
 class ClosePositionScreen extends ConsumerStatefulWidget {
-  const ClosePositionScreen({super.key, required this.position, required this.onClose});
+  const ClosePositionScreen({super.key, required this.position, required this.onClose, this.onMarketOrder});
   final Position position;
 
   /// Closes [volume] lots of the position, or all of it when null. The caller reports the result.
   final void Function(double? volume) onClose;
+
+  /// MT5's "Sell by Market" / "Buy by Market" under the prices: a NEW market order of [volume] lots on this symbol,
+  /// sent only by the client's own tap (the window goes away first). Null: the two buttons are not shown.
+  final void Function(String side, double volume)? onMarketOrder;
 
   @override
   ConsumerState<ClosePositionScreen> createState() => _ClosePositionScreenState();
@@ -26,6 +32,8 @@ class ClosePositionScreen extends ConsumerStatefulWidget {
 
 /// MT5 iOS colours of this window, sampled from MT5's own screen.
 const kMt5CloseOrange = Color(0xFFE09335);
+const kMt5SellBtn = Color(0xFFCE6555);
+const kMt5BuyBtn = Color(0xFF5C91EC);
 const _bg = Color(0xFFF0F0F0);
 const _grey = Color(0xFF4C4B51);
 const _faint = Color(0xFFB0B0B5);
@@ -45,23 +53,36 @@ class _ClosePositionScreenState extends ConsumerState<ClosePositionScreen> {
     return null;
   }
 
-  /// [delta] lots more or less, on the symbol's lot step, never below its minimum or above the open volume.
+  /// [delta] lots more or less, on the symbol's lot step, never below its minimum. Above the open volume only when
+  /// Sell / Buy by Market are offered (a new order may be larger); the close itself never exceeds the position.
   void _step(double delta, TradeSymbol? spec) {
     final step = spec?.lotStep ?? 0.01;
     final minLot = (spec?.minLot ?? 0.01).clamp(0.0, p.volume);
+    final maxLot = widget.onMarketOrder != null ? math.max(p.volume, spec?.maxLot ?? p.volume) : p.volume;
     var v = ((_volume + delta) / step).round() * step;
-    v = v.clamp(minLot, p.volume);
+    v = v.clamp(minLot, maxLot);
     setState(() => _volume = double.parse(v.toStringAsFixed(2)));
   }
+
+  void _market(String side) {
+    if (_sent) return;
+    _sent = true;
+    final v = _volume;
+    Navigator.of(context).pop();
+    widget.onMarketOrder!(side, v);
+  }
+
+  /// What the orange button closes: the chosen volume, at most the whole position.
+  double get _closeVolume => math.min(_volume, p.volume);
 
   void _confirm() {
     if (_sent) return;
     _sent = true;
     // The tap is felt at once, as on MT5; the close's own sound and vibration follow the server's answer.
     HapticFeedback.lightImpact();
-    final all = (_volume - p.volume).abs() < 1e-9;
+    final all = (_closeVolume - p.volume).abs() < 1e-9;
     Navigator.of(context).pop();
-    widget.onClose(all ? null : _volume);
+    widget.onClose(all ? null : _closeVolume);
   }
 
   @override
@@ -82,7 +103,7 @@ class _ClosePositionScreenState extends ConsumerState<ClosePositionScreen> {
         symbols: syms,
         snap: ref.watch(livePositionNotifierProvider),
         accountCurrency: ref.watch(activeAccountCurrencyProvider));
-    final pl = p.volume == 0 ? plAll : plAll * _volume / p.volume;
+    final pl = p.volume == 0 ? plAll : plAll * _closeVolume / p.volume;
     final side = p.side == 'BUY' ? 'buy' : 'sell';
     final desc = spec?.description;
     final display = ref.watch(symbolNameProvider)(p.symbol);
@@ -172,7 +193,28 @@ class _ClosePositionScreenState extends ConsumerState<ClosePositionScreen> {
             ]),
           ),
           const SizedBox(height: 4),
-          // The one button: exactly what will be closed, live.
+          if (widget.onMarketOrder != null)
+            Row(children: [
+              for (final (side, label, color) in [('SELL', 'Sell by Market', kMt5SellBtn), ('BUY', 'Buy by Market', kMt5BuyBtn)])
+                Expanded(
+                  child: Material(
+                    color: color,
+                    child: InkWell(
+                      key: ValueKey('close-market-$side'),
+                      onTap: () => _market(side),
+                      child: SizedBox(
+                        height: 46,
+                        child: Center(
+                          child: Text(label,
+                              style: const TextStyle(fontFamily: 'packages/btrader_core/Roboto', fontSize: 18, color: Colors.white, fontWeight: FontWeight.w400, letterSpacing: 0)),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ]),
+          if (widget.onMarketOrder != null) const SizedBox(height: 4),
+          // The orange button: exactly what will be closed, live.
           Material(
             color: kMt5CloseOrange,
             child: InkWell(
@@ -187,7 +229,7 @@ class _ClosePositionScreenState extends ConsumerState<ClosePositionScreen> {
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        'Close ${shortTicket(p.id)} $side ${mt5Volume(_volume)} by Market with ${pl < 0 ? 'Loss' : 'Profit'} ${mt5Money(pl)}',
+                        'Close ${shortTicket(p.id)} $side ${mt5Volume(_closeVolume)} by Market with ${pl < 0 ? 'Loss' : 'Profit'} ${mt5Money(pl)}',
                         maxLines: 1,
                         style: const TextStyle(fontFamily: 'packages/btrader_core/Roboto', fontSize: 18, color: Colors.white, fontWeight: FontWeight.w400, letterSpacing: 0),
                       ),

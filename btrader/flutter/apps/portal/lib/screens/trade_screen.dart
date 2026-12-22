@@ -5,6 +5,7 @@ import 'package:btrader_core/btrader_core.dart';
 
 import '../widgets/trade_result.dart';
 import 'close_position_screen.dart';
+import '../state/market_order.dart';
 import '../widgets/margin_warning.dart';
 import '../widgets/trailing_stop_sheet.dart';
 import '../widgets/ios_glass.dart';
@@ -265,7 +266,11 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             if (!readonly)
               action(ctx, 'close', 'Close Position', () {
                 Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
-                  builder: (_) => ClosePositionScreen(position: p, onClose: (v) => close(p, volume: v)),
+                  builder: (_) => ClosePositionScreen(
+                    position: p,
+                    onClose: (v) => close(p, volume: v),
+                    onMarketOrder: (side, v) => placeMarketOrder(context, ref, symbol: p.symbol, side: side, volume: v),
+                  ),
                 ));
               }, red: true),
             if (!readonly) action(ctx, 'modify', 'Modify Position', () => _modify(context, ref, p, refresh)),
