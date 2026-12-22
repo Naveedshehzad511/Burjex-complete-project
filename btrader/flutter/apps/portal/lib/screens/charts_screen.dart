@@ -550,8 +550,63 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     return true;
   }
 
+  /// A position's own line dragged to [px]: true = SL (the loss side: below a Buy, above a Sell), false = TP.
+  static bool _entryDragIsSl(String side, double open, double px) => side == 'BUY' ? px < open : px > open;
+
+  /// Desktop terminal: an SL / TP line (or a position's own line) dropped with the mouse on an existing position /
+  /// order that is not open in the edit card. Asks once, then saves only that SL or TP, through the same call as
+  /// the card's SL / TP ([_setProtective]); the engine checks the price, and a refusal puts the line back.
+  Future<bool> _terminalDrop(ChartLevel l, double v) async {
+    if (TerminalNav.maybeOf(context) == null) return false;
+    final id = l.id ?? '';
+    if (_edit != null && _edit!.targetId == id) return false; // the edit card is open: its own flow
+    if (l.kind != LevelKind.sl && l.kind != LevelKind.tp && l.kind != LevelKind.entry) return false;
+    final pos = (ref.read(accountPositionsProvider).valueOrNull ?? const <Position>[]).where((x) => x.id == id).firstOrNull;
+    final ord = pos != null ? null : (ref.read(pendingOrdersProvider).valueOrNull ?? const <PendingOrder>[]).where((x) => x.id == id).firstOrNull;
+    if (pos == null && ord == null) return true;
+    if (l.kind == LevelKind.entry && pos == null) return true;
+    if (_edit != null && _edit!.isDraft) return true; // a new order is being set up: leave it alone
+    final side = pos?.side ?? ord!.side;
+    final sl = l.kind == LevelKind.entry ? _entryDragIsSl(side, pos!.openPrice, v) : l.kind == LevelKind.sl;
+    final digits = _spec()?.digits ?? 5;
+    final what = sl ? 'Stop Loss' : 'Take Profit';
+    final name = pos != null ? '${pos.side} ${lotText(pos.volume)} ${pos.symbol}' : '${ord!.label} ${ord.symbol}';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const ValueKey('terminal-drag-confirm'),
+        title: Text('Modify $what'),
+        content: Text('$name\n$what: ${v.toStringAsFixed(digits)}'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          FilledButton(key: const ValueKey('terminal-drag-modify'), onPressed: () => Navigator.of(ctx).pop(true), child: const Text('Modify')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return true;
+    final e = pos != null
+        ? ChartEdit.position(id: pos.id, side: pos.side, entry: pos.openPrice, sl: pos.slPrice, tp: pos.tpPrice)
+        : ChartEdit.order(
+            id: ord!.id, orderType: ord.type, side: ord.side, entry: ord.entry, sl: ord.sl, tp: ord.tp,
+            volume: ord.volume, hasStopField: ord.hasStopField, limit: ord.limit);
+    final keep = _edit;
+    _edit = e; // [_setProtective] saves for the edit target; the card itself is not opened
+    try {
+      await _setProtective(sl: sl, value: v);
+    } finally {
+      if (mounted && identical(_edit, e)) setState(() => _edit = keep);
+    }
+    return true;
+  }
+
   void _onLevelDragEnd(ChartLevel l, double price) {
     if (_readonly) return _toastReadonly();
+    final digits0 = _spec()?.digits ?? 5;
+    if (TerminalNav.maybeOf(context) != null && !(_edit != null && _edit!.targetId == (l.id ?? '')) &&
+        (l.kind == LevelKind.sl || l.kind == LevelKind.tp || l.kind == LevelKind.entry)) {
+      unawaited(_terminalDrop(l, double.parse(price.toStringAsFixed(digits0))));
+      return;
+    }
     FocusManager.instance.primaryFocus
         ?.unfocus(); // let the panel fields show the dragged value
     final digits = _spec()?.digits ?? 5;
@@ -998,6 +1053,9 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     final slColor = pal[ChartColorKey.slLine] ?? kDefaultChartColors[ChartColorKey.slLine]!,
         tpColor = pal[ChartColorKey.tpLine] ?? kDefaultChartColors[ChartColorKey.tpLine]!;
     final slText = pal[ChartColorKey.slText], tpText = pal[ChartColorKey.tpText];
+    // Desktop terminal (MT5 desktop): SL / TP lines are dragged with the mouse straight away (no tap first), and
+    // dragging a position's own line away from it sets a new SL (towards the loss side) or TP (profit side).
+    final mouseDrag = !readonly && TerminalNav.maybeOf(context) != null;
     for (final p in positions.where((p) => p.symbol == sym)) {
       final editing = edit != null && edit.isPosition && edit.id == p.id;
       if (showPositions || editing) {
@@ -1005,7 +1063,11 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
         // as the Trade tab (engine push first, else the live quote).
         final (entryLabel, plColor) = _entryLabel(p, livePl, quotes, symbols, tc, showPl: showPl);
         out.add(ChartLevel(p.openPrice, lineOf(p.side == 'BUY', ChartColorKey.buyLine, ChartColorKey.sellLine), entryLabel,
-            id: p.id, kind: LevelKind.entry, tappable: !readonly, boxed: false, plColor: showPl ? plColor : null, textColor: textOf(p.side == 'BUY')));
+            id: p.id, kind: LevelKind.entry, tappable: !readonly, boxed: false, plColor: showPl ? plColor : null, textColor: textOf(p.side == 'BUY'),
+            draggable: mouseDrag && !editing,
+            labelFor: mouseDrag && !editing
+                ? (px) => _protLabel(_entryDragIsSl(p.side, p.openPrice, px) ? 'SL' : 'TP', p.side, p.volume, p.openPrice, px, sym, symbols)
+                : null));
       }
       final sl = (showSlTp || editing) ? (editing ? edit.sl : p.slPrice) : null;
       final tp = (showSlTp || editing) ? (editing ? edit.tp : p.tpPrice) : null;
@@ -1015,7 +1077,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             id: p.id,
             kind: LevelKind.sl,
             textColor: slText,
-            draggable: !readonly && editing,
+            draggable: !readonly && editing || mouseDrag,
             tappable: !readonly,
             labelFor: (px) => _protLabel('SL', p.side, p.volume, p.openPrice, px, sym, symbols)));
       if (tp != null)
@@ -1024,7 +1086,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             id: p.id,
             kind: LevelKind.tp,
             textColor: tpText,
-            draggable: !readonly && editing,
+            draggable: !readonly && editing || mouseDrag,
             tappable: !readonly,
             labelFor: (px) => _protLabel('TP', p.side, p.volume, p.openPrice, px, sym, symbols)));
     }
@@ -1068,7 +1130,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             id: o.id,
             kind: LevelKind.sl,
             textColor: slText,
-            draggable: !readonly && editing,
+            draggable: !readonly && editing || mouseDrag,
             tappable: !readonly,
             labelFor: (px) => _protLabel('SL', o.side, oVol, fillRef, px, sym, symbols)));
       if (tp != null)
@@ -1077,7 +1139,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             id: o.id,
             kind: LevelKind.tp,
             textColor: tpText,
-            draggable: !readonly && editing,
+            draggable: !readonly && editing || mouseDrag,
             tappable: !readonly,
             labelFor: (px) => _protLabel('TP', o.side, oVol, fillRef, px, sym, symbols)));
     }
