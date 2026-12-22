@@ -84,6 +84,8 @@ interface AggCandle {
   h: number;
   l: number;
   c: number;
+  /** Tick volume (MT5's tick_volume, or the ticks the engine counted). */
+  v: number;
   /** Wall-clock ms of last successful DB persist for this tip (0 = never). */
   lastPersistAt: number;
 }
@@ -95,6 +97,8 @@ interface PersistRow {
   h: number;
   l: number;
   c: number;
+  /** Tick volume. Missing = 0. */
+  v?: number;
   /**
    * Bridge bar for a bucket inside the canonical era: insert it only if no bar
    * exists, never overwrite one. Lets MT5 history repair holes left by a
@@ -315,7 +319,7 @@ function aggregateTick(symbol: string, bid: number, tsMs: number): CandleUpdate[
     if (!canonicalSince.has(symbol)) canonicalSince.set(symbol, c.t);
 
     if (u.closed) {
-      pendingClosed.push({ symbol, tf: c.tf, t: c.t, o: c.o, h: c.h, l: c.l, c: c.c });
+      pendingClosed.push({ symbol, tf: c.tf, t: c.t, o: c.o, h: c.h, l: c.l, c: c.c, v: c.v });
       continue;
     }
 
@@ -326,6 +330,7 @@ function aggregateTick(symbol: string, bid: number, tsMs: number): CandleUpdate[
       h: c.h,
       l: c.l,
       c: c.c,
+      v: c.v,
       // Keep the throttle clock across updates to the same bar; reset on a new one.
       lastPersistAt: prev && prev.t === c.t ? prev.lastPersistAt : 0,
     });
@@ -420,18 +425,21 @@ function publishCandleUpdates(
  *   inside the canonical era, so an MT5 bar can repair a hole left by a restart
  *   but can never restate a bar the tick engine already produced. Without this
  *   a hole was permanent, because the bars were dropped rather than considered.
+ *   The one exception is the volume of a stored bar that has none (bars stored
+ *   before volume was persisted): it takes MT5's. Prices are never touched.
  */
 async function persistCandleBatch(rows: PersistRow[], gapFill = false): Promise<void> {
   if (rows.length === 0) return;
   const values = rows.map(
     (r) =>
-      Prisma.sql`(${r.symbol}, ${r.tf}, ${r.t}, ${r.o}, ${r.h}, ${r.l}, ${r.c}, 0, NOW())`,
+      Prisma.sql`(${r.symbol}, ${r.tf}, ${r.t}, ${r.o}, ${r.h}, ${r.l}, ${r.c}, ${r.v ?? 0}, NOW())`,
   );
   if (gapFill) {
     await prisma.$executeRaw`
       INSERT INTO market_candles (symbol, tf, t, o, h, l, c, v, "updatedAt")
       VALUES ${Prisma.join(values)}
-      ON CONFLICT (symbol, tf, t) DO NOTHING
+      ON CONFLICT (symbol, tf, t) DO UPDATE SET v = EXCLUDED.v
+        WHERE market_candles.v = 0 AND EXCLUDED.v > 0
     `;
     return;
   }
@@ -485,7 +493,9 @@ async function persistBridgeCandles(
     // Accept closed bars and the current forming bucket; ignore future buckets.
     if (t > nowBucket) continue;
     if (!(o > 0 && h > 0 && l > 0 && c > 0) || h < l) continue;
-    byT.set(t, { symbol, tf, t, o, h, l, c });
+    // MT5 tick_volume. Kept: before, every stored bar's volume was written as 0.
+    const v = Number(b.v);
+    byT.set(t, { symbol, tf, t, o, h, l, c, v: Number.isFinite(v) && v > 0 ? v : 0 });
   }
   // Historical -> live boundary.
   //
@@ -520,6 +530,7 @@ async function persistBridgeCandles(
       h: tip.h,
       l: tip.l,
       c: tip.c,
+      v: tip.v ?? 0,
       lastPersistAt: 0,
     });
     dirty.add(key);
@@ -583,6 +594,7 @@ async function flushCandlesOnce(): Promise<void> {
           h: cd.h,
           l: cd.l,
           c: cd.c,
+          v: cd.v,
         };
         if (!pushUnique(row, [])) continue;
         tipSnapshots.set(key, row);
@@ -617,7 +629,8 @@ async function flushCandlesOnce(): Promise<void> {
         written.o === cd.o &&
         written.h === cd.h &&
         written.l === cd.l &&
-        written.c === cd.c
+        written.c === cd.c &&
+        written.v === cd.v
       ) {
         dirty.delete(key);
       }
