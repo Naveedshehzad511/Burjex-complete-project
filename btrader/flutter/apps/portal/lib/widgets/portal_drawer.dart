@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -197,6 +198,8 @@ class PortalDrawer extends ConsumerWidget {
               // Profile, Open Account, Security / 2FA, Account History and Notifications are reached from the
               // Home screen (profile button / "+ Open Account") and the Profile page, not from this menu.
               item(Icons.card_giftcard_outlined, 'Trade And Win', () => go('/soon/Trade%20And%20Win')),
+              // Website only: install the terminal on a laptop / download the Windows / macOS app.
+              if (kIsWeb) item(Icons.desktop_windows_outlined, 'Desktop Terminal', () => go('/desktop-terminal')),
               item(Icons.gavel_outlined, 'Legal Agreements', () => go('/legal')),
             ]),
           ),

@@ -608,7 +608,7 @@ class _SecuritySetupScreenState extends ConsumerState<SecuritySetupScreen> {
 
   Future<void> _done() async {
     await ref.read(appLockProvider.notifier).markPromptDone();
-    if (mounted) context.go(kAppStartRoute);
+    if (mounted) context.go(startRouteFor(context));
   }
 
   Future<void> _face() async {
@@ -620,7 +620,7 @@ class _SecuritySetupScreenState extends ConsumerState<SecuritySetupScreen> {
     if (!mounted) return;
     setState(() => _busy = false);
     if (ok) {
-      context.go(kAppStartRoute);
+      context.go(startRouteFor(context));
     } else {
       setState(() => _error = '${faceLockLabel()} was not turned on. Check that a face or fingerprint is set up on this phone.');
     }
@@ -628,7 +628,7 @@ class _SecuritySetupScreenState extends ConsumerState<SecuritySetupScreen> {
 
   Future<void> _pin() async {
     final ok = await Navigator.of(context).push<bool>(MaterialPageRoute(builder: (_) => const PinSetupPage()));
-    if (ok == true && mounted) context.go(kAppStartRoute);
+    if (ok == true && mounted) context.go(startRouteFor(context));
   }
 
   @override

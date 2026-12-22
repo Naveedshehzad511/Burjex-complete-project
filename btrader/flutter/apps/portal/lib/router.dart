@@ -28,6 +28,7 @@ import 'screens/reset_password_screen.dart';
 import 'screens/security_screens.dart';
 import 'screens/support_screens.dart';
 import 'security/app_lock.dart';
+import 'screens/desktop_terminal_screen.dart';
 import 'screens/trade_screen.dart';
 import 'screens/verify_email_screen.dart';
 import 'screens/verify_otp_screen.dart';
@@ -59,10 +60,10 @@ final routerProvider = Provider<GoRouter>((ref) {
       if (loc == '/reset-password' || loc == '/verify-email') return null;
       // First sign-in on this phone: the optional PIN / Face Lock screen, once (Skip counts as answered).
       final lock = ref.read(appLockProvider);
-      final needsSetup = !kIsWeb && lock.loaded && !lock.promptDone;
+      final needsSetup = !kIsWeb && !isDesktopApp && lock.loaded && !lock.promptDone;
       if (needsSetup) return loc == '/security-setup' ? null : '/security-setup';
-      if (loc == '/security-setup') return kAppStartRoute;
-      if (onAuth) return kAppStartRoute;
+      if (loc == '/security-setup') return startRouteFor(context);
+      if (onAuth) return startRouteFor(context);
       return fundingRedirect(loc); // iPhone / iPad: no deposit or withdrawal
     },
     routes: [
@@ -122,6 +123,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: '/ib/team-withdrawals', builder: (_, __) => const IbTeamReportScreen(kind: 'withdrawals')),
       GoRoute(path: '/legal', builder: (_, __) => const LegalAgreementsScreen()),
       GoRoute(path: '/trading-platform', builder: (_, __) => const TradingPlatformScreen()),
+      GoRoute(path: '/desktop-terminal', builder: (_, __) => const DesktopTerminalScreen()),
       GoRoute(path: '/support', builder: (_, __) => const SupportScreen()),
       GoRoute(path: '/support/new', builder: (_, __) => const NewTicketScreen()),
       GoRoute(path: '/support/chat', builder: (_, __) => const SupportChatScreen()),

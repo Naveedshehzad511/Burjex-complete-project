@@ -342,6 +342,7 @@ class CandleChart extends StatefulWidget {
     this.onSelectTool,
     this.onOpenIndicators,
     this.onOpenChartMenu,
+    this.onContextMenu,
     this.onOpenSettings,
     this.onOpenObjects,
     this.onDuplicate,
@@ -491,6 +492,10 @@ class CandleChart extends StatefulWidget {
   /// When set (the iPhone app), a tap on empty chart calls this instead of opening the round menu,
   /// so the caller can show its own menu. Null on Android and web: the round menu, as before.
   final VoidCallback? onOpenChartMenu;
+
+  /// Desktop terminal: a right-click on empty chart (not on a drawing) opens the caller's context menu at
+  /// [globalPosition], as MT5 desktop does. Null elsewhere: a right-click only acts on drawings.
+  final void Function(Offset globalPosition)? onContextMenu;
 
   /// The round menu's Settings (sliders) wedge: opens Chart Settings. No wedge when null.
   final VoidCallback? onOpenSettings;
@@ -1765,7 +1770,9 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
             if (!widget.crosshairMode) setState(() => _cross = null);
           },
           // Web / desktop: a right-click on a drawing opens the same actions.
-          onSecondaryTapUp: (d) => drawingActionsAt(d.localPosition),
+          onSecondaryTapUp: (d) {
+            if (!drawingActionsAt(d.localPosition)) widget.onContextMenu?.call(d.globalPosition);
+          },
           // iOS (the glass chart menu): no double-tap Auto fit, so a tap opens the menu at once instead of
           // waiting ~300 ms to rule out a second tap. Android / web keep it.
           onDoubleTapDown: widget.onOpenChartMenu != null ? null : (d) => _doubleTapAt = d.localPosition,

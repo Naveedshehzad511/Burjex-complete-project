@@ -1,12 +1,15 @@
 import 'dart:math' as math;
 
 import 'package:btrader_core/btrader_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../nav.dart';
+import '../services/pwa_install.dart';
 import '../services/sound_service.dart';
 import '../session/sessions.dart';
 import '../state/pending_orders.dart';
@@ -42,7 +45,15 @@ class _TerminalScreenState extends ConsumerState<TerminalScreen> {
   final _focus = FocusNode(debugLabel: 'terminal');
 
   @override
+  void initState() {
+    super.initState();
+    // The browser's own right-click menu would open on top of the terminal's (chart, Market Watch, trades).
+    if (kIsWeb) BrowserContextMenu.disableContextMenu();
+  }
+
+  @override
   void dispose() {
+    if (kIsWeb) BrowserContextMenu.enableContextMenu();
     _focus.dispose();
     super.dispose();
   }
@@ -245,6 +256,9 @@ class _StatusStrip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 6),
       child: Row(children: [
         btn('terminal-new-order', Icons.add_circle_outline, 'New Order (F9)', true, onNewOrder),
+        // In a browser tab: offer the installed terminal (own window, desktop icon) / the Windows and macOS app.
+        if (kIsWeb && pwaInstallState() != PwaInstall.installed)
+          btn('terminal-desktop-app', Icons.install_desktop, 'Install Terminal', true, () => context.push('/desktop-terminal')),
         const Spacer(),
         btn('terminal-toggle-toolbox', Icons.view_agenda_outlined, 'Toolbox (Ctrl+T)', toolboxOpen, onToggleToolbox),
         btn('terminal-toggle-watch', Icons.view_list_outlined, 'Market Watch (Ctrl+M)', watchOpen, onToggleWatch),

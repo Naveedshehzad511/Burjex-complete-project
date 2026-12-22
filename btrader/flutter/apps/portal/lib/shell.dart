@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:btrader_core/btrader_core.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,6 +10,7 @@ import 'nav.dart' show terminalMaximizedProvider;
 import 'screens/history_screen.dart' show historyProvider;
 import 'screens/ib_screens.dart' show refreshIbState;
 import 'services/sound_service.dart';
+import 'state/start_route.dart';
 import 'session/sessions.dart';
 import 'widgets/ios_glass.dart';
 import 'widgets/live_activity_watcher.dart';
@@ -150,7 +150,7 @@ class _PortalShellState extends ConsumerState<PortalShell> with WidgetsBindingOb
     // from the trading session), so it stays available even while Quotes / Chart /
     // Trade / History show another client's account read-only — its Trade button
     // switches back to the user's own account.
-    final terminal = kIsWeb && context.isDesktop;
+    final terminal = terminalAvailable(context);
     final dest = [...PortalShell._dest, if (terminal) PortalShell._terminal];
     final loc = widget.state.matchedLocation;
     final onTerminal = loc.startsWith('/terminal');

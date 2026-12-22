@@ -1991,6 +1991,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                       _activeTool = t;
                       _pendingAnchors = [];
                     }),
+                    onContextMenu: inTerminal ? (pos) => _deskChartMenu(context, pos, digits) : null,
                     onOpenIndicators: () => showIndicatorsSheet(context),
                     onOpenObjects: () => showDrawingsSheet(
                       context,
@@ -2263,9 +2264,9 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
           // 4 + 2 px margin (see iosHeader), so the SELL / BUY panel below is never covered.
           SizedBox(height: barH + 1),
           const ActiveAccountBar(compact: true, onlyWhenSpecial: true),
-          if (trade.panelVisible && !bottomPanel) tradePanel,
+          if (trade.panelVisible && !bottomPanel && !inTerminal) tradePanel,
           Expanded(
-            child: _extraWindows.isEmpty
+            child: _withDeskTradePanel(inTerminal && trade.panelVisible, tradePanel, _extraWindows.isEmpty
                 ? primaryChartPane()
                 : (_tileAxis == Axis.vertical
                     ? Row(children: [
@@ -2281,7 +2282,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                             height: 1, color: Theme.of(context).dividerColor),
                         Expanded(
                             child: secondaryChartPane(_extraWindows.first)),
-                      ])),
+                      ]))),
           ),
           if (_edit != null)
             SafeArea(
@@ -2336,7 +2337,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
               )),
             ),
           // "Trading panel at the bottom": the same panel, directly above the bottom navigation.
-          if (trade.panelVisible && bottomPanel) tradePanel,
+          if (trade.panelVisible && bottomPanel && !inTerminal) tradePanel,
           ]),
           Positioned(
             top: 0,
@@ -2432,6 +2433,57 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
   }
 
   void _showChartSettings(BuildContext context) => GoRouter.of(context).push('/chart-settings');
+
+  /// Desktop terminal: MT5 desktop's right-click menu on the chart.
+  Future<void> _deskChartMenu(BuildContext context, Offset at, int digits) async {
+    final size = MediaQuery.sizeOf(context);
+    final maximized = ref.read(terminalMaximizedProvider);
+    PopupMenuItem<String> item(String v, IconData icon, String label, [String? keys]) => PopupMenuItem<String>(
+          value: v,
+          height: 36,
+          child: Row(children: [
+            Icon(icon, size: 18),
+            const SizedBox(width: 12),
+            Expanded(child: Text(label)),
+            if (keys != null) Text(keys, style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+          ]),
+        );
+    final v = await showMenu<String>(
+      context: context,
+      position: RelativeRect.fromLTRB(at.dx, at.dy, size.width - at.dx, size.height - at.dy),
+      items: [
+        item('order', Icons.add_circle_outline, 'New Order', 'F9'),
+        const PopupMenuDivider(),
+        item('zoom-in', Icons.zoom_in, 'Zoom In', '+'),
+        item('zoom-out', Icons.zoom_out, 'Zoom Out', '−'),
+        item('indicators', Icons.functions, 'Indicators'),
+        item('objects', Icons.edit_outlined, 'Objects'),
+        const PopupMenuDivider(),
+        item('full', maximized ? Icons.fullscreen_exit : Icons.fullscreen, maximized ? 'Exit Full Screen' : 'Full Screen', maximized ? 'Esc' : null),
+        item('settings', Icons.tune, 'Properties'),
+      ],
+    );
+    if (!mounted || v == null || !context.mounted) return;
+    switch (v) {
+      case 'order':
+        TerminalNav.maybeOf(context)?.openTrade(_symbol);
+      case 'zoom-in':
+        requestChartZoom(0.8);
+      case 'zoom-out':
+        requestChartZoom(1.25);
+      case 'indicators':
+        showIndicatorsSheet(context);
+      case 'objects':
+        showDrawingsSheet(context, symbol: _symbol, digits: digits, onSelectTool: (t) => setState(() {
+              _activeTool = t;
+              _pendingAnchors = [];
+            }));
+      case 'full':
+        ref.read(terminalMaximizedProvider.notifier).state = !maximized;
+      case 'settings':
+        _showChartSettings(context);
+    }
+  }
 
   static String _menuTitle(String symbol, String? description) =>
       description == null || description.trim().isEmpty ? symbol : '$symbol: $description';
@@ -3033,4 +3085,26 @@ class _StepIcon extends StatelessWidget {
     );
     return tooltip == null ? btn : Tooltip(message: tooltip!, child: btn);
   }
+}
+
+
+/// Desktop terminal: MT5 desktop's one-click panel, a small box floating over the chart's top-left corner
+/// (under the symbol name), instead of the phone's full-width bar above the chart.
+Widget _withDeskTradePanel(bool on, Widget panel, Widget chart) {
+  if (!on) return chart;
+  return Stack(children: [
+    Positioned.fill(child: chart),
+    Positioned(
+      key: const ValueKey('desk-trade-panel'),
+      top: 50,
+      left: 8,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(6),
+          boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8, offset: Offset(0, 2))],
+        ),
+        child: ClipRRect(borderRadius: BorderRadius.circular(6), child: SizedBox(width: 320, child: panel)),
+      ),
+    ),
+  ]);
 }

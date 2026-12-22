@@ -68,7 +68,7 @@ class _VerifyOtpScreenState extends ConsumerState<VerifyOtpScreen> {
         return;
       }
       ref.read(pendingSignupProvider.notifier).state = null;
-      if (mounted) context.go(kAppStartRoute);
+      if (mounted) context.go(startRouteFor(context));
     } catch (e) {
       setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
     } finally {
