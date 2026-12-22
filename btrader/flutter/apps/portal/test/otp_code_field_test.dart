@@ -35,6 +35,25 @@ void main() {
     expect(find.descendant(of: find.byKey(const ValueKey('otp-box-3')), matching: find.text('4')), findsOneWidget);
   });
 
+  testWidgets('a paste into a field that already has a digit replaces it', (t) async {
+    final c = await _pump(t);
+    await t.enterText(find.byKey(const ValueKey('f')), '0');
+    await t.pump();
+    // What the system Paste does: the copied text is inserted after the "0".
+    t.testTextInput.updateEditingValue(const TextEditingValue(text: '0079643', selection: TextSelection.collapsed(offset: 7)));
+    await t.pump();
+    expect(c.text, '079643');
+    t.testTextInput.updateEditingValue(const TextEditingValue(text: '079643 Code: 334830', selection: TextSelection.collapsed(offset: 19)));
+    await t.pump();
+    expect(c.text, '334830');
+  });
+
+  testWidgets('the hidden input uses a 16 px font (no Safari zoom)', (t) async {
+    await _pump(t);
+    final tf = t.widget<TextField>(find.byKey(const ValueKey('f')));
+    expect(tf.style!.fontSize, greaterThanOrEqualTo(16));
+  });
+
   testWidgets('Paste code fills every box from the clipboard', (t) async {
     String? completed;
     final c = await _pump(t, clipboard: 'Code: 057 256', done: (v) => completed = v);

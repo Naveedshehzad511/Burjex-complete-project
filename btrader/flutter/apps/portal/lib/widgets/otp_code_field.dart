@@ -105,12 +105,12 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
                 autofocus: widget.autofocus,
                 keyboardType: TextInputType.number,
                 autofillHints: const [AutofillHints.oneTimeCode],
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(OtpCodeField.length),
-                ],
+                inputFormatters: const [_OtpInputFormatter()],
                 showCursor: false,
-                style: const TextStyle(color: Colors.transparent, fontSize: 1),
+                enableSuggestions: false,
+                autocorrect: false,
+                // 16 px, not smaller: iPhone Safari zooms the whole page into a text box with a smaller font.
+                style: const TextStyle(color: Colors.transparent, fontSize: 16, height: 1),
                 decoration: const InputDecoration(border: InputBorder.none, counterText: '', isCollapsed: true),
                 onChanged: _onText,
               ),
@@ -162,5 +162,34 @@ class _OtpCodeFieldState extends State<OtpCodeField> {
         ),
       ),
     ]);
+  }
+}
+
+/// Digits only, at most 6. A paste replaces what was typed before, so pasting "079643" into a field that
+/// already holds "0" gives "079643", not "007964".
+class _OtpInputFormatter extends TextInputFormatter {
+  const _OtpInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(TextEditingValue oldValue, TextEditingValue newValue) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    String code;
+    if (digits.length <= OtpCodeField.length) {
+      code = digits;
+    } else {
+      // Find what was inserted: drop the part shared with the old text at the start and at the end.
+      final a = oldValue.text, b = newValue.text;
+      var start = 0;
+      while (start < a.length && start < b.length && a[start] == b[start]) {
+        start++;
+      }
+      var end = 0;
+      while (end < a.length - start && end < b.length - start && a[a.length - 1 - end] == b[b.length - 1 - end]) {
+        end++;
+      }
+      final inserted = OtpCodeField.digitsFrom(b.substring(start, b.length - end));
+      code = inserted ?? digits.substring(0, OtpCodeField.length);
+    }
+    return TextEditingValue(text: code, selection: TextSelection.collapsed(offset: code.length));
   }
 }
