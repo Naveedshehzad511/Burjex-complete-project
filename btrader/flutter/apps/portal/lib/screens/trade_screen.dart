@@ -231,7 +231,6 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
       final head = light ? const Color(0xFFF2F2F2) : const Color(0xFF2C2C2E);
       final ink = light ? Colors.black : Colors.white;
       final grey = light ? const Color(0xFF8A8A8E) : const Color(0xFF98989F);
-      final line = light ? const Color(0xFFE3E3E8) : const Color(0xFF38383A);
       const blue = Color(0xFF2F7CF6);
       const tab = [FontFeature.tabularFigures()];
       final sideColor = p.side == 'BUY' ? tc.buy : tc.sell;
@@ -246,9 +245,10 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             key: ValueKey('ios-pos-$key'),
             onTap: () => run(ctx, f),
             child: SizedBox(
-              height: 52,
+              height: 50,
               child: Center(
-                child: Text(text, style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500, letterSpacing: 0, color: red ? tc.loss : blue)),
+                // Sized against MT5 iOS on the same phone (labels, card text ~ 0.87 of before).
+                child: Text(text, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w500, letterSpacing: 0, color: red ? tc.loss : blue)),
               ),
             ),
           );
@@ -305,8 +305,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   final move = cur == null ? null : (cur - p.openPrice) * dir;
                   final pts = move == null ? null : (move / math.pow(10, -p.digits)).round();
                   final pc = (move == null || p.openPrice == 0) ? null : move / p.openPrice * 100;
-                  final small = TextStyle(fontSize: 17, height: 1.25, letterSpacing: 0, color: grey, fontFeatures: tab);
-                  final val = TextStyle(fontSize: 17, height: 1.25, letterSpacing: 0, color: ink, fontFeatures: tab);
+                  final small = TextStyle(fontSize: 14.5, height: 1.25, letterSpacing: 0, color: grey, fontFeatures: tab);
+                  final val = TextStyle(fontSize: 14.5, height: 1.25, letterSpacing: 0, color: ink, fontFeatures: tab);
                   Widget kv(String k, String v) => Row(children: [Text(k, style: small), const SizedBox(width: 8), Text(v, style: val)]);
                   return Container(
                     key: const ValueKey('ios-pos-card'),
@@ -325,12 +325,12 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                                   const TextSpan(text: ' '),
                                   TextSpan(text: '${p.side.toLowerCase()} ${p.volume.toStringAsFixed(2)}', style: TextStyle(color: sideColor, fontWeight: FontWeight.w500)),
                                 ]),
-                                style: const TextStyle(fontFamily: kMt5TitleFont, fontSize: 21, height: 1.15, letterSpacing: 0, fontWeight: FontWeight.w600),
+                                style: const TextStyle(fontFamily: kMt5TitleFont, fontSize: 18, height: 1.15, letterSpacing: 0, fontWeight: FontWeight.w600),
                               ),
                               if (desc != null) Text(desc, style: small),
                             ]),
                           ),
-                          Text(_ticketOf(p), style: TextStyle(fontSize: 15.5, letterSpacing: 0, color: ink.withValues(alpha: 0.75), fontFeatures: tab)),
+                          Text(_ticketOf(p), style: TextStyle(fontSize: 14, letterSpacing: 0, color: ink.withValues(alpha: 0.75), fontFeatures: tab)),
                         ]),
                       ),
                       Padding(
@@ -340,14 +340,14 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Text('${price(p.openPrice, p.digits)} → ${cur == null ? '—' : price(cur, p.digits)}',
-                                    style: val.copyWith(fontSize: 18.5, color: light ? const Color(0xFF3A3A3C) : ink)),
+                                    style: val.copyWith(fontSize: 16.5, color: light ? const Color(0xFF3A3A3C) : ink)),
                                 if (pts != null && pc != null)
                                   Text('Δ = $pts (${pc < 0 ? '-' : ''}${pc.abs().toStringAsFixed(2)}%)',
-                                      style: TextStyle(fontSize: 16, letterSpacing: 0, color: move! >= 0 ? blue : tc.loss, fontFeatures: tab)),
+                                      style: TextStyle(fontSize: 14, letterSpacing: 0, color: move! >= 0 ? blue : tc.loss, fontFeatures: tab)),
                               ]),
                             ),
                             Text(mt5Money(plNow),
-                                style: TextStyle(fontFamily: kMt5TitleFont, fontSize: 27, fontWeight: FontWeight.w500, letterSpacing: 0, color: mt5PlColor(context, plNow), fontFeatures: tab)),
+                                style: TextStyle(fontFamily: kMt5TitleFont, fontSize: 24, fontWeight: FontWeight.w500, letterSpacing: 0, color: mt5PlColor(context, plNow), fontFeatures: tab)),
                           ]),
                           const SizedBox(height: 6),
                           Row(children: [
@@ -371,7 +371,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                     color: Colors.transparent,
                     child: Column(children: [
                       for (var i = 0; i < actions.length; i++) ...[
-                        if (i > 0) Divider(height: 0.6, thickness: 0.6, color: line),
+                        // MT5 iOS: no lines between the actions.
                         actions[i],
                       ],
                     ]),

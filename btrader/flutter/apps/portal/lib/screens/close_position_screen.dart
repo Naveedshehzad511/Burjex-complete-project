@@ -108,7 +108,7 @@ class _ClosePositionScreenState extends ConsumerState<ClosePositionScreen> {
     final desc = spec?.description;
     final display = ref.watch(symbolNameProvider)(p.symbol);
 
-    const rowText = TextStyle(fontSize: 17, color: Colors.black, letterSpacing: 0);
+    const rowText = TextStyle(fontSize: 15, color: Colors.black, letterSpacing: 0);
     Widget row(String k, String v, {Color? vColor, Key? key}) => SizedBox(
           height: 46,
           child: Padding(
@@ -124,7 +124,7 @@ class _ClosePositionScreenState extends ConsumerState<ClosePositionScreen> {
           child: InkWell(
             key: ValueKey('close-vol-$t'),
             onTap: () => _step(d, spec),
-            child: SizedBox(height: 50, child: Center(child: Text(t, style: const TextStyle(fontSize: 17, color: kIosMt5Blue, fontWeight: FontWeight.w500)))),
+            child: SizedBox(height: 50, child: Center(child: Text(t, style: const TextStyle(fontSize: 15, color: kIosMt5Blue, fontWeight: FontWeight.w500)))),
           ),
         );
 
@@ -173,7 +173,7 @@ class _ClosePositionScreenState extends ConsumerState<ClosePositionScreen> {
                   child: GestureDetector(
                     // MT5: a smaller volume closes only part of the position; tap here for the whole of it again.
                     onTap: () => setState(() => _volume = p.volume),
-                    child: Center(child: Text(mt5Volume(_volume), key: const ValueKey('close-volume'), style: const TextStyle(fontSize: 17, color: Colors.black))),
+                    child: Center(child: Text(mt5Volume(_volume), key: const ValueKey('close-volume'), style: const TextStyle(fontSize: 15, color: Colors.black))),
                   ),
                 ),
                 stepBtn('+0.1', 0.1),
@@ -206,7 +206,7 @@ class _ClosePositionScreenState extends ConsumerState<ClosePositionScreen> {
                         height: 46,
                         child: Center(
                           child: Text(label,
-                              style: const TextStyle(fontFamily: 'packages/btrader_core/Roboto', fontSize: 18, color: Colors.white, fontWeight: FontWeight.w400, letterSpacing: 0)),
+                              style: const TextStyle(fontFamily: 'packages/btrader_core/Roboto', fontSize: 15.5, color: Colors.white, fontWeight: FontWeight.w400, letterSpacing: 0)),
                         ),
                       ),
                     ),
@@ -231,7 +231,7 @@ class _ClosePositionScreenState extends ConsumerState<ClosePositionScreen> {
                       child: Text(
                         'Close ${shortTicket(p.id)} $side ${mt5Volume(_closeVolume)} by Market with ${pl < 0 ? 'Loss' : 'Profit'} ${mt5Money(pl)}',
                         maxLines: 1,
-                        style: const TextStyle(fontFamily: 'packages/btrader_core/Roboto', fontSize: 18, color: Colors.white, fontWeight: FontWeight.w400, letterSpacing: 0),
+                        style: const TextStyle(fontFamily: 'packages/btrader_core/Roboto', fontSize: 15.5, color: Colors.white, fontWeight: FontWeight.w400, letterSpacing: 0),
                       ),
                     ),
                   ),
@@ -242,7 +242,7 @@ class _ClosePositionScreenState extends ConsumerState<ClosePositionScreen> {
           const Padding(
             padding: EdgeInsets.fromLTRB(24, 14, 24, 0),
             child: Text('Attention! The trade will be executed at market conditions, difference with requested price may be significant!',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 14, color: _grey, height: 1.25)),
+                textAlign: TextAlign.center, style: TextStyle(fontSize: 13.5, color: _grey, height: 1.25)),
           ),
         ]),
       ),
