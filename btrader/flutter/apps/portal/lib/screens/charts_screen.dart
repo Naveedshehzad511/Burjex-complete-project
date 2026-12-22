@@ -873,6 +873,18 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     }
   }
 
+  /// MT5 iOS, while SL / TP are being modified: where they are now stays on the chart as a grey dashed line marked
+  /// "SL" / "TP", until the change is applied. Display only: it can be neither tapped nor dragged.
+  static void _addWasLevels(List<ChartLevel> out, String id, double? slWas, double? slNow, double? tpWas, double? tpNow) {
+    if (!iosGlass) return;
+    if (slWas != null && slWas > 0 && slWas != slNow) {
+      out.add(ChartLevel(slWas, kWasLevelColor, 'SL', id: 'was:$id', kind: LevelKind.sl, textColor: kWasLevelColor));
+    }
+    if (tpWas != null && tpWas > 0 && tpWas != tpNow) {
+      out.add(ChartLevel(tpWas, kWasLevelColor, 'TP', id: 'was:$id', kind: LevelKind.tp, textColor: kWasLevelColor));
+    }
+  }
+
   /// The open position selected on the chart, from the live list (null when it is gone).
   Position? _selectedPosition() {
     final e = _edit;
@@ -1079,6 +1091,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       }
       final sl = (showSlTp || editing) ? (editing ? edit.sl : p.slPrice) : null;
       final tp = (showSlTp || editing) ? (editing ? edit.tp : p.tpPrice) : null;
+      if (editing) _addWasLevels(out, p.id, p.slPrice, sl, p.tpPrice, tp);
       if (sl != null)
         out.add(ChartLevel(sl, slColor,
             _protLabel('SL', p.side, p.volume, p.openPrice, sl, sym, symbols),
@@ -1130,6 +1143,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       }
       // SL / TP are judged from where the order would fill: the limit for a Stop
       // Limit, otherwise its entry price.
+      if (editing) _addWasLevels(out, o.id, o.sl, sl, o.tp, tp);
       final fillRef = (o.isStopLimit ? (editing ? edit.limit : o.limit) : null) ?? entry;
       final oVol = editing ? (edit.volume ?? o.volume) : o.volume;
       if (sl != null)
@@ -3216,3 +3230,6 @@ Widget _withDeskTradePanel(bool inTerminal, bool visible, VoidCallback toggle, W
     ]);
   });
 }
+
+/// MT5 iOS: the grey of an SL / TP's old place while it is being modified.
+const kWasLevelColor = Color(0xFF808080);
