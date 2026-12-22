@@ -1,9 +1,39 @@
 {
-  "name": "Burjex Prime",
-  "short_name": "Burjex",
-  "start_url": ".",
+  "id": "/",
+  "name": "Burjex Prime Terminal",
+  "short_name": "Burjex Prime",
+  "description": "Burjex Prime trading terminal: charts, one-click trading, positions and your account.",
+  "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "display_override": [
+    "window-controls-overlay",
+    "standalone"
+  ],
   "background_color": "#070b14",
-  "theme_color": "#1652F0",
-  "icons": []
+  "theme_color": "#0B3C5D",
+  "icons": [
+    {
+      "src": "icons/Icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/Icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
 }

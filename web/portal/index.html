@@ -6,6 +6,23 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>Burjex Prime</title>
   <style>body{margin:0;background:#070b14}</style>
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0B3C5D">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="icons/Icon-192.png">
+  <script>
+    // Install the terminal as an app (Chrome / Edge): keep the browser's offer for the Flutter app's Install button.
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      window.bxInstallPrompt = e;
+      window.dispatchEvent(new Event('bx-install-change'));
+    });
+    window.addEventListener('appinstalled', function () {
+      window.bxInstallPrompt = null;
+      window.bxInstalled = true;
+      window.dispatchEvent(new Event('bx-install-change'));
+    });
+  </script>
 </head>
 <body>
   <script src="flutter_bootstrap.js" async></script>
