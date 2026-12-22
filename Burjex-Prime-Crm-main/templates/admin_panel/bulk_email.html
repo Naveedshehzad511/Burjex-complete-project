@@ -1,0 +1,207 @@
+{% extends "admin_panel/base.html" %}
+{% block title %}Send Email to Clients{% endblock %}
+{% block admin_content %}
+<div class="max-w-6xl mx-auto space-y-5">
+  <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+    <h1 class="text-xl font-semibold">Send Email to Clients</h1>
+    <p class="text-sm text-slate-600 mt-1">
+      Write one email and send it to a group. It goes out with your branded email layout (logo header and footer),
+      one email per person, in the background. Disabled and inactive accounts never receive it.
+    </p>
+    <p class="text-sm text-slate-500 mt-2">
+      In the subject or the text you can use <code>{% templatetag openvariable %}name{% templatetag closevariable %}</code>,
+      <code>{% templatetag openvariable %}first_name{% templatetag closevariable %}</code>,
+      <code>{% templatetag openvariable %}email{% templatetag closevariable %}</code> and
+      <code>{% templatetag openvariable %}company_name{% templatetag closevariable %}</code>: each person gets their own.
+    </p>
+  </div>
+
+  <form method="post" id="bulkEmailForm" class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm space-y-4 text-sm">
+    {% csrf_token %}
+    <input type="hidden" name="mode" id="mode" value="{{ form.mode|default:'visual' }}">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="block mb-1 font-medium" for="audience">Send to</label>
+        <select name="audience" id="audience" class="w-full border rounded-lg px-3 py-2">
+          {% for value, label, count in audiences %}
+          <option value="{{ value }}" {% if form.audience == value %}selected{% endif %}>{{ label }}{% if count is not None %} ({{ count }}){% endif %}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div id="oneWrap" {% if form.audience != "one" %}style="display:none"{% endif %}>
+        <label class="block mb-1 font-medium" for="one_email">Email address</label>
+        <input type="text" name="one_email" id="one_email" value="{{ form.one_email|default:'' }}" class="w-full border rounded-lg px-3 py-2" placeholder="client@example.com">
+      </div>
+    </div>
+
+    <div>
+      <label class="block mb-1 font-medium" for="subject">Subject</label>
+      <input type="text" name="subject" id="subject" maxlength="{{ subject_max }}" value="{{ form.subject }}" class="w-full border rounded-lg px-3 py-2" placeholder="e.g. New: instant UPI deposits are live" required>
+    </div>
+
+    <div>
+      <div class="flex items-center justify-between mb-2">
+        <span class="font-medium">Email body</span>
+        <div class="inline-flex rounded-lg border border-slate-200 overflow-hidden" role="tablist">
+          <button type="button" id="tabVisual" class="px-3 py-1.5 text-xs font-medium">Visual editor</button>
+          <button type="button" id="tabHtml" class="px-3 py-1.5 text-xs font-medium">HTML code</button>
+        </div>
+      </div>
+      <div id="visualWrap"><textarea id="bodyVisual" rows="18"></textarea></div>
+      <div id="htmlWrap" style="display:none">
+        <textarea id="bodyHtml" rows="18" spellcheck="false" class="w-full border rounded-lg px-3 py-2 font-mono text-xs" placeholder="Paste your HTML here. A full document (&lt;html&gt;...) is sent exactly as it is; a part is put inside the branded layout."></textarea>
+      </div>
+      <textarea name="body" id="body" class="hidden">{{ form.body }}</textarea>
+      <p class="text-xs text-slate-500 mt-2">
+        Images: use the image button in the editor and choose <b>Upload</b> (PNG, JPG, GIF or WEBP, up to 5 MB). In HTML code use full
+        <code>https://</code> image links.
+      </p>
+    </div>
+
+    <div class="rounded-xl border border-slate-200 overflow-hidden">
+      <div class="flex items-center justify-between bg-slate-50 px-4 py-2 border-b border-slate-200">
+        <span class="text-xs font-semibold text-slate-700">Preview <span class="font-normal text-slate-500">&middot; Subject: <span id="pvSubject">&mdash;</span></span></span>
+        <button type="button" id="btnPreview" class="text-xs font-medium text-sky-700">Refresh preview</button>
+      </div>
+      <iframe id="pvFrame" title="Email preview" class="w-full border-0 bg-white" style="height:560px"></iframe>
+    </div>
+
+    <label class="flex items-start gap-2">
+      <input type="checkbox" name="confirm" value="yes" class="mt-1">
+      <span>I checked the preview / test email. Send this email to the selected people now.</span>
+    </label>
+
+    <div class="flex flex-wrap gap-3">
+      <button type="submit" name="action" value="test" class="rounded-lg border border-slate-300 bg-white px-4 py-2 font-medium text-slate-700 hover:bg-slate-50">Send test to me ({{ request.user.email }})</button>
+      <button type="submit" name="action" value="send" id="btnSend" class="rounded-lg bg-slate-900 px-5 py-2 font-semibold text-white hover:bg-slate-800">Send email</button>
+    </div>
+  </form>
+
+  <div class="bg-white border border-slate-200 rounded-xl p-5 shadow-sm">
+    <h2 class="text-base font-semibold mb-3">Recent emails</h2>
+    {% if jobs %}
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-sm">
+        <thead>
+          <tr class="text-left text-slate-500 border-b">
+            <th class="py-2 px-2">Sent at</th><th class="py-2 px-2">Subject</th><th class="py-2 px-2">To</th>
+            <th class="py-2 px-2">Sent</th><th class="py-2 px-2">Failed</th><th class="py-2 px-2">Status</th><th class="py-2 px-2">By</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for j in jobs %}
+          <tr class="border-b">
+            <td class="py-2 px-2 whitespace-nowrap">{{ j.created_at|slice:":16"|cut:"T" }}</td>
+            <td class="py-2 px-2">{{ j.subject }}</td>
+            <td class="py-2 px-2">{{ j.audience_label }} ({{ j.total }})</td>
+            <td class="py-2 px-2 text-emerald-700 font-medium">{{ j.sent }}</td>
+            <td class="py-2 px-2 {% if j.failed %}text-red-600 font-medium{% endif %}">{{ j.failed }}</td>
+            <td class="py-2 px-2">{% if j.done %}<span class="text-emerald-700">Finished</span>{% else %}<span class="text-amber-600">Sending&hellip;</span>{% endif %}</td>
+            <td class="py-2 px-2 text-slate-500">{{ j.created_by }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="text-xs text-slate-500 mt-2">Every message is also in Email Notifications &rarr; Logs &amp; Analytics. Reload the page to update the numbers.</p>
+    {% else %}
+    <p class="text-sm text-slate-500">No emails sent yet.</p>
+    {% endif %}
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/tinymce@6.8.4/tinymce.min.js" referrerpolicy="origin"></script>
+<script>
+(function () {
+  const form = document.getElementById("bulkEmailForm");
+  const body = document.getElementById("body");
+  const htmlBox = document.getElementById("bodyHtml");
+  const mode = document.getElementById("mode");
+  const tabV = document.getElementById("tabVisual"), tabH = document.getElementById("tabHtml");
+  const csrf = form.querySelector("[name=csrfmiddlewaretoken]").value;
+
+  document.getElementById("audience").addEventListener("change", function () {
+    document.getElementById("oneWrap").style.display = this.value === "one" ? "" : "none";
+  });
+
+  function editor() { return window.tinymce ? tinymce.get("bodyVisual") : null; }
+  function current() {
+    if (mode.value === "html" || !editor()) return htmlBox.value;
+    return editor().getContent();
+  }
+  function setMode(m) {
+    const text = current();
+    mode.value = m;
+    document.getElementById("visualWrap").style.display = m === "visual" ? "" : "none";
+    document.getElementById("htmlWrap").style.display = m === "html" ? "" : "none";
+    tabV.className = "px-3 py-1.5 text-xs font-medium " + (m === "visual" ? "bg-slate-900 text-white" : "bg-white text-slate-700");
+    tabH.className = "px-3 py-1.5 text-xs font-medium " + (m === "html" ? "bg-slate-900 text-white" : "bg-white text-slate-700");
+    if (m === "html") htmlBox.value = text; else if (editor()) editor().setContent(text);
+  }
+  tabV.addEventListener("click", function () {
+    if (/^\s*(<!doctype|<html)/i.test(htmlBox.value) && !confirm("This is a full HTML document. The visual editor may change its layout. Continue?")) return;
+    setMode("visual");
+  });
+  tabH.addEventListener("click", function () { setMode("html"); });
+
+  htmlBox.value = body.value;
+  const startHtml = mode.value === "html" || /^\s*(<!doctype|<html)/i.test(body.value);
+
+  if (window.tinymce) {
+    tinymce.init({
+      selector: "#bodyVisual",
+      height: 480,
+      menubar: "edit insert format table",
+      plugins: "lists link table image code autoresize",
+      toolbar: "undo redo | blocks fontsize | bold italic underline | forecolor backcolor | alignleft aligncenter alignright | bullist numlist | link image table | code removeformat",
+      convert_urls: false,
+      relative_urls: false,
+      image_title: true,
+      automatic_uploads: true,
+      file_picker_types: "image",
+      images_upload_handler: function (blobInfo) {
+        const fd = new FormData();
+        fd.append("file", blobInfo.blob(), blobInfo.filename());
+        return fetch("{% url 'admin-bulk-email-image' %}", { method: "POST", body: fd, headers: { "X-CSRFToken": csrf }, credentials: "same-origin" })
+          .then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error(j.error || "Upload failed"); return j.location; }); });
+      },
+      content_style: "body { font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.6; color: #1e293b; margin: 12px; } img { max-width: 100%; height: auto; }",
+      branding: false,
+      promotion: false,
+      setup: function (ed) {
+        ed.on("init", function () { ed.setContent(body.value); setMode(startHtml ? "html" : "visual"); preview(); });
+        ed.on("change keyup", debounce(preview, 900));
+      },
+    });
+  } else {
+    setMode("html");
+  }
+  htmlBox.addEventListener("input", debounce(preview, 900));
+  document.getElementById("subject").addEventListener("input", debounce(preview, 900));
+
+  function debounce(fn, ms) { let t; return function () { clearTimeout(t); t = setTimeout(fn, ms); }; }
+  function preview() {
+    const fd = new FormData();
+    fd.append("subject", document.getElementById("subject").value);
+    fd.append("body", current());
+    fetch("{% url 'admin-bulk-email-preview' %}", { method: "POST", body: fd, headers: { "X-CSRFToken": csrf }, credentials: "same-origin" })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { document.getElementById("pvSubject").textContent = j.subject; document.getElementById("pvFrame").srcdoc = j.html; })
+      .catch(function () {});
+  }
+  document.getElementById("btnPreview").addEventListener("click", preview);
+
+  form.addEventListener("submit", function (e) {
+    body.value = current();
+    const btn = e.submitter;
+    if (btn && btn.value === "send") {
+      const sel = document.getElementById("audience");
+      if (!confirm("Send this email to: " + sel.options[sel.selectedIndex].text + "?")) { e.preventDefault(); return; }
+      btn.disabled = true; btn.textContent = "Sending…";
+      const h = document.createElement("input"); h.type = "hidden"; h.name = "action"; h.value = "send"; form.appendChild(h);
+    }
+  });
+  if (!window.tinymce) preview();
+})();
+</script>
+{% endblock %}

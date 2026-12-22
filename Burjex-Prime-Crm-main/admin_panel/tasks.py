@@ -138,3 +138,11 @@ def crm_group_symbols_sync_beat_task() -> None:
     from admin_panel.services.crm_group_symbol_sync import sync_all_crm_groups
 
     sync_all_crm_groups()
+
+
+@shared_task(ignore_result=True)
+def send_bulk_email_chunk(job_id: str, user_ids: list) -> None:
+    """One chunk of a 'Send Email to Clients' job (admin_panel.bulk_email)."""
+    from admin_panel.bulk_email import run_chunk
+
+    run_chunk(job_id, [int(i) for i in user_ids])

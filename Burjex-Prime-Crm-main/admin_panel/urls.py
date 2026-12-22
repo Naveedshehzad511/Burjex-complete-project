@@ -8,6 +8,7 @@ from email_notifications import admin_views as notif_views
 from smilepayz import admin_views as smilepayz_admin_views
 
 from . import client_notify_views
+from . import bulk_email_views
 from . import email_management_views as email_mgmt
 from . import email_template_system_views as email_tpl_sys
 from . import ib_levels_views
@@ -354,6 +355,9 @@ urlpatterns = [
     path("settings/mobile-app-access/", views.mobile_app_access_settings, name="admin-mobile-app-access-settings"),
     path("settings/app-update/", views.app_update_settings, name="admin-app-update-settings"),
     path("notifications/send/", client_notify_views.send_client_notification, name="admin-send-client-notification"),
+    path("notifications/email/", bulk_email_views.send_bulk_email, name="admin-bulk-email"),
+    path("notifications/email/preview/", bulk_email_views.bulk_email_preview, name="admin-bulk-email-preview"),
+    path("notifications/email/image/", bulk_email_views.bulk_email_upload_image, name="admin-bulk-email-image"),
     path("cashback/settings/", cashback_admin.cashback_settings, name="admin-cashback-settings"),
     path("cashback/rules/", cashback_admin.cashback_rules, name="admin-cashback-rules"),
     path("cashback/rules/symbols/", cashback_admin.cashback_group_symbols, name="admin-cashback-group-symbols"),
@@ -527,7 +531,8 @@ urlpatterns = [
     ),
     path("email/templates/", email_mgmt.email_management_hub, name="admin-email-templates"),
     path("email/inbox/", email_mgmt.email_inbox_page, name="admin-email-inbox"),
-    path("email/bulk/", views.email_bulk_page, name="admin-bulk-email"),
+    # The old plain bulk-email page (sent inline to every role, disabled users included) now opens the new page.
+    path("email/bulk/", RedirectView.as_view(pattern_name="admin-bulk-email", permanent=False), name="admin-bulk-email-old"),
     path("email/history/", views.email_history_page, name="admin-email-history"),
 
     # Notification email system (email_notifications app)
