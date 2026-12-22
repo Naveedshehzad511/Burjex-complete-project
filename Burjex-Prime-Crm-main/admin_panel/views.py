@@ -2027,6 +2027,34 @@ def pending_deposit(request):
                 user = User.objects.select_for_update().get(id=tx.actor_id)
                 amt = Decimal(str(tx.amount or 0))
 
+                # The admin may correct the amount the client typed before approving. The corrected amount is
+                # what gets credited; the original stays in the notes and the audit log. Saved only together
+                # with the status change below, so a failed credit leaves the request untouched.
+                corrected_from = None
+                raw_amount = (request.POST.get("approved_amount") or "").strip()
+                if raw_amount:
+                    try:
+                        new_amt = Decimal(raw_amount)
+                    except Exception:
+                        new_amt = None
+                    if (
+                        new_amt is None
+                        or not new_amt.is_finite()
+                        or new_amt <= 0
+                        or new_amt != new_amt.quantize(Decimal("0.01"))
+                        or new_amt >= Decimal("1e15")
+                    ):
+                        _release_deposit_action_lock()
+                        messages.error(request, "Invalid approve amount (use a positive number with at most 2 decimals).")
+                        return redirect(back_url)
+                    if new_amt != amt:
+                        corrected_from = amt
+                        amt = new_amt.quantize(Decimal("0.01"))
+                        tx.amount = amt
+                        who = getattr(request.user, "email", "") or str(request.user.pk)
+                        tx.notes = ((tx.notes or "").rstrip("\n") + f"\nAmount corrected by {who}: {corrected_from} -> {amt}").lstrip("\n")
+                tx_fields = ["status", "processed_at"] + (["amount", "notes"] if corrected_from is not None else [])
+
                 target_account = None
                 if tx.notes and "Target Account:" in tx.notes:
                     for line in tx.notes.split("\n"):
@@ -2071,7 +2099,7 @@ def pending_deposit(request):
                             )
                             tx.status = Transaction.Status.APPROVED
                             tx.processed_at = timezone.now()
-                            tx.save(update_fields=["status", "processed_at"])
+                            tx.save(update_fields=tx_fields)
                             t_acc.refresh_from_db()
                             if t_acc.mt5_account_id:
                                 t_acc.mt5_account.refresh_from_db()
@@ -2098,7 +2126,7 @@ def pending_deposit(request):
 
                             tx.status = Transaction.Status.APPROVED
                             tx.processed_at = timezone.now()
-                            tx.save(update_fields=["status", "processed_at"])
+                            tx.save(update_fields=tx_fields)
                             messages.success(
                                 request,
                                 f"Approved deposit #{tx.id} to account {target_account}.",
@@ -2125,7 +2153,7 @@ def pending_deposit(request):
                     user.save(update_fields=["wallet_balance"])
                     tx.status = Transaction.Status.APPROVED
                     tx.processed_at = timezone.now()
-                    tx.save(update_fields=["status", "processed_at"])
+                    tx.save(update_fields=tx_fields)
                     BalanceLedger.objects.create(
                         user=user,
                         entry_type=BalanceLedger.EntryType.DEPOSIT_APPROVE,
@@ -2154,7 +2182,7 @@ def pending_deposit(request):
                         channel=AuditLogChannel.ADMIN,
                         request=request,
                         ip=get_client_ip(request),
-                        metadata={"amount": str(tx.amount), "currency": tx.currency},
+                        metadata={"amount": str(tx.amount), "currency": tx.currency, **({"original_amount": str(corrected_from)} if corrected_from is not None else {})},
                     )
                 except Exception:
                     pass

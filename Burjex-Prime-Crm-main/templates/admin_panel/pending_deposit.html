@@ -22,8 +22,12 @@
         </div>
       </div>
       <div class="p-6 text-slate-600 dark:text-slate-400">
-        <p>Do you really want to approve the deposit of <strong class="text-emerald-600 dark:text-emerald-400">$<span id="approve-amount"></span></strong>?</p>
-        <p class="text-sm mt-2">Deposit ID: #<span id="approve-id"></span></p>
+        <p class="text-sm">Deposit ID: #<span id="approve-id"></span> &middot; Client entered: <strong class="text-slate-900 dark:text-white">$<span id="approve-amount"></span></strong></p>
+        <label for="approve-amount-input" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mt-4 mb-1">Amount to credit (USD)</label>
+        <input id="approve-amount-input" type="number" step="0.01" min="0.01" inputmode="decimal" class="w-full h-11 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-lg font-bold text-emerald-600 dark:text-emerald-400 focus:ring-2 focus:ring-indigo-500 outline-none" />
+        <p class="text-xs mt-1 text-slate-500">If the client typed a wrong amount, correct it here. The original amount is kept in the notes.</p>
+        <p id="approve-amount-changed" class="hidden text-xs mt-2 font-semibold text-amber-600 dark:text-amber-400"></p>
+        <p id="approve-amount-error" class="hidden text-xs mt-2 font-semibold text-rose-600">Enter a positive amount with at most 2 decimals.</p>
       </div>
       <div class="px-6 py-4 bg-slate-50 dark:bg-slate-800/30 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
         <button type="button" class="px-4 py-2 rounded-lg text-sm font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors" onclick="closeModal('global-approve-modal')">Cancel</button>
@@ -80,11 +84,50 @@
       const amt = amountStr ? amountStr : "";
       document.getElementById('approve-amount').innerText = amt;
       document.getElementById('approve-id').innerText = id;
+      const inp = document.getElementById('approve-amount-input');
+      inp.value = amt;
+      inp.dataset.original = amt;
+      document.getElementById('approve-amount-error').classList.add('hidden');
+      approveAmountChanged();
       openModal('global-approve-modal');
+      setTimeout(function () { inp.focus(); inp.select(); }, 50);
     }
+
+    function approveAmountChanged() {
+      const inp = document.getElementById('approve-amount-input');
+      const note = document.getElementById('approve-amount-changed');
+      const orig = parseFloat(inp.dataset.original || "0");
+      const val = parseFloat(inp.value);
+      if (inp.value !== "" && isFinite(val) && val.toFixed(2) !== orig.toFixed(2)) {
+        note.innerText = "Amount will be changed from $" + orig.toFixed(2) + " to $" + val.toFixed(2) + ".";
+        note.classList.remove('hidden');
+      } else {
+        note.classList.add('hidden');
+      }
+    }
+    document.addEventListener('DOMContentLoaded', function () {
+      const inp = document.getElementById('approve-amount-input');
+      if (inp) inp.addEventListener('input', approveAmountChanged);
+    });
 
     function confirmGlobalApprove() {
       if (currentForm && currentForm.dataset.submitting) return;
+      const inp = document.getElementById('approve-amount-input');
+      const raw = (inp.value || "").trim();
+      if (!/^\d+(\.\d{1,2})?$/.test(raw) || parseFloat(raw) <= 0) {
+        document.getElementById('approve-amount-error').classList.remove('hidden');
+        return;
+      }
+      if (currentForm) {
+        let hidden = currentForm.querySelector('input[name="approved_amount"]');
+        if (!hidden) {
+          hidden = document.createElement('input');
+          hidden.type = 'hidden';
+          hidden.name = 'approved_amount';
+          currentForm.appendChild(hidden);
+        }
+        hidden.value = raw;
+      }
       if (currentForm) currentForm.dataset.submitting = 'true';
       
       const btn = document.querySelector('#global-approve-modal button.bg-emerald-500');
