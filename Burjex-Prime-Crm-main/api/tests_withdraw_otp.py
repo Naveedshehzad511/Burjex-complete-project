@@ -137,14 +137,26 @@ class WithdrawOtpTests(TestCase):
         self.assertEqual(r.status_code, 201, r.content)
         self.assertEqual(self.sent, [])
 
-    def test_email_template_is_created_and_admin_editable(self):
+    def test_all_codes_share_one_template_and_the_subject_carries_the_code(self):
         withdraw_otp.ensure_template()
-        tpl = EmailTemplate.objects.get(event_key="withdrawal_otp")
-        self.assertIn("{{otp}}", tpl.html_content)
-        tpl.subject = "Custom"
+        tpl = EmailTemplate.objects.get(event_key="otp_verification")
+        tpl.subject = "Your verification code"  # an older subject without the code
         tpl.save()
         withdraw_otp.ensure_template()
-        self.assertEqual(EmailTemplate.objects.get(event_key="withdrawal_otp").subject, "Custom")
+        self.assertEqual(EmailTemplate.objects.get(event_key="otp_verification").subject, "Your verification code")
+        from admin_panel import templated_mail
+
+        with mock.patch.object(templated_mail, "send_dynamic_email", return_value=(True, "ok")) as sdm, \
+                mock.patch.object(templated_mail, "_company_name", return_value="Burjex Prime"):
+            ok, _ = templated_mail.send_event_email(
+                "otp_verification", to_email=self.user.email, user=self.user,
+                extra_context={"otp": "482913", "password": "482913"},
+            )
+        self.assertTrue(ok)
+        subject, body = sdm.call_args[0][1], sdm.call_args[0][2]
+        self.assertEqual(subject, "Your Burjex Prime verification code is 482913")
+        self.assertIn("482913", body)
+        self.assertEqual(withdraw_otp.EVENT_KEY, "otp_verification")
 
 
 @override_settings(CACHES=LOCMEM)
@@ -223,7 +235,7 @@ class WithdrawOtpAdminPageTests(TestCase):
         r = self.client.get(reverse("admin-withdrawal-otp-settings"))
         self.assertEqual(r.status_code, 200)
         self.assertContains(r, "Turn ON")
-        self.assertTrue(EmailTemplate.objects.filter(event_key="withdrawal_otp").exists())
+        self.assertTrue(EmailTemplate.objects.filter(event_key="otp_verification").exists())
         self.client.post(reverse("admin-withdrawal-otp-settings"), {"action": "toggle", "enabled": "on"})
         self.assertTrue(ComplianceSettings.get_solo().otp_email_enabled)
         self.assertContains(self.client.get(reverse("admin-withdrawal-otp-settings")), "Turn OFF")

@@ -47,7 +47,7 @@
 
   <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl p-6 shadow-sm text-sm text-slate-700 dark:text-slate-300">
     <h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-2">Email</h2>
-    <p class="mb-4">The code is sent with the email template <strong>Withdrawal OTP</strong>. You can change its subject and text. Use <code>{% templatetag openvariable %}otp{% templatetag closevariable %}</code> for the code, <code>{% templatetag openvariable %}amount{% templatetag closevariable %}</code> for the amount and <code>{% templatetag openvariable %}otp_minutes{% templatetag closevariable %}</code> for the minutes.</p>
+    <p class="mb-4">The code is sent with the email template <strong>OTP Verification</strong>, the same one used for the sign-up and forgot-password codes, so all code emails look the same. The subject carries the code ("Your {% templatetag openvariable %}company_name{% templatetag closevariable %} verification code is 123456"), so Gmail and iPhone Mail show a <strong>Copy code</strong> button.</p>
     <div class="flex flex-wrap gap-3">
       {% if template_id %}
         <a href="{% url 'admin-system-email-templates-edit' template_id %}" class="h-10 px-5 rounded-lg btn-gradient border-0 text-white text-sm font-semibold inline-flex items-center gap-2"><i class="fa-solid fa-pen"></i> Edit email template</a>

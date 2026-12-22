@@ -69,9 +69,15 @@ def send_otp_email(user, code: str) -> tuple[bool, str]:
     )
     if ok:
         return True, reason
+    from admin_panel.templated_mail import _company_name, otp_subject
+
+    try:
+        company = _company_name()
+    except Exception:
+        company = ""
     ok2, err = send_dynamic_email(
         user.email,
-        "Your verification code",
+        otp_subject(company, code),
         f"Your verification code is {code}. It expires in 10 minutes. Do not share it.",
         user=user,
         event_key="otp_verification",

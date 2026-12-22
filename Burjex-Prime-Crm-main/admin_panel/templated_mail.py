@@ -171,6 +171,39 @@ def _company_name() -> str:
     return resolve_email_branding()["company_name"]
 
 
+# Every client one-time code (sign-up email verification, forgot password, PIN reset, withdrawal) is sent
+# with this ONE admin-editable template, so all of them look the same.
+OTP_TEMPLATE_EVENT = "otp_verification"
+OTP_TEMPLATE_SUBJECT = "Your {{company_name}} verification code is {{otp}}"
+OTP_TEMPLATE_BODY = (
+    "<p>Dear {{user.name}},</p><p>Your verification code: <strong>{{password}}</strong></p>"
+    "<p>Regards,<br/>{{company_name}}</p>"
+)
+
+
+def otp_subject(company_name: str, code: str) -> str:
+    """'Your Burjex Prime verification code is 123456': the code in the subject is what makes Gmail,
+    Outlook and iOS show a 'Copy code' button and offer the code for autofill."""
+    company = (company_name or "").strip()
+    return f"Your {company} verification code is {code}" if company else f"Your verification code is {code}"
+
+
+def ensure_otp_template() -> None:
+    """Create the shared OTP template if it is missing (never changes an existing one)."""
+    EmailTemplate.objects.get_or_create(
+        event_key=OTP_TEMPLATE_EVENT,
+        defaults={
+            "name": "OTP Verification",
+            "slug": "otp-verification",
+            "subject": OTP_TEMPLATE_SUBJECT,
+            "category": EmailTemplate.Category.USER,
+            "html_content": OTP_TEMPLATE_BODY,
+            "is_active": True,
+            "template_type": EmailTemplate.TemplateType.OTP_VERIFICATION,
+        },
+    )
+
+
 def enrich_email_variables(ctx: dict[str, Any]) -> dict[str, Any]:
     """Add aliases: client_name, reset_link, company_logo HTML, {{company_name}}, etc."""
     branding = resolve_email_branding()
@@ -450,6 +483,10 @@ def send_event_email(
     }
     ctx.update(extra)
     subject, body = render_transactional_email(tpl, ctx)
+    code = str(ctx.get("otp") or "").strip()
+    if event_key in {OTP_TEMPLATE_EVENT, "withdrawal_otp"} and code.isdigit() and code not in subject:
+        # A subject without the code (e.g. "Your verification code") gets no 'Copy code' button in the inbox.
+        subject = otp_subject(ctx.get("company_name") or "", code)
     link = (ctx.get("reset_link") or ctx.get("verify_url") or "").strip()
     if (
         event_key in {"forgot_password", "password_reset"}
@@ -594,19 +631,14 @@ def ensure_default_email_templates() -> None:
         ("demo_account_created", "Demo Account Created", "demo-account-created", "Demo account created", EmailTemplate.Category.USER, "Dear {{user.name}},\n\nYour demo account has been created.\nAccount: {{account.number}}\n\nRegards,\n{{company_name}}"),
         ("login_alert", "Login Alert", "login-alert", "Login alert", EmailTemplate.Category.ADMIN, "Hello {{user.name}},\n\nA new login was detected for {{user.email}} at {{date}}.\n\nRegards,\n{{company_name}}"),
         (
-            "otp_verification",
+            OTP_TEMPLATE_EVENT,
             "OTP Verification",
             "otp-verification",
-            "Your verification code",
+            OTP_TEMPLATE_SUBJECT,
             EmailTemplate.Category.USER,
-            "<p>Dear {{user.name}},</p><p>Your verification code: <strong>{{password}}</strong></p><p>Regards,<br/>{{company_name}}</p>",
+            OTP_TEMPLATE_BODY,
         ),
     ]
-    from api.services.withdraw_otp import DEFAULT_BODY as _WD_OTP_BODY, DEFAULT_SUBJECT as _WD_OTP_SUBJECT
-
-    extra_defaults.append(
-        ("withdrawal_otp", "Withdrawal OTP", "withdrawal-otp", _WD_OTP_SUBJECT, EmailTemplate.Category.USER, _WD_OTP_BODY)
-    )
     for key, name, slug, subj, category, body in extra_defaults:
         EmailTemplate.objects.get_or_create(
             event_key=key,
