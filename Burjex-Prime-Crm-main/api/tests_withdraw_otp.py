@@ -166,6 +166,31 @@ class WithdrawOtpTests(TestCase):
         })
         self.assertEqual(withdraw_otp.EVENT_KEY, "otp_verification")
 
+    def test_code_email_has_a_copy_button_under_the_code(self):
+        from admin_panel import templated_mail
+
+        withdraw_otp.ensure_template()
+        with mock.patch.object(templated_mail, "send_dynamic_email", return_value=(True, "ok")) as sdm, \
+                mock.patch.dict("os.environ", {"PORTAL_HOST": "portal.example.test"}):
+            templated_mail.send_event_email(
+                "otp_verification", to_email=self.user.email, user=self.user,
+                extra_context={"otp": "079643", "password": "079643", "otp_purpose": "withdrawal"},
+            )
+        body = sdm.call_args[0][2]
+        url = "https://portal.example.test/copy-code.html#079643"
+        self.assertIn(url, body)
+        self.assertEqual(body.count("copy-code.html"), 1)
+        visible = body.split("display:none", 1)[1]
+        self.assertLess(visible.find("079643"), visible.find("Copy code"))
+        # No portal host configured: no button, the email still goes out.
+        with mock.patch.object(templated_mail, "send_dynamic_email", return_value=(True, "ok")) as sdm, \
+                mock.patch.dict("os.environ", {"PORTAL_HOST": ""}):
+            templated_mail.send_event_email(
+                "otp_verification", to_email=self.user.email, user=self.user,
+                extra_context={"otp": "079643", "password": "079643"},
+            )
+        self.assertNotIn("copy-code.html", sdm.call_args[0][2])
+
 
 @override_settings(CACHES=LOCMEM)
 class IbWithdrawOtpTests(TestCase):

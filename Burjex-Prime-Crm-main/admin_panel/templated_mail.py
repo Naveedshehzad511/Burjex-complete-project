@@ -194,6 +194,52 @@ def otp_subject(purpose: str, code: str) -> str:
     return OTP_SUBJECTS.get(purpose or "", "Your verification code is {code}").format(code=code)
 
 
+def copy_code_url(code: str) -> str:
+    """Link to the portal page that copies the code with one tap. The code goes after '#', which browsers never
+    send to a server, so it is not written to any access log."""
+    import os
+
+    host = (os.environ.get("PORTAL_HOST") or "").strip().strip("/")
+    if not host or not code.isdigit():
+        return ""
+    if not host.startswith("http"):
+        host = f"https://{host}"
+    return f"{host}/copy-code.html#{code}"
+
+
+def _with_copy_button(body: str, code: str) -> str:
+    """Put a 'Copy code' button right under the code in the email (emails cannot run scripts, so the button
+    opens a small portal page that copies the code)."""
+    url = copy_code_url(code)
+    if not url or "copy-code.html" in body:
+        return body
+    button = (
+        '<table role="presentation" cellspacing="0" cellpadding="0" border="0" align="center" '
+        'style="margin:14px auto 6px;"><tr><td align="center" bgcolor="#002D58" style="border-radius:24px;">'
+        f'<a href="{html.escape(url, quote=True)}" target="_blank" '
+        'style="display:inline-block;padding:12px 32px;font-family:Arial,Helvetica,sans-serif;font-size:15px;'
+        'font-weight:700;color:#ffffff;text-decoration:none;border-radius:24px;">Copy code</a>'
+        "</td></tr></table>"
+    )
+    import re as _re
+
+    m = _re.search(r"<body[^>]*>", body, flags=_re.IGNORECASE)
+    start = m.end() if m else 0
+    at = body.find(code, start)
+    if at == -1:
+        return body
+    lower = body.lower()
+    ends = [(lower.find(tag, at), tag) for tag in ("</p>", "</div>", "</td>", "</h1>", "</h2>", "</h3>")]
+    ends = [(i, tag) for i, tag in ends if i != -1]
+    if not ends:
+        return body[: at + len(code)] + button + body[at + len(code):]
+    i, tag = min(ends)
+    if tag == "</td>":
+        return body[:i] + button + body[i:]  # stay inside the table cell
+    i += len(tag)
+    return body[:i] + button + body[i:]
+
+
 def _with_preheader(body: str, text: str) -> str:
     """Put a hidden first line in the email: inboxes show it as the preview under the subject, so the code is
     the first thing the client sees, and mail apps detect it as a one-time code."""
@@ -507,6 +553,7 @@ def send_event_email(
         # Every code email gets the subject for its kind (sign-up, password reset, withdrawal), with the code
         # in it, so the client sees what the code is for and the inbox shows a 'Copy code' button.
         subject = otp_subject(str(ctx.get("otp_purpose") or ""), code)
+        body = _with_copy_button(body, code)
         body = _with_preheader(body, f"{subject}. Do not share this code with anyone.")
     link = (ctx.get("reset_link") or ctx.get("verify_url") or "").strip()
     if (
