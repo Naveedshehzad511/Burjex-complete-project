@@ -2788,6 +2788,7 @@ def system_settings_hub(request):
         {"title": "Trading Platform Integration", "url_name": "admin-integrations-trading-platforms-hub"},
         {"title": "Treasury / Wallet / Withdraw", "url_name": "admin-treasury-hub"},
         {"title": "Compliance Settings", "url_name": "admin-compliance-settings"},
+        {"title": "Withdrawal Security (Email OTP)", "url_name": "admin-withdrawal-otp-settings"},
         {"title": "Email Templates", "url_name": "admin-email-templates"},
         {"title": "Email Settings & Automation", "url_name": "admin-email-management"},
         {"title": "Chat Settings", "url_name": "admin-chat-settings"},
@@ -3479,7 +3480,6 @@ def compliance_settings(request):
             settings_obj.show_compliance_section = request.POST.get("show_compliance_section") == "on"
             settings_obj.show_bank_section = request.POST.get("show_bank_section") == "on"
             settings_obj.show_crypto_section = request.POST.get("show_crypto_section") == "on"
-            settings_obj.otp_email_enabled = request.POST.get("otp_email_enabled") == "on"
             settings_obj.otp_sms_enabled = request.POST.get("otp_sms_enabled") == "on"
             settings_obj.otp_google_auth_future = request.POST.get("otp_google_auth_future") == "on"
             settings_obj.withdrawal_requires_compliance = request.POST.get("withdrawal_requires_compliance") == "on"
@@ -4180,6 +4180,54 @@ def trading_accounts(request):
 @require_http_methods(["GET"])
 def treasury_hub(request):
     return render(request, "admin_panel/treasury_hub.html", {"title": "Treasury Settings"})
+
+
+@login_required
+@role_required([User.Roles.ADMIN, User.Roles.BANKER])
+@require_http_methods(["GET", "POST"])
+def withdrawal_otp_settings(request):
+    """One switch for the withdrawal email OTP (ComplianceSettings.otp_email_enabled), its template and a test email."""
+    from admin_panel.models import EmailTemplate
+    from api.services import withdraw_otp
+
+    withdraw_otp.ensure_template()
+    settings_obj = ComplianceSettings.get_solo()
+    if request.method == "POST":
+        action = (request.POST.get("action") or "").strip()
+        if action == "toggle":
+            settings_obj.otp_email_enabled = request.POST.get("enabled") == "on"
+            settings_obj.save(update_fields=["otp_email_enabled"])
+            try:
+                log_audit(
+                    action="WITHDRAWAL_OTP_ON" if settings_obj.otp_email_enabled else "WITHDRAWAL_OTP_OFF",
+                    entity_type="ComplianceSettings",
+                    entity_id=str(settings_obj.pk),
+                    actor=request.user,
+                    channel=AuditLogChannel.ADMIN,
+                    request=request,
+                    ip=get_client_ip(request),
+                    metadata={},
+                )
+            except Exception:
+                pass
+            messages.success(
+                request,
+                "Withdrawal email OTP is ON." if settings_obj.otp_email_enabled else "Withdrawal email OTP is OFF.",
+            )
+        elif action == "test":
+            if not (request.user.email or "").strip():
+                messages.error(request, "Your admin account has no email address.")
+            elif withdraw_otp._send(request.user, "123456", "10.00 USD"):
+                messages.success(request, f"Test email sent to {request.user.email}.")
+            else:
+                messages.error(request, "The test email could not be sent. Check Email Settings (SMTP).")
+        return redirect("admin-withdrawal-otp-settings")
+    tpl = EmailTemplate.objects.filter(event_key=withdraw_otp.EVENT_KEY).first()
+    return render(
+        request,
+        "admin_panel/withdrawal_otp_settings.html",
+        {"enabled": settings_obj.otp_email_enabled, "template_id": tpl.pk if tpl else None},
+    )
 
 
 @login_required

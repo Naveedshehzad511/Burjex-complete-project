@@ -1,0 +1,64 @@
+{% extends "admin_panel/base.html" %}
+{% block title %}Withdrawal Security (Email OTP) — {{ crm_company_name|default:"CRM" }}{% endblock %}
+
+{% block admin_shell_header_title %}
+<div>
+  <h1 class="bp-topbar-title">Withdrawal Security (Email OTP)</h1>
+  <p class="bp-topbar-subtitle">Ask clients and IBs for a code sent to their email before a withdrawal is submitted</p>
+</div>
+{% endblock %}
+
+{% block admin_content %}
+<div class="space-y-5">
+  <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl p-6 shadow-sm">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div>
+        <div class="text-sm font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">Status</div>
+        {% if enabled %}
+          <div id="wd-otp-status" class="text-2xl font-bold text-emerald-600 dark:text-emerald-400 mt-1"><i class="fa-solid fa-shield-halved"></i> ON — every withdrawal needs an email code</div>
+        {% else %}
+          <div id="wd-otp-status" class="text-2xl font-bold text-slate-700 dark:text-slate-300 mt-1"><i class="fa-solid fa-shield"></i> OFF — withdrawals do not ask for a code</div>
+        {% endif %}
+      </div>
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="toggle" />
+        {% if enabled %}
+          <input type="hidden" name="enabled" value="off" />
+          <button type="submit" class="h-11 px-6 rounded-lg bg-rose-500 hover:bg-rose-600 text-white text-sm font-bold">Turn OFF</button>
+        {% else %}
+          <input type="hidden" name="enabled" value="on" />
+          <button type="submit" class="h-11 px-6 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white text-sm font-bold">Turn ON</button>
+        {% endif %}
+      </form>
+    </div>
+  </div>
+
+  <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl p-6 shadow-sm text-sm text-slate-700 dark:text-slate-300 space-y-2">
+    <h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-2">How it works</h2>
+    <p>When it is ON, a client (wallet, trading account, cashback) or an IB (commission) who submits a withdrawal first gets a 6-digit code by email and must enter it. Only then is the withdrawal request created.</p>
+    <ul class="list-disc pl-6 space-y-1">
+      <li>The code is valid for 10 minutes and can be used once.</li>
+      <li>After 5 wrong codes a new code must be requested; a new email at most once a minute.</li>
+      <li>The code only works for the same amount and the same bank account / wallet address.</li>
+      <li>Clients need the latest app (or the web portal). Older app versions cannot show the code box, so keep it OFF until the new app is out.</li>
+    </ul>
+  </div>
+
+  <div class="bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 rounded-xl p-6 shadow-sm text-sm text-slate-700 dark:text-slate-300">
+    <h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-2">Email</h2>
+    <p class="mb-4">The code is sent with the email template <strong>Withdrawal OTP</strong>. You can change its subject and text. Use <code>{% templatetag openvariable %}otp{% templatetag closevariable %}</code> for the code, <code>{% templatetag openvariable %}amount{% templatetag closevariable %}</code> for the amount and <code>{% templatetag openvariable %}otp_minutes{% templatetag closevariable %}</code> for the minutes.</p>
+    <div class="flex flex-wrap gap-3">
+      {% if template_id %}
+        <a href="{% url 'admin-system-email-templates-edit' template_id %}" class="h-10 px-5 rounded-lg btn-gradient border-0 text-white text-sm font-semibold inline-flex items-center gap-2"><i class="fa-solid fa-pen"></i> Edit email template</a>
+      {% endif %}
+      <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="test" />
+        <button type="submit" class="h-10 px-5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-semibold"><i class="fa-solid fa-paper-plane"></i> Send me a test email</button>
+      </form>
+    </div>
+    <p class="text-xs text-slate-500 mt-2">The test email goes to your own address ({{ request.user.email }}) with the sample code 123456.</p>
+  </div>
+</div>
+{% endblock %}

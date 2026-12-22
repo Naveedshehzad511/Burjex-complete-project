@@ -359,6 +359,7 @@ urlpatterns = [
     path("cashback/rules/symbols/", cashback_admin.cashback_group_symbols, name="admin-cashback-group-symbols"),
     path("cashback/history/", cashback_admin.cashback_history, name="admin-cashback-history"),
     path("settings/treasury/", views.treasury_hub, name="admin-treasury-hub"),
+    path("settings/withdrawal-otp/", views.withdrawal_otp_settings, name="admin-withdrawal-otp-settings"),
     path("settings/treasury/deposit-methods/", views.payment_gateways, {"treasury_scope": "DEPOSIT"}, name="admin-treasury-deposit-methods"),
     path("settings/treasury/withdrawal-methods/", views.payment_gateways, {"treasury_scope": "WITHDRAW"}, name="admin-treasury-withdraw-methods"),
     path("settings/treasury/wallet/", views.treasury_wallet_settings, name="admin-treasury-wallet-settings"),

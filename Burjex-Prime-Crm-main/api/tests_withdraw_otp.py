@@ -5,6 +5,7 @@ from unittest import mock
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
+from django.urls import reverse
 from rest_framework.test import APIClient
 
 from accounts.models import User
@@ -210,3 +211,39 @@ class IbWithdrawOtpTests(TestCase):
         cs.save()
         self.client.post("/user/ib-program/withdraw-request/", {"method": "manual", "amount": "100", "account_details": "x"})
         self.assertEqual(self._pending(), 1)
+
+
+@override_settings(CACHES=LOCMEM)
+class WithdrawOtpAdminPageTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(username="adm", email="adm@example.test", password="x", role=User.Roles.ADMIN)
+        self.client.force_login(self.admin)
+
+    def test_page_turns_the_otp_on_and_off(self):
+        r = self.client.get(reverse("admin-withdrawal-otp-settings"))
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, "Turn ON")
+        self.assertTrue(EmailTemplate.objects.filter(event_key="withdrawal_otp").exists())
+        self.client.post(reverse("admin-withdrawal-otp-settings"), {"action": "toggle", "enabled": "on"})
+        self.assertTrue(ComplianceSettings.get_solo().otp_email_enabled)
+        self.assertContains(self.client.get(reverse("admin-withdrawal-otp-settings")), "Turn OFF")
+        self.client.post(reverse("admin-withdrawal-otp-settings"), {"action": "toggle", "enabled": "off"})
+        self.assertFalse(ComplianceSettings.get_solo().otp_email_enabled)
+
+    def test_saving_the_compliance_form_does_not_switch_the_otp_off(self):
+        cs = ComplianceSettings.get_solo()
+        cs.otp_email_enabled = True
+        cs.save()
+        r = self.client.get(reverse("admin-compliance-settings"))
+        self.assertContains(r, "Withdrawal Security (Email OTP)")
+        self.client.post(reverse("admin-compliance-settings"), {"action": "save_security"})
+        self.assertTrue(ComplianceSettings.get_solo().otp_email_enabled)
+
+    def test_test_email(self):
+        with mock.patch.object(withdraw_otp, "_send", return_value=True) as send:
+            self.client.post(reverse("admin-withdrawal-otp-settings"), {"action": "test"})
+        send.assert_called_once()
+        self.assertEqual(send.call_args[0][1], "123456")
+
+    def test_listed_in_the_settings_hubs(self):
+        self.assertContains(self.client.get(reverse("admin-treasury-hub")), reverse("admin-withdrawal-otp-settings"))
