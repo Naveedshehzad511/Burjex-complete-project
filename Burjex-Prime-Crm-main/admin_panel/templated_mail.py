@@ -174,18 +174,24 @@ def _company_name() -> str:
 # Every client one-time code (sign-up email verification, forgot password, PIN reset, withdrawal) is sent
 # with this ONE admin-editable template, so all of them look the same.
 OTP_TEMPLATE_EVENT = "otp_verification"
-OTP_TEMPLATE_SUBJECT = "Your {{company_name}} verification code is {{otp}}"
+OTP_TEMPLATE_SUBJECT = "Your verification code is {{otp}}"
+
+# Subject per kind of code; the body (the template) stays the same for all of them.
+OTP_SUBJECTS = {
+    "email": "Your email verification code is {code}",
+    "password": "Your password reset code is {code}",
+    "withdrawal": "Your withdrawal code is {code}",
+}
 OTP_TEMPLATE_BODY = (
     "<p>Dear {{user.name}},</p><p>Your verification code: <strong>{{password}}</strong></p>"
     "<p>Regards,<br/>{{company_name}}</p>"
 )
 
 
-def otp_subject(company_name: str, code: str) -> str:
-    """'Your Burjex Prime verification code is 123456': the code in the subject is what makes Gmail,
-    Outlook and iOS show a 'Copy code' button and offer the code for autofill."""
-    company = (company_name or "").strip()
-    return f"Your {company} verification code is {code}" if company else f"Your verification code is {code}"
+def otp_subject(purpose: str, code: str) -> str:
+    """'Your withdrawal code is 123456': the code in the subject is what makes Gmail, Outlook and iOS show
+    a 'Copy code' button and offer the code for autofill."""
+    return OTP_SUBJECTS.get(purpose or "", "Your verification code is {code}").format(code=code)
 
 
 def ensure_otp_template() -> None:
@@ -484,9 +490,10 @@ def send_event_email(
     ctx.update(extra)
     subject, body = render_transactional_email(tpl, ctx)
     code = str(ctx.get("otp") or "").strip()
-    if event_key in {OTP_TEMPLATE_EVENT, "withdrawal_otp"} and code.isdigit() and code not in subject:
-        # A subject without the code (e.g. "Your verification code") gets no 'Copy code' button in the inbox.
-        subject = otp_subject(ctx.get("company_name") or "", code)
+    if event_key in {OTP_TEMPLATE_EVENT, "withdrawal_otp"} and code.isdigit():
+        # Every code email gets the subject for its kind (sign-up, password reset, withdrawal), with the code
+        # in it, so the client sees what the code is for and the inbox shows a 'Copy code' button.
+        subject = otp_subject(str(ctx.get("otp_purpose") or ""), code)
     link = (ctx.get("reset_link") or ctx.get("verify_url") or "").strip()
     if (
         event_key in {"forgot_password", "password_reset"}

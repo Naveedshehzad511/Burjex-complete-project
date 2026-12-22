@@ -55,10 +55,12 @@ class StaticSignupOtpOffByDefaultTests(TestCase):
         """The real path: issue_otp makes a fresh code and emails it; that code (and only it) verifies."""
         user = make_client("dynamic.client@example.com")
         sent = []
-        with mock.patch.object(client_otp, "send_otp_email", side_effect=lambda u, code: (sent.append(code) or (True, "ok"))):
+        purposes = []
+        with mock.patch.object(client_otp, "send_otp_email", side_effect=lambda u, code, purpose="": (sent.append(code) or purposes.append(purpose) or (True, "ok"))):
             ok, _ = client_otp.issue_otp(user, purpose="email")
         self.assertTrue(ok)
         self.assertEqual(len(sent), 1)
+        self.assertEqual(purposes, ["email"])  # subject: "Your email verification code is ..."
         code = sent[0]
         self.assertRegex(code, r"^\d{6}$")
         self.assertFalse(client_otp.verify_otp(user, "373737", purpose="email", consume=False)[0])

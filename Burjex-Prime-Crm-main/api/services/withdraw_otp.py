@@ -64,10 +64,11 @@ def ensure_template() -> None:
 
 def _send(user, code: str, amount_text: str) -> bool:
     from admin_panel.email_service import send_dynamic_email
-    from admin_panel.templated_mail import _company_name, otp_subject, send_event_email
+    from admin_panel.templated_mail import otp_subject, send_event_email
 
     ctx = {
         "otp": code,
+        "otp_purpose": "withdrawal",
         "code": code,
         "password": code,  # the older OTP template uses {{password}}
         "amount": amount_text,
@@ -83,13 +84,9 @@ def _send(user, code: str, amount_text: str) -> bool:
         return True
     # Template switched off or broken: still deliver the code as a plain email.
     try:
-        try:
-            company = _company_name()
-        except Exception:
-            company = ""
         ok, _ = send_dynamic_email(
             user.email,
-            otp_subject(company, code),
+            otp_subject("withdrawal", code),
             f"Your withdrawal verification code is {code}. It is valid for {OTP_TTL // 60} minutes "
             f"(withdrawal of {amount_text}). If you did not request this, do not share the code.",
             user=user,

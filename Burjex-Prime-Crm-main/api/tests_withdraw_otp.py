@@ -148,14 +148,21 @@ class WithdrawOtpTests(TestCase):
 
         with mock.patch.object(templated_mail, "send_dynamic_email", return_value=(True, "ok")) as sdm, \
                 mock.patch.object(templated_mail, "_company_name", return_value="Burjex Prime"):
-            ok, _ = templated_mail.send_event_email(
-                "otp_verification", to_email=self.user.email, user=self.user,
-                extra_context={"otp": "482913", "password": "482913"},
-            )
-        self.assertTrue(ok)
-        subject, body = sdm.call_args[0][1], sdm.call_args[0][2]
-        self.assertEqual(subject, "Your Burjex Prime verification code is 482913")
-        self.assertIn("482913", body)
+            subjects = {}
+            for purpose in ("email", "password", "withdrawal", ""):
+                ok, _ = templated_mail.send_event_email(
+                    "otp_verification", to_email=self.user.email, user=self.user,
+                    extra_context={"otp": "482913", "password": "482913", "otp_purpose": purpose},
+                )
+                self.assertTrue(ok)
+                subjects[purpose] = sdm.call_args[0][1]
+                self.assertIn("482913", sdm.call_args[0][2])
+        self.assertEqual(subjects, {
+            "email": "Your email verification code is 482913",
+            "password": "Your password reset code is 482913",
+            "withdrawal": "Your withdrawal code is 482913",
+            "": "Your verification code is 482913",
+        })
         self.assertEqual(withdraw_otp.EVENT_KEY, "otp_verification")
 
 

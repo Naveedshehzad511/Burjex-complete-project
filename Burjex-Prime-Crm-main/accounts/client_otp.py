@@ -55,9 +55,11 @@ def _sent_key(purpose: str, user_id: int) -> str:
     return f"client_otp_sent:{purpose}:{user_id}"
 
 
-def send_otp_email(user, code: str) -> tuple[bool, str]:
+def send_otp_email(user, code: str, purpose: str = "") -> tuple[bool, str]:
+    """purpose: "email" (sign-up), "password" (password reset) or "" (other codes, e.g. PIN reset)."""
     extra = {
         "otp": code,
+        "otp_purpose": purpose,
         "password": code,
         "name": user.display_name() if hasattr(user, "display_name") else "",
     }
@@ -69,15 +71,11 @@ def send_otp_email(user, code: str) -> tuple[bool, str]:
     )
     if ok:
         return True, reason
-    from admin_panel.templated_mail import _company_name, otp_subject
+    from admin_panel.templated_mail import otp_subject
 
-    try:
-        company = _company_name()
-    except Exception:
-        company = ""
     ok2, err = send_dynamic_email(
         user.email,
-        otp_subject(company, code),
+        otp_subject(purpose, code),
         f"Your verification code is {code}. It expires in 10 minutes. Do not share it.",
         user=user,
         event_key="otp_verification",
@@ -100,7 +98,7 @@ def issue_otp(user, *, purpose: str = "email") -> tuple[bool, str]:
     user.email_token_created_at = now
     user.save(update_fields=["email_token", "email_token_created_at"])
     cache.set(_attempts_key(purpose, user.pk), 0, OTP_TTL_SECONDS)
-    ok, reason = send_otp_email(user, code)
+    ok, reason = send_otp_email(user, code, "email" if purpose == "email" else "password")
     if not ok:
         return False, "Could not send the verification code. Try again."
     cache.set(_sent_key(purpose, user.pk), 1, RESEND_SECONDS)
