@@ -9,7 +9,7 @@ import '../session/sessions.dart';
 import '../widgets/account_panel.dart';
 import '../widgets/ios_glass.dart';
 import '../widgets/ios_ui.dart';
-import 'trade_screen.dart' show kMt5TitleFont, kIosMt5Blue, kIosMt5Red;
+import 'trade_screen.dart' show kMt5TitleFont, kIosMt5Blue, kIosMt5Red, mt5PlColor;
 
 /// MT5-style account history: closed trades (entry → exit, profit) and balance
 /// operations (deposits/withdrawals) in one list, with a totals summary footer.
@@ -356,11 +356,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               ),
             const Divider(height: 24),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              padding: EdgeInsets.fromLTRB(iosGlass ? 20 : 16, 0, iosGlass ? 20 : 16, 24),
               child: Column(children: [
-                // iPhone / iPad: no deposit / withdrawal wording ([hideFunding]); the same figures.
-                _sumRow(context, hideFunding ? 'Balance in' : 'Deposit', mt5Money(deposit), tc.up),
-                _sumRow(context, hideFunding ? 'Balance out' : 'Withdrawal', mt5Money(withdrawal), withdrawal < 0 ? tc.down : null),
+                // MT5's words on every platform. Only the totals: the app itself still has no deposit or
+                // withdrawal on iPhone / iPad ([hideFunding]).
+                _sumRow(context, 'Deposit', mt5Money(deposit), tc.up),
+                _sumRow(context, 'Withdrawal', mt5Money(withdrawal), withdrawal < 0 ? tc.down : null),
                 _sumRow(context, 'Profit', mt5Money(profit), profit >= 0 ? tc.up : tc.down),
                 _sumRow(context, 'Swap', mt5Money(swap), null),
                 _sumRow(context, 'Commission', mt5Money(commission), commission < 0 ? tc.down : null),
@@ -375,27 +376,20 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   Widget _sumRow(BuildContext context, String k, String v, Color? color, {bool bold = false}) {
-    // iPhone (MT5 iOS): the totals in the same narrow font and size as the symbol on each deal row
-    // above, so the list and its totals read as one. Android / web keep the Trade-summary type.
+    // iPhone: the Trade tab's Balance / Equity rows (regular font, 17 semibold, tight rows).
+    // Android / web keep the Trade-summary type they had.
     final ios = iosGlass;
-    final light = Theme.of(context).brightness == Brightness.light;
+    final ink = Theme.of(context).brightness == Brightness.light ? Colors.black : Theme.of(context).colorScheme.onSurface;
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: ios ? 2.5 : 1.5),
+      padding: EdgeInsets.symmetric(vertical: ios ? 2 : 1.5),
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Text(k,
             style: ios
-                ? TextStyle(fontFamily: kMt5TitleFont, fontSize: 18.5, height: 1.2, letterSpacing: 0, fontWeight: bold ? FontWeight.w700 : FontWeight.w600, color: light ? Colors.black : null)
+                ? TextStyle(fontSize: 17, height: 1.2, letterSpacing: 0, fontWeight: bold ? FontWeight.w700 : FontWeight.w600, color: ink)
                 : TextStyle(fontWeight: bold ? appW800 : FontWeight.w600, fontSize: 16, height: 1.2)),
         Text(v,
             style: ios
-                ? TextStyle(
-                    fontFamily: kMt5TitleFont,
-                    fontSize: 18.5,
-                    height: 1.2,
-                    letterSpacing: 0,
-                    fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
-                    color: color ?? (light ? Colors.black : null),
-                    fontFeatures: const [FontFeature.tabularFigures()])
+                ? TextStyle(fontSize: 17.2, height: 1.2, letterSpacing: 0, fontWeight: bold ? FontWeight.w700 : FontWeight.w600, color: ink, fontFeatures: const [FontFeature.tabularFigures()]) // black, as Trade / MT5
                 : TextStyle(fontSize: 16, height: 1.2, fontWeight: appW800, color: color, fontFeatures: const [FontFeature.tabularFigures()])),
       ]),
     );
@@ -422,24 +416,24 @@ class _HistoryRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final faint = Theme.of(context).hintColor;
     final ts = dateTime(d.createdAt);
-    // iPhone (MT5 iOS, as the Trade tab): the title line and the money in the narrow condensed font, the
-    // price line plain grey, the date small grey.
+    // iPhone: exactly the Trade tab's open-position row (its _IosRow): the title line in the narrow font,
+    // the price line plain grey, the P/L large in the narrow font and MT5's P/L colour; the date small grey.
     final ios = iosGlass;
     final light = Theme.of(context).brightness == Brightness.light;
     final grey = ios && light ? const Color(0xFF555557) : faint;
     final titleStyle = ios
-        ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 18.5, height: 1.15, letterSpacing: 0, fontWeight: FontWeight.w600)
+        ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 18.5, height: 1.15, letterSpacing: -1.1, fontWeight: FontWeight.w500)
         : const TextStyle(fontSize: 16);
     final line2Style = ios
-        ? TextStyle(fontSize: 14.5, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w400, color: grey, fontFeatures: const [FontFeature.tabularFigures()])
+        ? TextStyle(fontSize: 17.5, height: 1.2, letterSpacing: 0.3, fontWeight: FontWeight.w400, color: light ? const Color(0xFF4C4B51) : grey, fontFeatures: const [FontFeature.tabularFigures()])
         : TextStyle(fontSize: 14, color: faint, fontFeatures: const [FontFeature.tabularFigures()]);
     TextStyle moneyStyle(double v) => ios
-        ? TextStyle(fontFamily: kMt5TitleFont, fontSize: 18.5, height: 1.15, fontWeight: FontWeight.w500, color: v >= 0 ? tc.up : tc.down, fontFeatures: const [FontFeature.tabularFigures()])
+        ? TextStyle(fontFamily: kMt5TitleFont, fontSize: 24.5, height: 1.1, fontWeight: FontWeight.w500, color: mt5PlColor(context, v), fontFeatures: const [FontFeature.tabularFigures()])
         : TextStyle(fontSize: 14, color: v >= 0 ? tc.up : tc.down, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]);
     final dateStyle = ios
         ? TextStyle(fontSize: 13, color: grey, fontFeatures: const [FontFeature.tabularFigures()])
         : TextStyle(fontSize: 12.5, color: faint, fontFeatures: const [FontFeature.tabularFigures()]);
-    final pad = ios ? const EdgeInsets.fromLTRB(17, 9.5, 17, 9.5) : const EdgeInsets.fromLTRB(16, 3, 16, 3);
+    final pad = ios ? const EdgeInsets.fromLTRB(20, 7, 20, 7) : const EdgeInsets.fromLTRB(16, 3, 16, 3);
 
     if (d.isTrade) {
       final side = (d.side ?? '').toLowerCase();
@@ -456,7 +450,7 @@ class _HistoryRow extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text.rich(
                     TextSpan(children: [
-                      TextSpan(text: d.symbol == null ? '—' : symbolName(d.symbol!), style: TextStyle(fontWeight: ios ? FontWeight.w600 : appW800, color: ios && light ? Colors.black : null)),
+                      TextSpan(text: d.symbol == null ? '—' : symbolName(d.symbol!), style: TextStyle(fontWeight: ios ? FontWeight.w500 : appW800, color: ios && light ? Colors.black : null)),
                       const TextSpan(text: ' '),
                       TextSpan(
                           text: '$side ${d.volume?.toStringAsFixed(2) ?? ''}',
@@ -468,6 +462,7 @@ class _HistoryRow extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: titleStyle,
                   ),
+                  if (ios) const SizedBox(height: 5),
                   Text(entryExit, maxLines: 1, overflow: TextOverflow.ellipsis, style: line2Style),
                 ]),
               ),
@@ -496,8 +491,9 @@ class _HistoryRow extends StatelessWidget {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text('Balance', style: ios ? titleStyle.copyWith(color: light ? Colors.black : null) : TextStyle(fontWeight: appW800, fontSize: 16)),
-            // iPhone / iPad: the comment may name the deposit / withdrawal, so the direction is shown instead.
-            Text(hideFunding ? (amt >= 0 ? 'Balance in' : 'Balance out') : (displayComment(d.comment).isEmpty ? d.type : displayComment(d.comment)), maxLines: 1, overflow: TextOverflow.ellipsis, style: ios ? line2Style : TextStyle(fontSize: 14, color: faint)),
+            if (ios) const SizedBox(height: 5),
+            // iPhone / iPad: Deposit or Withdrawal by direction (as MT5), not the payment comment.
+            Text(hideFunding ? (amt >= 0 ? 'Deposit' : 'Withdrawal') : (displayComment(d.comment).isEmpty ? d.type : displayComment(d.comment)), maxLines: 1, overflow: TextOverflow.ellipsis, style: ios ? line2Style : TextStyle(fontSize: 14, color: faint)),
           ]),
         ),
         const SizedBox(width: 8),
