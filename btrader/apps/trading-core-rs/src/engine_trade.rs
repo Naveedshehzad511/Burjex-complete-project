@@ -751,11 +751,20 @@ impl Engine {
         let views = self.open_views_tx(&mut tx, &tenant_id, &account_id, &acct.currency).await?;
         // Negative balance protection (see [`crate::policy::negative_balance_correction`]): recorded like an admin
         // correction - a BALANCE deal and a CORRECTION adjustment - so statements and reports show it.
-        if let Some(fix) = crate::policy::negative_balance_correction(
-            new_balance,
-            !views.is_empty(),
-            crate::policy::negative_balance_protection_enabled(),
-        ) {
+        // Only for an account that was not already below zero before this run of trading (the client's existing
+        // negative balance is never lifted to 0). Looked up only in the rare case the protection would apply.
+        let mut nbp_on = crate::policy::negative_balance_protection_enabled();
+        if nbp_on && views.is_empty() && new_balance < -1e-8 {
+            let before: Option<f64> = sqlx::query_scalar(crate::policy::BALANCE_BEFORE_TRADING_SQL)
+                .bind(&account_id)
+                .fetch_one(&mut *tx)
+                .await?;
+            if !crate::policy::negative_balance_protection_applies(before) {
+                tracing::warn!(account = %account_id, ?before, balance = new_balance, "negative balance protection: not applied, already negative before trading");
+                nbp_on = false;
+            }
+        }
+        if let Some(fix) = crate::policy::negative_balance_correction(new_balance, !views.is_empty(), nbp_on) {
             let fix_deal = Uuid::new_v4().to_string();
             sqlx::query(
                 r#"INSERT INTO deals (id, "tenantId", "accountId", type, profit, "balanceAfter", comment)

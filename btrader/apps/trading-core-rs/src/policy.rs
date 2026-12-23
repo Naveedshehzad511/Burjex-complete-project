@@ -171,6 +171,30 @@ pub fn negative_balance_correction(balance_after: f64, positions_left: bool, ena
     Some(-balance_after)
 }
 
+/// Negative balance protection is only for an account that went below zero by trading: the balance it had just before
+/// its current run of positions began (`balance_before_trading`, see [`BALANCE_BEFORE_TRADING_SQL`]) was not negative.
+/// A client already below zero before trading is left as it is: never lifted to 0 by this protection.
+/// `None` (no deal before those positions) counts as not negative.
+pub fn negative_balance_protection_applies(balance_before_trading: Option<f64>) -> bool {
+    balance_before_trading.map_or(true, |b| b >= -1e-8)
+}
+
+/// The balance an account had just before its current run of positions began: the run is the latest stretch of
+/// time in which it always had at least one position open (a "gap and island" over the positions' open / close
+/// times), and the balance is the `balanceAfter` of its last deal before that stretch started. $1 = account id.
+pub const BALANCE_BEFORE_TRADING_SQL: &str = r#"
+WITH ps AS (
+    SELECT "openedAt" AS o, COALESCE("closedAt", NOW()) AS c FROM positions WHERE "accountId" = $1
+), ordered AS (
+    SELECT o, MAX(c) OVER (ORDER BY o ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING) AS prev_max FROM ps
+), run AS (
+    SELECT MAX(o) AS s FROM ordered WHERE prev_max IS NULL OR prev_max <= o
+)
+SELECT (SELECT d."balanceAfter"::float8 FROM deals d, run
+        WHERE d."accountId" = $1 AND d."createdAt" < run.s
+        ORDER BY d."createdAt" DESC LIMIT 1) AS before
+"#;
+
 pub fn negative_balance_protection_enabled() -> bool {
     !matches!(
         std::env::var("ENGINE_NEGATIVE_BALANCE_PROTECTION").map(|v| v.trim().to_ascii_lowercase()).as_deref(),
@@ -244,6 +268,14 @@ mod tests {
         assert_eq!(negative_balance_correction(15.0, false, true), None);
         assert_eq!(negative_balance_correction(-1e-10, false, true), None, "rounding dust is not corrected");
         assert_eq!(negative_balance_correction(-50.0, false, false), None, "switched off");
+    }
+
+    #[test]
+    fn protection_only_for_accounts_not_negative_before_trading() {
+        assert!(negative_balance_protection_applies(Some(500.0)));
+        assert!(negative_balance_protection_applies(Some(0.0)));
+        assert!(negative_balance_protection_applies(None));
+        assert!(!negative_balance_protection_applies(Some(-12.5)), "already below zero: left as it is");
     }
 
     fn group(mode: &str, delay_ms: i32) -> GroupPricing {
