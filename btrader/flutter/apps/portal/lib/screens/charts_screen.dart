@@ -2377,7 +2377,10 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       drawer: const PortalDrawer(),
       // The rest of the screen stays visible, just dimmed enough to give the menu focus.
       drawerScrimColor: Colors.black.withValues(alpha: 0.45),
-      body: SafeArea(
+      body: Padding(
+        // iPhone: the chart (and its time scale) ends above the glass tab bar.
+        padding: EdgeInsets.only(bottom: iosGlass ? MediaQuery.paddingOf(context).bottom : 0),
+        child: SafeArea(
         bottom: false,
         // The toolbar floats above the page (a Stack, not the first Column item) so its
         // drop shadow paints over the SELL / BUY panel and chart below it.
@@ -2485,6 +2488,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             ),
           ),
         ]),
+      ),
       ),
     );
   }

@@ -194,6 +194,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       drawerScrimColor: Colors.black.withValues(alpha: 0.45),
       backgroundColor: dark ? null : const Color(0xFFF4F6F9),
       body: SafeArea(
+        // iPhone: the list runs on under the glass tab bar (its last card still ends above it).
+        bottom: !iosGlass,
         // iPhone: Apple's spinner when pulled, and the list bounces at the ends. Same refresh.
         child: RefreshIndicator.adaptive(
           onRefresh: () async {
@@ -204,7 +206,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           },
           child: ListView(
             physics: iosGlass ? const AlwaysScrollableScrollPhysics(parent: BouncingScrollPhysics()) : const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 24 + (iosGlass ? MediaQuery.paddingOf(context).bottom : 0)),
             children: [
               Row(children: [
                 // "Welcome back" + the client's name (from the CRM dashboard); "Dashboard" until the name is known.

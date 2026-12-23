@@ -192,6 +192,9 @@ class _PortalShellState extends ConsumerState<PortalShell> with WidgetsBindingOb
     // iPhone: the same tabs in a floating glass bar (MT5 / iOS 26 look). Android and web keep NavigationBar.
     if (iosGlass) {
       return Scaffold(
+        // The pages run on under the floating bar, so it really is glass (the rows show through it, blurred).
+        // Each page still ends above it: lists take the bar's height as bottom padding.
+        extendBody: true,
         body: widget.child,
         bottomNavigationBar: GlassTabBar(
           items: [for (final d in dest) (d.icon, d.selected, d.label)],
