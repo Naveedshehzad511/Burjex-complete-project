@@ -12,6 +12,7 @@ import '../screens/ib_screens.dart' show IbState, ibStateProvider;
 import '../session/sessions.dart';
 import 'app_version.dart';
 import 'ios_glass.dart';
+import 'ios_indicators.dart' show IosPalette;
 import 'package:btrader_core/btrader_core.dart';
 
 /// Side menu — same structure as the existing portal: expandable My Fund, IB
@@ -39,6 +40,8 @@ class PortalDrawer extends ConsumerWidget {
     }
 
     final ib = ref.watch(ibStateProvider).valueOrNull;
+    // iPhone / iPad: an iOS Settings-style menu (profile card, grouped cards, coloured icon tiles).
+    if (iosGlass) return _IosMenu(ib: ib, go: go);
     final cs = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     // Brand navy is unreadable on the dark surface, so icons / brand text switch to the theme's
@@ -244,6 +247,222 @@ class PortalDrawer extends ConsumerWidget {
           const Padding(
             padding: EdgeInsets.only(bottom: 8),
             child: Center(child: AppVersionText()),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// The iPhone / iPad side menu, laid out like iOS Settings: a profile card, then grouped white cards of rows
+/// with a coloured icon tile, a label and a chevron, "Need Help?" and a red Log Out. Same entries and rules as
+/// the menu above ([hideFunding], [allowInternalTransfer], the IB state).
+class _IosMenu extends ConsumerWidget {
+  const _IosMenu({required this.ib, required this.go});
+  final IbState? ib;
+  final void Function(String route) go;
+
+  static const _blue = Color(0xFF007AFF);
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final p = IosPalette(context);
+    final profile = ref.watch(crmProfileProvider).valueOrNull;
+    final w = MediaQuery.sizeOf(context).width;
+
+    Widget tile(IconData icon, Color color) => Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+          child: Icon(icon, size: 18, color: Colors.white),
+        );
+
+    Widget row(IconData icon, Color color, String label, VoidCallback onTap, {Key? key, String? subtitle}) => InkWell(
+          key: key,
+          onTap: onTap,
+          highlightColor: p.pressed,
+          splashColor: Colors.transparent,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: subtitle == null ? 50 : 60),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
+              child: Row(children: [
+                tile(icon, color),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, height: 1.2, fontWeight: FontWeight.w500, color: p.ink)),
+                    if (subtitle != null)
+                      Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: p.grey)),
+                  ]),
+                ),
+                Icon(Icons.chevron_right_rounded, size: 22, color: p.grey.withValues(alpha: 0.6)),
+              ]),
+            ),
+          ),
+        );
+
+    Widget card(List<Widget> rows) => Container(
+          margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+          decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(22)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Padding(padding: const EdgeInsets.only(left: 58), child: Divider(height: 0.5, thickness: 0.5, color: p.sep)),
+              rows[i],
+            ],
+          ]),
+        );
+
+    Widget header(String t) => Padding(
+          padding: const EdgeInsets.fromLTRB(34, 0, 20, 7),
+          child: Text(t.toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: p.grey)),
+        );
+
+    final full = profile == null ? '' : '${profile.firstName} ${profile.lastName}'.trim();
+    final name = profile == null ? '' : (full.isNotEmpty ? full : (profile.name.contains('@') ? '' : profile.name));
+    final initials = name.trim().isEmpty
+        ? '?'
+        : name.trim().split(RegExp(r'\s+')).take(2).map((e) => e.isEmpty ? '' : e[0].toUpperCase()).join();
+
+    final profileCard = Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+      decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(22)),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const ValueKey('menu-profile'),
+        onTap: () => go('/profile'),
+        highlightColor: p.pressed,
+        splashColor: Colors.transparent,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+          child: Row(children: [
+            Container(
+              width: 56,
+              height: 56,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF3478F6), Color(0xFF8B5CF6)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+              child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700)),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(name.isEmpty ? 'My Profile' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.ink)),
+                if (profile != null && profile.email.isNotEmpty)
+                  Text(profile.email, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: p.grey)),
+                if (profile != null) ...[
+                  const SizedBox(height: 5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                    decoration: BoxDecoration(
+                        color: profile.kycApproved ? const Color(0x1F34C759) : const Color(0x1FFF9500), borderRadius: BorderRadius.circular(7)),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      if (profile.kycApproved) const Padding(padding: EdgeInsets.only(right: 3), child: Icon(Icons.check_rounded, size: 13, color: Color(0xFF1F9D46))),
+                      Text(profile.kycApproved ? 'KYC VERIFIED' : 'KYC PENDING',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: profile.kycApproved ? const Color(0xFF1F9D46) : const Color(0xFFC77700))),
+                    ]),
+                  ),
+                ],
+              ]),
+            ),
+            Icon(Icons.chevron_right_rounded, size: 22, color: p.grey.withValues(alpha: 0.6)),
+          ]),
+        ),
+      ),
+    );
+
+    final ibRows = <Widget>[
+      if (ib == IbState.approved)
+        row(Icons.groups_rounded, const Color(0xFFAF52DE), 'IB Dashboard', () => go('/ib/dashboard'))
+      else if (ib == IbState.pending || ib == IbState.none)
+        row(Icons.groups_rounded, const Color(0xFFAF52DE), 'IB Request', () => go('/ib/apply'))
+      else ...[
+        row(Icons.groups_rounded, const Color(0xFFAF52DE), 'IB Dashboard', () => go('/ib/dashboard')),
+        row(Icons.person_add_alt_1_rounded, const Color(0xFFAF52DE), 'IB Request', () => go('/ib/apply')),
+      ],
+    ];
+
+    return Drawer(
+      width: math.min(w * 0.88, 400),
+      backgroundColor: p.bg,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(28))),
+      child: SafeArea(
+        bottom: false,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 8, 14, 12),
+            child: Row(children: [
+              Expanded(child: Text('Menu', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: p.ink))),
+              Material(
+                color: p.card,
+                shape: const CircleBorder(),
+                elevation: 1.5,
+                shadowColor: Colors.black26,
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: () => Navigator.of(context).pop(),
+                  child: SizedBox(width: 44, height: 44, child: Icon(Icons.close_rounded, size: 21, color: p.ink, semanticLabel: 'Close menu')),
+                ),
+              ),
+            ]),
+          ),
+          Expanded(
+            child: ListView(padding: EdgeInsets.only(bottom: 20 + MediaQuery.paddingOf(context).bottom), children: [
+              profileCard,
+              card([
+                row(Icons.home_rounded, _blue, 'Dashboard', () => Navigator.of(context).pop()),
+                if (!hideFunding) row(Icons.account_balance_wallet_rounded, const Color(0xFF34C759), 'My Wallet', () => go('/wallet')),
+                row(Icons.savings_rounded, const Color(0xFFFF9500), 'Cashback', () => go('/cashback')),
+                row(Icons.verified_user_rounded, const Color(0xFF30B0C7), 'KYC', () => go('/kyc')),
+              ]),
+              if (!hideFunding) ...[
+                header('My Fund'),
+                card([
+                  row(Icons.south_rounded, const Color(0xFF30B0C7), 'Deposit', () => go('/deposit')),
+                  row(Icons.north_rounded, const Color(0xFFFF3B30), 'Withdraw', () => go('/withdraw')),
+                  row(Icons.swap_horiz_rounded, const Color(0xFF5856D6), 'Internal Transfer', () => go('/transfer')),
+                  row(Icons.receipt_long_rounded, const Color(0xFF8E8E93), 'Transactions', () => go('/p/transactions')),
+                ]),
+              ] else if (allowInternalTransfer)
+                card([row(Icons.swap_horiz_rounded, const Color(0xFF5856D6), 'Internal Transfer', () => go('/transfer'))]),
+              header('IB Programme'),
+              card(ibRows),
+              header('My Data'),
+              card([
+                if (!hideFunding) ...[
+                  row(Icons.south_west_rounded, const Color(0xFF30B0C7), 'Deposit Report', () => go('/p/report-deposits')),
+                  row(Icons.north_east_rounded, const Color(0xFFFF3B30), 'Withdraw Report', () => go('/p/report-withdrawals')),
+                ],
+                if (allowInternalTransfer) row(Icons.receipt_long_rounded, const Color(0xFF5856D6), 'Internal Transfers', () => go('/p/report-transfers')),
+                row(Icons.candlestick_chart_rounded, _blue, 'Deal Report', () => go('/p/report-deals')),
+                row(Icons.assessment_rounded, const Color(0xFF34C759), 'Summary Report', () => go('/p/report-summary')),
+              ]),
+              card([
+                row(Icons.card_giftcard_rounded, const Color(0xFFFF2D55), 'Trade And Win', () => go('/soon/Trade%20And%20Win')),
+                if (kIsWeb) row(Icons.desktop_windows_rounded, const Color(0xFF636366), 'Desktop Terminal', () => go('/desktop-terminal')),
+                row(Icons.gavel_rounded, const Color(0xFF636366), 'Legal Agreements', () => go('/legal')),
+              ]),
+              card([row(Icons.headset_mic_rounded, const Color(0xFF34C759), 'Need Help?', () => go('/support'), subtitle: 'Live chat and support tickets')]),
+              Container(
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(22)),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  key: const ValueKey('menu-logout'),
+                  highlightColor: p.pressed,
+                  splashColor: Colors.transparent,
+                  onTap: () async {
+                    Navigator.of(context).pop();
+                    ref.read(tradingSessionProvider.notifier).reset();
+                    await ref.read(managedAccountsProvider.notifier).clear();
+                    await ref.read(crmSessionProvider.notifier).logout();
+                  },
+                  child: const SizedBox(
+                      height: 52, child: Center(child: Text('Log Out', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: kIosSystemRed)))),
+                ),
+              ),
+              const Center(child: AppVersionText()),
+            ]),
           ),
         ]),
       ),
