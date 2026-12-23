@@ -25,6 +25,80 @@ List<BoxShadow> get homeCardShadow => iosGlass
       ]
     : const [BoxShadow(color: Color(0x0D000000), blurRadius: 6, offset: Offset(0, 1))];
 
+/// iPhone Home in light mode: "liquid glass" cards over a soft tinted background (as WhatsApp on iOS 26).
+/// Home wraps its page in [HomeGlass]; the cards inside ask [HomeGlass.on] and draw [homeGlassDecoration].
+/// Dark mode, Increase Contrast, Android and the website keep the solid white cards.
+class HomeGlass extends InheritedWidget {
+  const HomeGlass({super.key, required super.child});
+
+  static bool on(BuildContext c) =>
+      iosGlass &&
+      c.dependOnInheritedWidgetOfExactType<HomeGlass>() != null &&
+      Theme.of(c).brightness == Brightness.light &&
+      !(MediaQuery.maybeHighContrastOf(c) ?? false);
+
+  @override
+  bool updateShouldNotify(HomeGlass oldWidget) => false;
+}
+
+/// A glass card: translucent white, brighter at the top-left (the shine), a bright edge and a soft blue-grey
+/// shadow. No live blur (a list of blurred cards is costly while scrolling); the background behind is
+/// already soft, so the see-through tint reads as glass.
+BoxDecoration homeGlassDecoration(double radius) => BoxDecoration(
+      borderRadius: BorderRadius.circular(radius),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [Colors.white.withValues(alpha: 0.82), Colors.white.withValues(alpha: 0.54), Colors.white.withValues(alpha: 0.40)],
+        stops: const [0, 0.45, 1],
+      ),
+      border: Border.all(color: Colors.white.withValues(alpha: 0.95), width: 1),
+      boxShadow: const [
+        BoxShadow(color: Color(0x1A2B3C6E), blurRadius: 24, offset: Offset(0, 8)),
+        BoxShadow(color: Color(0x0A000000), blurRadius: 2, offset: Offset(0, 1)),
+      ],
+    );
+
+/// A Home card's box: glass under [HomeGlass] (iPhone, light), else the solid surface with [homeCardShadow].
+BoxDecoration homeCardDecoration(BuildContext c, {double radius = 20}) => HomeGlass.on(c)
+    ? homeGlassDecoration(radius)
+    : BoxDecoration(color: Theme.of(c).colorScheme.surface, borderRadius: BorderRadius.circular(radius), boxShadow: homeCardShadow);
+
+/// The soft background behind Home's glass cards: a pale blue-lilac-mint wash with two blurred colour glows.
+/// Fixed to the screen (the cards scroll over it).
+class HomeGlassBackground extends StatelessWidget {
+  const HomeGlassBackground({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!HomeGlass.on(context)) return child;
+    Widget glow(Color c, double size) => IgnorePointer(
+          child: Container(
+            width: size,
+            height: size,
+            decoration: BoxDecoration(shape: BoxShape.circle, gradient: RadialGradient(colors: [c, c.withValues(alpha: 0)])),
+          ),
+        );
+    return Stack(children: [
+      const Positioned.fill(
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment(-0.6, -1),
+              end: Alignment(0.6, 1),
+              colors: [Color(0xFFE8EFFF), Color(0xFFF3ECFF), Color(0xFFE3F4EC)],
+            ),
+          ),
+        ),
+      ),
+      Positioned(left: -170, top: 220, child: glow(const Color(0xFF8FAAFF).withValues(alpha: 0.75), 480)),
+      Positioned(right: -150, bottom: 60, child: glow(const Color(0xFFFFB994).withValues(alpha: 0.65), 460)),
+      Positioned.fill(child: child),
+    ]);
+  }
+}
+
 /// iOS shadow for a small round / pill control (header buttons, Real / Demo switch, "+ Open Account").
 const List<BoxShadow> kIosControlShadow = [
   BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, 3)),

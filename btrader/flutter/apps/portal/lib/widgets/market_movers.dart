@@ -1,7 +1,7 @@
 import 'symbol_icon.dart';
 import 'package:btrader_core/btrader_core.dart';
 import 'package:flutter/material.dart';
-import 'ios_glass.dart' show homeCardShadow;
+import 'ios_glass.dart' show homeCardDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../crm/crm.dart';
@@ -158,11 +158,7 @@ class _MoverCard extends StatelessWidget {
     // A white card: the symbol's icon (as on Quotes) and the symbol, the price large, the day's change underneath.
     return Container(
       padding: EdgeInsets.fromLTRB(14 * scale, 12, 14 * scale, 12),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(18),
-        boxShadow: homeCardShadow,
-      ),
+      decoration: homeCardDecoration(context, radius: 18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [
           Tooltip(

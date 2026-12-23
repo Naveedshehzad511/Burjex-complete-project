@@ -187,13 +187,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           ).iosShadow(const CircleBorder()),
         );
 
-    return Scaffold(
+    // iPhone, light mode: liquid-glass cards over a soft tinted background (see HomeGlass).
+    return HomeGlass(child: Builder(builder: (context) => Scaffold(
       key: _scaffold,
       drawer: const PortalDrawer(),
       // The rest of the screen stays visible, just dimmed enough to give the menu focus.
       drawerScrimColor: Colors.black.withValues(alpha: 0.45),
       backgroundColor: dark ? null : const Color(0xFFF4F6F9),
-      body: SafeArea(
+      body: HomeGlassBackground(child: SafeArea(
         // iPhone: the list runs on under the glass tab bar (its last card still ends above it).
         bottom: !iosGlass,
         // iPhone: Apple's spinner when pulled, and the list bounces at the ends. Same refresh.
@@ -333,8 +334,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ],
           ),
         ),
-      ),
-    );
+      )),
+    )));
   }
 }
 
@@ -923,11 +924,7 @@ class _ActionPanel extends ConsumerWidget {
     final softFg = dark ? const Color(0xFF93C5FD) : const Color(0xFF0B5FA8);
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: homeCardShadow,
-      ),
+      decoration: homeCardDecoration(context),
       child: Row(children: [
         if (funding) ...[
           _RoundAction(label: 'Deposit', icon: Icons.arrow_downward, bg: kNavy, fg: Colors.white,

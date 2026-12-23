@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 import '../main.dart' show kNavy;
-import 'ios_glass.dart' show iosGlass;
+import 'ios_glass.dart' show HomeGlass, homeGlassDecoration, iosGlass;
 import 'ios_indicators.dart' show IosPageHeader, IosPalette, IosRoundIcon;
 
 /// Set by a [PortalPage] drawn in the iOS style, so the cards and fields inside it ([InfoCard], [portalField])
@@ -158,7 +158,9 @@ class InfoCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   @override
-  Widget build(BuildContext context) => IosPortalScope.of(context)
+  Widget build(BuildContext context) => HomeGlass.on(context)
+      ? Container(width: double.infinity, padding: padding, decoration: homeGlassDecoration(22), child: child)
+      : IosPortalScope.of(context)
       ? Container(
           width: double.infinity,
           padding: padding,

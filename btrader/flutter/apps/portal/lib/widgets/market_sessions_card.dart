@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'ios_glass.dart' show homeCardShadow;
+import 'ios_glass.dart' show homeCardDecoration;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/market_info.dart';
@@ -125,11 +125,7 @@ class _MarketSessionsCardState extends ConsumerState<MarketSessionsCard> {
       key: const ValueKey('market-sessions'),
       margin: const EdgeInsets.only(top: 14),
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: homeCardShadow,
-      ),
+      decoration: homeCardDecoration(context),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           const Text('Market sessions', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
