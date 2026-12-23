@@ -2380,6 +2380,10 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       body: Padding(
         // iPhone: the chart (and its time scale) ends above the glass tab bar.
         padding: EdgeInsets.only(bottom: iosGlass ? MediaQuery.paddingOf(context).bottom : 0),
+        // That bottom space is taken here once: the panels inside (SL / TP edit bar) must not add it again.
+        child: MediaQuery.removePadding(
+        context: context,
+        removeBottom: iosGlass,
         child: SafeArea(
         bottom: false,
         // The toolbar floats above the page (a Stack, not the first Column item) so its
@@ -2488,6 +2492,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
             ),
           ),
         ]),
+      ),
       ),
       ),
     );
