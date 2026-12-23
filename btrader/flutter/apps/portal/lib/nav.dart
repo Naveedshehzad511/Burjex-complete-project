@@ -4,7 +4,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'screens/charts_screen.dart';
+import 'screens/mt5_new_order_screen.dart';
 import 'screens/new_order_screen.dart';
+import 'widgets/ios_glass.dart';
 
 /// Optional host bridge when BTrader screens are embedded outside GoRouter
 /// (e.g. CRM MainShell). Standalone trader app leaves this null and uses routes.
@@ -52,6 +54,20 @@ class TraderNav {
       term.openTrade(symbol);
       return;
     }
+    // iPhone: MT5's New Order window (market order, Sell / Buy by Market). "Pending Order" in it opens the full
+    // order screen as before.
+    if (iosGlass) {
+      final nav = Navigator.of(context, rootNavigator: true);
+      nav.push(MaterialPageRoute<void>(
+        builder: (_) => Mt5NewOrderScreen(symbol: symbol, onPendingOrder: (s) => _openFullOrder(nav.context, s)),
+      ));
+      return;
+    }
+    _openFullOrder(context, symbol);
+  }
+
+  /// The full order screen (market and pending orders), on the route each surface uses.
+  static void _openFullOrder(BuildContext context, String symbol) {
     final router = GoRouter.maybeOf(context);
     if (router != null) {
       router.go('/new-order?symbol=${Uri.encodeComponent(symbol)}');

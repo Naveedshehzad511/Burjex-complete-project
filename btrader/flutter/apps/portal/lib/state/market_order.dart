@@ -14,32 +14,35 @@ import 'pending_orders.dart';
 /// same way the New Order screen sends one with One Click off: the same guards (live price, open market, investor
 /// account), the same request through [submitOrder], and MT5's "Please wait…" then the deal or the refusal. Nothing
 /// here retries or sends twice; an unknown outcome is settled by [submitOrder] exactly as on the New Order screen.
-Future<void> placeMarketOrder(
+/// [slPrice] / [tpPrice] go with the order as on the New Order screen (null = none). True when the order was placed.
+Future<bool> placeMarketOrder(
   BuildContext context,
   WidgetRef ref, {
   required String symbol,
   required String side,
   required double volume,
+  double? slPrice,
+  double? tpPrice,
 }) async {
   final accountId = ref.read(activeAccountIdProvider);
-  if (accountId == null) return;
+  if (accountId == null) return false;
   final messenger = ScaffoldMessenger.maybeOf(context);
   final tc = Theme.of(context).extension<TradeColors>()!;
   final q = ref.read(quotesProvider)[symbol];
   if (q == null || !ref.read(symbolFeedLiveProvider(symbol))) {
     SoundService.instance.error();
     messenger?.showSnackBar(SnackBar(content: Text(iosText('Off quotes — waiting for prices', 'No live price — trading paused until the feed updates'))));
-    return;
+    return false;
   }
   final block = orderBlockFor(ref.read, symbol);
   if (block != null) {
     SoundService.instance.error();
     messenger?.showSnackBar(SnackBar(content: Text(block)));
-    return;
+    return false;
   }
   if (ref.read(tradingSessionProvider).readonly) {
     ToastHost.show(iosText('Investor Account', 'Read-only account'), iosText('Connected with the investor password — trading is disabled.', 'Signed in with the investor password — trading is disabled.'), accent: tc.loss);
-    return;
+    return false;
   }
   TradeSymbol? spec;
   for (final s in ref.read(symbolsProvider).valueOrNull ?? const <TradeSymbol>[]) {
@@ -57,6 +60,8 @@ Future<void> placeMarketOrder(
     volume: volume,
     oneClick: false,
     price: side == 'BUY' ? q.ask : q.bid,
+    slPrice: slPrice,
+    tpPrice: tpPrice,
   );
   final result = showTradeResult(context);
   final api = ref.read(apiClientProvider);
@@ -77,8 +82,8 @@ Future<void> placeMarketOrder(
               digits: digits,
               side: side,
               volume: volume,
-              slPrice: null,
-              tpPrice: null,
+              slPrice: slPrice,
+              tpPrice: tpPrice,
             );
         ref.read(accountsRefreshProvider).request();
         ref.read(positionsRefreshProvider).request();
@@ -92,14 +97,17 @@ Future<void> placeMarketOrder(
           symbol: symbol,
           price: fillD?.toStringAsFixed(digits),
         ));
+        return true;
       case OrderNotPlaced(:final reason, :final timedOut):
         SoundService.instance.error();
         result.failed('${timedOut ? iosText('Order not placed', 'Order failed — not placed') : 'Order rejected'}\n$reason');
+        return false;
       case OrderUnconfirmed():
         result.dismiss();
         ref.read(positionsRefreshProvider).request();
         ref.read(pendingOrdersProvider.notifier).reload();
         ToastHost.show('Order not confirmed', iosText('No connection — check your positions before trading again.', 'Connection problem — check your positions before trading again.'), accent: tc.loss);
+        return false;
     }
   } catch (_) {
     result.dismiss();
