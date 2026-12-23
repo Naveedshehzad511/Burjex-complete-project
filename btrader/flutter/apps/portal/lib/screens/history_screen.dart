@@ -182,8 +182,58 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                     : const AsyncLoading<List<Deal>>();
     final tc = Theme.of(context).extension<TradeColors>()!;
 
+    // iPhone (MT5 iOS): no title. Deals / Stats and the period button float over the list, which scrolls
+    // under them and stays visible behind them.
+    final PreferredSizeWidget? iosBar = !iosGlass
+        ? null
+        : IosScrollUnderBar(
+            height: 58,
+            child: Row(children: [
+              const SizedBox(width: 17 + 44),
+              Expanded(
+                child: Center(
+                  child: SizedBox(
+                    width: 230,
+                    child: IosSegmented<bool>(
+                      value: _stats,
+                      items: const {false: 'Deals', true: 'Stats'},
+                      onChanged: (v) => setState(() => _stats = v),
+                    ),
+                  ),
+                ),
+              ),
+              Builder(
+                builder: (anchor) => Container(
+                  width: 44,
+                  height: 44,
+                  decoration: ShapeDecoration(
+                    shape: CircleBorder(side: BorderSide(color: Colors.black.withValues(alpha: 0.06), width: 0.8)),
+                    color: Theme.of(context).brightness == Brightness.light ? Colors.white : const Color(0xFF2A2D35),
+                    shadows: [BoxShadow(color: Colors.black.withValues(alpha: 0.10), blurRadius: 8, offset: const Offset(0, 2))],
+                  ),
+                  child: IconButton(
+                    key: const ValueKey('history-period'),
+                    tooltip: 'Period',
+                    padding: EdgeInsets.zero,
+                    icon: const Icon(Icons.calendar_month_outlined, size: 23),
+                    onPressed: () async {
+                      final cur = ref.read(_periodProvider);
+                      final p = await showIosPullDown<_Period>(anchor, [
+                        for (final p in _Period.values)
+                          IosMenuItem(p, p == _Period.custom ? '${p.label}…' : p.label, checked: p == cur, key: ValueKey('period-${p.name}')),
+                      ]);
+                      if (p != null && mounted) _pickPeriod(p);
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 17),
+            ]),
+          );
+
     return Scaffold(
-      appBar: AppBar(
+      extendBodyBehindAppBar: iosGlass,
+      appBar: iosBar ?? AppBar(
         // iPhone (MT5 iOS): the title in the narrow condensed font, as on the Trade tab.
         title: Text('History', style: iosGlass ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 23, fontWeight: FontWeight.w500) : null),
         // Period filter (MT5's calendar menu). History itself refetches on trade events.

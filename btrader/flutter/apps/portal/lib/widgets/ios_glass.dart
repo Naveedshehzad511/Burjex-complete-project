@@ -2,6 +2,7 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:btrader_core/btrader_core.dart';
 
 /// iPhone / iPad "Liquid Glass" look, drawn by Flutter.
@@ -172,7 +173,10 @@ Future<void> showGlassMenu(
 }
 
 /// The iOS bottom tab bar: a floating glass capsule (MT5 / iOS 26 style) with the same tabs.
-class GlassTabBar extends StatelessWidget {
+///
+/// As in MT5 iOS, a finger can slide along the bar: the highlight follows it (a light tick on each tab it
+/// crosses) and the tab under the finger opens when it lifts. A plain tap still opens a tab at once.
+class GlassTabBar extends StatefulWidget {
   const GlassTabBar({super.key, required this.items, required this.selectedIndex, required this.onSelect});
 
   /// (icon, selected icon, label) per tab, in order.
@@ -181,11 +185,37 @@ class GlassTabBar extends StatelessWidget {
   final ValueChanged<int> onSelect;
 
   @override
+  State<GlassTabBar> createState() => _GlassTabBarState();
+}
+
+class _GlassTabBarState extends State<GlassTabBar> {
+  /// The tab under a sliding finger, or null when no slide is in progress.
+  int? _drag;
+  double _width = 0;
+
+  int _indexAt(double x) => (x / (_width / widget.items.length)).floor().clamp(0, widget.items.length - 1);
+
+  void _slideTo(double x) {
+    final i = _indexAt(x);
+    if (i == _drag) return;
+    if (_drag != null) HapticFeedback.selectionClick();
+    setState(() => _drag = i);
+  }
+
+  void _release() {
+    final i = _drag;
+    setState(() => _drag = null);
+    if (i != null && i != widget.selectedIndex) widget.onSelect(i);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final light = Theme.of(context).brightness == Brightness.light;
     final sel = light ? const Color(0xFF006BEF) : const Color(0xFF3D8BFF);
     final ink = light ? Colors.black : cs.onSurface;
+    final items = widget.items;
+    final shown = _drag ?? widget.selectedIndex; // the highlighted tab
     return SafeArea(
       top: false,
       minimum: const EdgeInsets.only(bottom: 6),
@@ -195,44 +225,69 @@ class GlassTabBar extends StatelessWidget {
           padding: const EdgeInsets.all(4),
           child: SizedBox(
             height: 54, // MT5 iOS: taller bar for the larger icons
-            child: Row(children: [
-              for (var i = 0; i < items.length; i++)
-                Expanded(
-                  child: Semantics(
-                    selected: i == selectedIndex,
-                    button: true,
-                    label: items[i].$3,
-                    child: GestureDetector(
-                      key: ValueKey('glass-tab-$i'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => onSelect(i),
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 200),
-                        curve: Curves.easeOut,
+            child: LayoutBuilder(builder: (context, box) {
+              _width = box.maxWidth;
+              final w = box.maxWidth / items.length;
+              return GestureDetector(
+                key: const ValueKey('glass-tab-bar'),
+                behavior: HitTestBehavior.opaque,
+                onHorizontalDragStart: (d) {
+                  setState(() => _drag = _indexAt(d.localPosition.dx));
+                  HapticFeedback.selectionClick();
+                },
+                onHorizontalDragUpdate: (d) => _slideTo(d.localPosition.dx),
+                onHorizontalDragEnd: (_) => _release(),
+                onHorizontalDragCancel: () => setState(() => _drag = null),
+                child: Stack(children: [
+                  // The highlight slides from tab to tab; a little larger while a finger drags it.
+                  AnimatedPositioned(
+                    duration: Duration(milliseconds: _drag == null ? 240 : 140),
+                    curve: Curves.easeOutCubic,
+                    left: shown * w,
+                    top: 0,
+                    bottom: 0,
+                    width: w,
+                    child: AnimatedScale(
+                      duration: const Duration(milliseconds: 160),
+                      scale: _drag == null ? 1 : 1.06,
+                      child: DecoratedBox(
+                        key: const ValueKey('glass-tab-pill'),
                         decoration: BoxDecoration(
-                          color: i == selectedIndex ? GlassTheme.pill(context) : Colors.transparent,
+                          color: GlassTheme.pill(context),
                           borderRadius: BorderRadius.circular(GlassTheme.barRadius),
                         ),
-                        child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-                          Icon(i == selectedIndex ? items[i].$2 : items[i].$1,
-                              size: 28, color: i == selectedIndex ? sel : ink), // MT5 iOS icon size (was 23)
-                          const SizedBox(height: 1),
-                          // MT5 iOS: small semibold labels, black, the selected tab in iOS blue.
-                          Text(items[i].$3,
-                              maxLines: 1,
-                              overflow: TextOverflow.fade,
-                              softWrap: false,
-                              style: TextStyle(
-                                  fontSize: 10.5,
-                                  letterSpacing: 0,
-                                  fontWeight: FontWeight.w600,
-                                  color: i == selectedIndex ? sel : ink)),
-                        ]),
                       ),
                     ),
                   ),
-                ),
-            ]),
+                  Row(children: [
+                    for (var i = 0; i < items.length; i++)
+                      Expanded(
+                        child: Semantics(
+                          selected: i == widget.selectedIndex,
+                          button: true,
+                          label: items[i].$3,
+                          child: GestureDetector(
+                            key: ValueKey('glass-tab-$i'),
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () => widget.onSelect(i),
+                            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                              Icon(i == shown ? items[i].$2 : items[i].$1,
+                                  size: 28, color: i == shown ? sel : ink), // MT5 iOS icon size (was 23)
+                              const SizedBox(height: 1),
+                              // MT5 iOS: small semibold labels, black, the selected tab in iOS blue.
+                              Text(items[i].$3,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.fade,
+                                  softWrap: false,
+                                  style: TextStyle(fontSize: 10.5, letterSpacing: 0, fontWeight: FontWeight.w600, color: i == shown ? sel : ink)),
+                            ]),
+                          ),
+                        ),
+                      ),
+                  ]),
+                ]),
+              );
+            }),
           ),
         ),
       ),
@@ -272,4 +327,58 @@ ThemeData withIosGlass(ThemeData t) {
         if (e is TradeColors) e.copyWith(sell: dark ? kIosSystemRedDark : kIosSystemRed, loss: dark ? kIosSystemRedDark : kIosSystemRed, down: dark ? kIosSystemRedDark : kIosSystemRed) else e,
     ],
   );
+}
+
+/// iPhone page header that the list scrolls UNDER, as in MT5 iOS: no solid bar, the rows stay visible
+/// behind the floating buttons. The status-bar strip is frosted so the clock stays readable, and the
+/// page colour fades out over the header so its title still reads over the rows.
+///
+/// Use with `Scaffold(extendBodyBehindAppBar: true)`; a ListView then starts below the header by itself
+/// (it takes the header's height from MediaQuery padding) and scrolls behind it.
+class IosScrollUnderBar extends StatelessWidget implements PreferredSizeWidget {
+  const IosScrollUnderBar({super.key, required this.height, required this.child});
+  final double height;
+  final Widget child;
+
+  @override
+  Size get preferredSize => Size.fromHeight(height);
+
+  @override
+  Widget build(BuildContext context) {
+    final top = MediaQuery.paddingOf(context).top;
+    final bg = Theme.of(context).scaffoldBackgroundColor;
+    final total = top + height;
+    return SizedBox(
+      height: total,
+      child: Stack(children: [
+        // Page colour: almost solid behind the clock, gone by the bottom of the header.
+        Positioned.fill(
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [bg.withValues(alpha: 0.92), bg.withValues(alpha: 0.78), bg.withValues(alpha: 0)],
+                  stops: [0, total == 0 ? 0 : (top / total).clamp(0.0, 1.0), 1],
+                ),
+              ),
+            ),
+          ),
+        ),
+        // Frosted status bar.
+        if (top > 0)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top,
+            child: IgnorePointer(
+              child: ClipRect(child: BackdropFilter(filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6), child: const SizedBox.expand())),
+            ),
+          ),
+        Positioned(left: 0, right: 0, top: top, height: height, child: child),
+      ]),
+    );
+  }
 }

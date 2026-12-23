@@ -57,7 +57,8 @@ class TradeStatsView extends StatelessWidget {
     final pf = s.profitFactor;
     final best = s.bySymbol.first;
     final worst = s.bySymbol.last;
-    return ListView(key: const ValueKey('stats-view'), padding: const EdgeInsets.fromLTRB(16, 12, 16, 24), children: [
+    return ListView(key: const ValueKey('stats-view'), // + the header height when the page header floats over the list (iPhone); 0 elsewhere.
+        padding: EdgeInsets.fromLTRB(16, 12 + MediaQuery.paddingOf(context).top, 16, 24), children: [
       Text(iosText('Net Profit · $periodText', 'Net result · $periodText'), style: TextStyle(fontSize: 12.5, color: hint)),
       const SizedBox(height: 2),
       Text('${signed(s.net)} $currency',

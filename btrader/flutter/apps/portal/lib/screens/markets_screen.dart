@@ -96,11 +96,10 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
     // capsule on the right with Add Symbol and the light / dark switch. Same actions as before, MT5's layout.
     final PreferredSizeWidget? iosBar = !iosGlass
         ? null
-        : PreferredSize(
-            preferredSize: const Size.fromHeight(60),
-            child: SafeArea(
-              bottom: false,
-              child: SizedBox(
+        // The rows scroll UNDER this header and stay visible behind it (MT5).
+        : IosScrollUnderBar(
+            height: 60,
+            child: SizedBox(
                 height: 60,
                 child: Row(children: [
                   const SizedBox(width: 17),
@@ -122,10 +121,10 @@ class _MarketsScreenState extends ConsumerState<MarketsScreen> {
                   const SizedBox(width: 17),
                 ]),
               ),
-            ),
           );
 
     return Scaffold(
+      extendBodyBehindAppBar: iosGlass,
       appBar: iosBar ?? AppBar(
         // iPhone (MT5 iOS): the title in the narrow condensed font, as on Trade and History.
         title: Text('Quotes', style: iosGlass ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 23, fontWeight: FontWeight.w500) : null),
