@@ -140,8 +140,24 @@ pub fn stop_out_due(accounts: Vec<String>, last_checked: impl Fn(&str) -> i64, n
 /// Whether an account's positions are stopped out now: its margin level is at or below the stop-out level, or its
 /// equity is below zero whatever the margin (a fully hedged account can hold no margin and still lose: it used to be
 /// skipped, so its equity could fall below zero with every position left open).
+///
+/// Equity AT zero counts too (it used to need below zero): with a stop-out level of 0 the positions are closed the
+/// moment the equity touches 0.
 pub fn stop_out_needed(equity: f64, margin: f64, margin_level: f64, stop_out_level: f64) -> bool {
-    equity < 0.0 || (margin > 0.0 && margin_level <= stop_out_level)
+    equity <= 0.0 || (margin > 0.0 && margin_level <= stop_out_level)
+}
+
+/// How far above its stop-out level (in margin-level points) an account is "near": it is then checked on every price
+/// tick instead of once a second, so a quick dip to the stop-out level that comes straight back is not missed.
+pub const STOP_OUT_NEAR_POINTS: f64 = 50.0;
+
+pub fn stop_out_near(equity: f64, margin: f64, margin_level: f64, stop_out_level: f64) -> bool {
+    equity <= 0.0 || (margin > 0.0 && margin_level <= stop_out_level + STOP_OUT_NEAR_POINTS)
+}
+
+/// The near accounts holding a symbol to check on this tick (bounded like [`stop_out_due`]).
+pub fn stop_out_due_near(accounts: Vec<String>, is_near: impl Fn(&str) -> bool) -> Vec<String> {
+    accounts.into_iter().filter(|a| is_near(a)).take(STOP_OUT_PER_TICK).collect()
 }
 
 /// Negative balance protection: a close that leaves the account with no open position and a balance below zero is
@@ -200,6 +216,24 @@ mod tests {
         assert!(stop_out_needed(-9.28, 0.0, 0.0, 50.0), "negative equity with no margin (fully hedged)");
         assert!(stop_out_needed(-9.28, 20.0, -46.4, 50.0), "negative equity");
         assert!(!stop_out_needed(30.0, 0.0, 0.0, 50.0), "no margin and positive equity: nothing to stop out");
+    }
+
+    #[test]
+    fn equity_touching_zero_stops_out_with_a_zero_level() {
+        assert!(stop_out_needed(0.0, 100.0, 0.0, 0.0), "equity exactly 0");
+        assert!(stop_out_needed(-0.01, 100.0, -0.01, 0.0), "just below 0");
+        assert!(!stop_out_needed(0.5, 100.0, 0.5, 0.0), "still above 0: kept open");
+        assert!(!stop_out_needed(5.0, 100.0, 5.0, 0.0), "5% margin level: warned, not closed");
+    }
+
+    #[test]
+    fn near_accounts_are_checked_every_tick() {
+        assert!(stop_out_near(30.0, 100.0, 30.0, 0.0));
+        assert!(stop_out_near(-1.0, 0.0, 0.0, 0.0), "negative equity, hedged");
+        assert!(!stop_out_near(120.0, 100.0, 120.0, 0.0));
+        assert!(!stop_out_near(500.0, 0.0, 0.0, 0.0), "no margin, positive equity");
+        let accts = vec!["a".to_string(), "b".to_string(), "c".to_string()];
+        assert_eq!(stop_out_due_near(accts, |a| a != "b"), vec!["a".to_string(), "c".to_string()]);
     }
 
     #[test]

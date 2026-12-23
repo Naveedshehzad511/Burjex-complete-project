@@ -124,6 +124,10 @@ impl Engine {
         if let Err(e) = self.check_protective(tenant_id, symbol).await {
             tracing::debug!(error=%e.message, "protective tick");
         }
+        // Accounts close to stop-out: on every tick, so equity touching 0 for a moment is caught.
+        if let Err(e) = self.check_stop_out_near(tenant_id, symbol).await {
+            tracing::debug!(error=%e.message, "stopout near tick");
+        }
     }
 
     pub async fn on_tick_slow(self: &Arc<Self>, tenant_id: &str, symbol: &str) {
@@ -631,9 +635,38 @@ impl Engine {
         Ok(())
     }
 
+    async fn check_stop_out_near(&self, tenant_id: &str, symbol: &str) -> BtResult<()> {
+        if self.stop_out_near.is_empty() {
+            return Ok(());
+        }
+        let Some(sym) = self.load_symbol(tenant_id, symbol).await? else {
+            return Ok(());
+        };
+        let accounts = self.book.accounts_for_symbol(tenant_id, &sym.id);
+        let due = crate::policy::stop_out_due_near(accounts, |a| self.stop_out_near.contains(a));
+        let now = now_ms();
+        for account_id in due {
+            self.stop_out_checked.insert(account_id.clone(), now);
+            self.enforce_stop_out(tenant_id, &account_id).await;
+        }
+        Ok(())
+    }
+
+    /// Checks one account and, when it is stopped out, closes EVERY open position (the worst first). Once started
+    /// it does not stop half way when the price comes back: equity that touched 0 closes them all.
     async fn enforce_stop_out(&self, tenant_id: &str, account_id: &str) {
+        // One close-all per account at a time (the per-tick and the once-a-second checks can meet).
+        if !self.stop_out_running.insert(account_id.to_string()) {
+            return;
+        }
+        self.enforce_stop_out_inner(tenant_id, account_id).await;
+        self.stop_out_running.remove(account_id);
+    }
+
+    async fn enforce_stop_out_inner(&self, tenant_id: &str, account_id: &str) {
         let mut skip = HashSet::new();
-        for _ in 0..32 {
+        let mut triggered = false;
+        for _ in 0..64 {
             let Ok(Some(acct)) = self.load_account(tenant_id, account_id).await else {
                 return;
             };
@@ -642,9 +675,16 @@ impl Engine {
             };
             let agg = compute_aggregates(acct.balance, acct.credit, &views);
             if views.is_empty() {
+                self.stop_out_near.remove(account_id);
                 return;
             }
-            if !crate::policy::stop_out_needed(agg.equity, agg.margin, agg.margin_level, f64::from(acct.stop_out_level)) {
+            let level = f64::from(acct.stop_out_level);
+            if crate::policy::stop_out_near(agg.equity, agg.margin, agg.margin_level, level) {
+                self.stop_out_near.insert(account_id.to_string());
+            } else {
+                self.stop_out_near.remove(account_id);
+            }
+            if !triggered && !crate::policy::stop_out_needed(agg.equity, agg.margin, agg.margin_level, level) {
                 if agg.margin <= 0.0 {
                     return;
                 }
@@ -657,6 +697,7 @@ impl Engine {
                 }
                 return;
             }
+            triggered = true;
             let Some(worst) = worst_position(&views, &skip) else {
                 return;
             };

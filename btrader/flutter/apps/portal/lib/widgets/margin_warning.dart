@@ -18,6 +18,14 @@ MarginRisk marginRisk({required double margin, required double marginLevel, requ
   return MarginRisk.none;
 }
 
+/// Margin-level points above the stop-out at which the Trade screen shows Margin, Free Margin and Margin Level in red
+/// (5% when the stop-out is at 0: the last stretch before every position is closed).
+const kMarginRedPoints = 5;
+
+/// Whether the Trade screen's Margin / Free Margin / Margin Level are shown red.
+bool marginInDanger({required double margin, required double marginLevel, required int stopOutLevel}) =>
+    margin > 0 && marginLevel.isFinite && marginLevel <= stopOutLevel + kMarginRedPoints;
+
 /// Banner on the Trade screen while the margin level is near or below the margin call. Information only: it moves
 /// no money and closes nothing (closing stays in the Positions menu, with its own confirmation).
 ///
@@ -75,7 +83,11 @@ class _MarginWarningBannerState extends State<MarginWarningBanner> {
     final title = call ? iosText('Margin Call — Margin Level $level%', 'Margin call — margin level $level%') : iosText('Margin Level $level% — close to Margin Call', 'Margin level $level% — close to margin call');
     // The iPhone app carries no deposit wording or button (App Store 3.2.2, see crypto_policy.dart).
     final advice = hideFunding ? 'Close or reduce positions to free margin.' : 'Add funds or reduce positions to free margin.';
-    final body = iosText('Margin Call at $callLevel%. At $stopOutLevel% positions are closed automatically (Stop Out). $advice', 'Margin call at $callLevel%. At $stopOutLevel% positions are closed automatically (stop-out). $advice');
+    // A stop-out level of 0: every position is closed when the equity reaches 0.
+    final body = stopOutLevel <= 0
+        ? iosText('Margin Call at $callLevel%. All positions are closed automatically when Equity reaches 0. $advice',
+            'Margin call at $callLevel%. All positions are closed automatically when equity reaches 0. $advice')
+        : iosText('Margin Call at $callLevel%. At $stopOutLevel% positions are closed automatically (Stop Out). $advice', 'Margin call at $callLevel%. At $stopOutLevel% positions are closed automatically (stop-out). $advice');
     return Container(
       key: const ValueKey('margin-warning'),
       margin: const EdgeInsets.fromLTRB(12, 8, 12, 2),

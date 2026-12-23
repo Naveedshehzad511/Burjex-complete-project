@@ -661,7 +661,9 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
           // MT5: with nothing open (no position, no pending order) only Balance / Equity / Free margin and a
           // line under them; Margin and Margin Level appear once something is open.
           if (acc != null)
-            Padding(
+            Builder(builder: (context) {
+              final danger = marginInDanger(margin: marginV, marginLevel: marginLevelV, stopOutLevel: acc.stopOutLevel);
+              return Padding(
               // iPhone: MT5 iOS's wider side margin (measured on its screenshot: ~21 pt).
               padding: EdgeInsets.symmetric(horizontal: iosGlass ? 20 : 16),
               child: Column(children: [
@@ -670,11 +672,13 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                 _row('Equity', mt5Money(equityV)),
                 if (creditV != 0) _row('Credit', mt5Money(creditV)),
                 // MT5 iOS lists Margin and Margin Level only while some margin is in use.
-                if (iosGlass ? marginV != 0 : !flat) _row('Margin', mt5Money(marginV)),
-                _row(iosGlass ? 'Free Margin' : 'Free margin', mt5Money(freeMarginV)),
-                if (iosGlass ? marginV != 0 : !flat) _row('Margin Level (%)', mt5Money(marginLevelV)),
+                // The last few points before the stop-out ([kMarginRedPoints]): Margin, Free Margin and Margin Level red.
+                if (iosGlass ? marginV != 0 : !flat) _row('Margin', mt5Money(marginV), color: danger ? tc.loss : null),
+                _row(iosGlass ? 'Free Margin' : 'Free margin', mt5Money(freeMarginV), color: danger ? tc.loss : null),
+                if (iosGlass ? marginV != 0 : !flat) _row('Margin Level (%)', mt5Money(marginLevelV), color: danger ? tc.loss : null),
               ]),
-            ),
+            );
+            }),
           if (acc != null && flat)
             const Padding(padding: EdgeInsets.fromLTRB(16, 10, 16, 0), child: Divider(height: 1, key: ValueKey('trade-flat-line'))),
           if (acc != null)

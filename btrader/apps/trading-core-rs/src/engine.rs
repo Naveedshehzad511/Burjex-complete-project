@@ -51,6 +51,10 @@ pub struct Engine {
     pub(crate) live_throttle: DashMap<String, i64>,
     pub(crate) acct_live_at: DashMap<String, i64>,
     pub(crate) stop_out_checked: DashMap<String, i64>,
+    /// Accounts close to stop-out (policy::stop_out_near): checked on every price tick, not once a second.
+    pub(crate) stop_out_near: dashmap::DashSet<String>,
+    /// Accounts whose positions are being closed by a stop-out right now (one close-all at a time).
+    pub(crate) stop_out_running: dashmap::DashSet<String>,
     /// Trailing stop / break-even settings by position id (engine_trailing.rs).
     pub(crate) trailing: DashMap<String, crate::trailing::Trail>,
     pub max_price_age_ms: i64,
@@ -192,6 +196,8 @@ impl Engine {
             live_throttle: DashMap::new(),
             acct_live_at: DashMap::new(),
             stop_out_checked: DashMap::new(),
+            stop_out_near: dashmap::DashSet::new(),
+            stop_out_running: dashmap::DashSet::new(),
             trailing: DashMap::new(),
             // One freshness limit for every "is the price live?" decision (client actions and market fills).
             // 15 s, the same as the app's kFeedGrace, so an enabled control is never refused for age.
