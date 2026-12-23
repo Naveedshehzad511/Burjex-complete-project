@@ -337,6 +337,11 @@ class _BalanceCard extends ConsumerWidget {
           ),
         );
     final canMove = x.available >= x.minTransfer && x.available > 0;
+    void whyNot() => ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(x.available <= 0
+              ? 'You have no cashback to transfer yet.'
+              : 'The minimum transfer is ${_money(x.minTransfer, x.currency)}. Your cashback available is ${_money(x.available, x.currency)}.'),
+        ));
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -369,9 +374,10 @@ class _BalanceCard extends ConsumerWidget {
         if (allowInternalTransfer) ...[
           const SizedBox(height: 14),
           Row(children: [
-            action('To Wallet', canMove ? () => showCashbackTransfer(context, ref, x, toWallet: true) : null),
+            // Always tappable: with too little cashback the tap says why, instead of a dead button.
+            action('To Wallet', canMove ? () => showCashbackTransfer(context, ref, x, toWallet: true) : () => whyNot()),
             const SizedBox(width: 8),
-            action('To Account', canMove ? () => showCashbackTransfer(context, ref, x, toWallet: false) : null),
+            action('To Account', canMove ? () => showCashbackTransfer(context, ref, x, toWallet: false) : () => whyNot()),
             if (!hideFunding) ...[
               const SizedBox(width: 8),
               action('Withdraw', canMove ? () => context.push('/withdraw?source=cashback') : null, solid: false),
