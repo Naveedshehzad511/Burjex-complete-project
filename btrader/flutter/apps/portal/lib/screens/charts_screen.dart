@@ -22,6 +22,7 @@ import '../widgets/big_figure_price.dart';
 import '../widgets/candle_chart.dart';
 import '../widgets/drawing_style.dart';
 import '../widgets/drawings_sheet.dart';
+import '../widgets/ios_objects.dart' show placingHint;
 import '../widgets/indicators_sheet.dart';
 import '../widgets/manage_accounts.dart';
 import '../widgets/ios_glass.dart';
@@ -2132,7 +2133,41 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                   ),
                   Positioned(
                       top: 6, right: 70, child: _BarCountdown(selectedTf)),
-                  if (_activeTool != null)
+                  // iPhone: MT5-style capsule centred over the chart, saying how to place the armed object.
+                  if (_activeTool != null && iosGlass)
+                    Positioned(
+                      top: 64,
+                      left: 0,
+                      right: 0,
+                      child: Center(
+                        child: Material(
+                          key: const ValueKey('ios-placing-hint'),
+                          color: Colors.black.withValues(alpha: 0.78),
+                          shape: const StadiumBorder(),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 6, 6, 6),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Text(placingHint(_activeTool!), style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w500)),
+                              const SizedBox(width: 8),
+                              Material(
+                                color: Colors.white.withValues(alpha: 0.18),
+                                shape: const StadiumBorder(),
+                                child: InkWell(
+                                  key: const ValueKey('ios-placing-cancel'),
+                                  customBorder: const StadiumBorder(),
+                                  onTap: _cancelDrawing,
+                                  child: const Padding(
+                                    padding: EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                    child: Text('Cancel', style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w600)),
+                                  ),
+                                ),
+                              ),
+                            ]),
+                          ),
+                        ),
+                      ),
+                    ),
+                  if (_activeTool != null && !iosGlass)
                     Positioned(
                       top: 64,
                       left: 6,

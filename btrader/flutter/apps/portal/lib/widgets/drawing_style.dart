@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'package:btrader_core/btrader_core.dart';
 
 import 'color_picker.dart';
+import 'ios_glass.dart';
+import 'ios_indicators.dart' show IosPalette, IosPageHeader, IosRoundIcon, IosSectionTitle;
 
 /// MT5-style controls for ONE chart drawing: the bottom style bar on the chart, and the Properties screen.
 /// Both work on the drawing's own colour / width / line style; nothing is shared between drawings.
@@ -135,13 +137,18 @@ class DrawingStyleBar extends StatelessWidget {
 
 /// MT5 object Properties: name, coordinates, fill, symbol, timeframes, style, draw as background.
 /// Works on a copy; only the Save (check) button writes it back. Back / close discards the changes.
-Future<DrawingObject?> showDrawingProperties(BuildContext context, DrawingObject d, {required int digits}) =>
-    Navigator.of(context).push<DrawingObject>(MaterialPageRoute(builder: (_) => _DrawingPropertiesScreen(d, digits)));
+const _iosGreen = Color(0xFF34C759);
+const _iosBlue = Color(0xFF007AFF);
+
+/// [onDelete]: also offer Delete (iPhone Objects list); it runs and the screen closes with no result.
+Future<DrawingObject?> showDrawingProperties(BuildContext context, DrawingObject d, {required int digits, VoidCallback? onDelete}) =>
+    Navigator.of(context).push<DrawingObject>(MaterialPageRoute(builder: (_) => _DrawingPropertiesScreen(d, digits, onDelete)));
 
 class _DrawingPropertiesScreen extends StatefulWidget {
-  const _DrawingPropertiesScreen(this.initial, this.digits);
+  const _DrawingPropertiesScreen(this.initial, this.digits, this.onDelete);
   final DrawingObject initial;
   final int digits;
+  final VoidCallback? onDelete;
 
   @override
   State<_DrawingPropertiesScreen> createState() => _DrawingPropertiesScreenState();
@@ -224,14 +231,18 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final hint = Theme.of(context).hintColor;
-    Widget header(String t) => Padding(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
-          child: Text(t.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: hint, letterSpacing: 0.4)),
-        );
+    final ios = iosGlass;
+    final ip = IosPalette(context);
+    Widget header(String t) => ios
+        ? IosSectionTitle(t)
+        : Padding(
+            padding: const EdgeInsets.fromLTRB(16, 18, 16, 6),
+            child: Text(t.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: hint, letterSpacing: 0.4)),
+          );
     Widget group(List<Widget> children) => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: EdgeInsets.symmetric(horizontal: ios ? 16 : 12),
           child: Material(
-          color: Color.alphaBlend(cs.onSurface.withValues(alpha: 0.04), cs.surface),
+          color: ios ? ip.card : Color.alphaBlend(cs.onSurface.withValues(alpha: 0.04), cs.surface),
           borderRadius: BorderRadius.circular(12),
           clipBehavior: Clip.antiAlias,
           child: Column(children: [
@@ -244,12 +255,18 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
         );
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Properties'),
-        actions: [
-          IconButton(key: const ValueKey('drawing-props-save'), tooltip: 'Save', icon: const Icon(Icons.check), onPressed: _save),
-        ],
-      ),
+      backgroundColor: ios ? ip.bg : null,
+      appBar: ios
+          ? IosPageHeader(
+              title: 'Properties',
+              trailing: IosRoundIcon(key: const ValueKey('drawing-props-save'), icon: Icons.check, filled: true, size: 24, onTap: _save),
+            )
+          : AppBar(
+              title: const Text('Properties'),
+              actions: [
+                IconButton(key: const ValueKey('drawing-props-save'), tooltip: 'Save', icon: const Icon(Icons.check), onPressed: _save),
+              ],
+            ),
       body: SafeArea(
         child: ListView(padding: const EdgeInsets.only(bottom: 24), children: [
           header('Parameters'),
@@ -262,8 +279,8 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
                   key: const ValueKey('drawing-props-name'),
                   controller: _name,
                   textAlign: TextAlign.end,
-                  decoration: const InputDecoration(isDense: true, border: InputBorder.none),
-                  style: TextStyle(color: cs.primary),
+                  decoration: InputDecoration(isDense: true, border: InputBorder.none, filled: ios ? false : null),
+                  style: TextStyle(color: ios ? _iosBlue : cs.primary, fontSize: ios ? 16 : null),
                 ),
               ),
             ),
@@ -277,14 +294,15 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
                     controller: _text,
                     maxLength: 60,
                     textAlign: TextAlign.end,
-                    decoration: const InputDecoration(isDense: true, border: InputBorder.none, counterText: ''),
-                    style: TextStyle(color: cs.primary),
+                    decoration: InputDecoration(isDense: true, border: InputBorder.none, counterText: '', filled: ios ? false : null),
+                    style: TextStyle(color: ios ? _iosBlue : cs.primary, fontSize: ios ? 16 : null),
                   ),
                 ),
               ),
             if (_d.supportsFill)
-              SwitchListTile(
+              SwitchListTile.adaptive(
                 key: const ValueKey('drawing-props-fill'),
+                activeTrackColor: ios ? _iosGreen : null,
                 title: const Text('Fill'),
                 value: _d.fill,
                 onChanged: (v) => setState(() => _d = _d.copyWith(fill: v)),
@@ -301,7 +319,18 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
                       child: TextButton(
                         key: ValueKey('drawing-props-time-$i'),
                         onPressed: () => _pickTime(i),
-                        child: FittedBox(fit: BoxFit.scaleDown, child: Text(_when(_d.anchors[i].t))),
+                        // iPhone: MT5's grey date/time pill.
+                        style: ios
+                            ? TextButton.styleFrom(
+                                backgroundColor: ip.light ? const Color(0xFFEFEFF4) : const Color(0xFF2C2C2E),
+                                foregroundColor: ip.ink,
+                                shape: const StadiumBorder(),
+                                padding: const EdgeInsets.symmetric(horizontal: 12),
+                              )
+                            : null,
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Text(_when(_d.anchors[i].t), style: ios ? const TextStyle(fontSize: 15, fontWeight: FontWeight.w400) : null)),
                       ),
                     )
                   else
@@ -316,8 +345,8 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
                         textAlign: TextAlign.end,
                         keyboardType: const TextInputType.numberWithOptions(decimal: true),
                         inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-                        decoration: const InputDecoration(isDense: true, border: InputBorder.none),
-                        style: TextStyle(color: cs.primary),
+                        decoration: InputDecoration(isDense: true, border: InputBorder.none, filled: ios ? false : null),
+                        style: TextStyle(color: ios ? _iosBlue : cs.primary, fontSize: ios ? 16 : null),
                       ),
                     ),
                 ]),
@@ -325,14 +354,14 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
           ]),
           header('Visualization'),
           group([
-            ListTile(title: const Text('Symbol'), trailing: Text(_d.symbol, style: TextStyle(color: hint))),
+            ListTile(title: const Text('Symbol'), trailing: Text(_d.symbol, style: TextStyle(color: hint, fontSize: ios ? 16 : null))),
             ListTile(
               key: const ValueKey('drawing-props-timeframes'),
               title: const Text('Timeframe'),
               trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                 ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 170),
-                  child: Text(_tfText, overflow: TextOverflow.ellipsis, style: TextStyle(color: hint)),
+                  child: Text(_tfText, overflow: TextOverflow.ellipsis, style: TextStyle(color: hint, fontSize: ios ? 16 : null)),
                 ),
                 Icon(Icons.chevron_right, color: hint),
               ]),
@@ -345,13 +374,27 @@ class _DrawingPropertiesScreenState extends State<_DrawingPropertiesScreen> {
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
               child: DrawingStyleControls(drawing: _d, onChanged: (v) => setState(() => _d = v)),
             ),
-            SwitchListTile(
+            SwitchListTile.adaptive(
               key: const ValueKey('drawing-props-background'),
+              activeTrackColor: ios ? _iosGreen : null,
               title: const Text('Draw as background'),
               value: _d.background,
               onChanged: (v) => setState(() => _d = _d.copyWith(background: v)),
             ),
           ]),
+          if (widget.onDelete != null) ...[
+            const SizedBox(height: 26),
+            group([
+              InkWell(
+                key: const ValueKey('drawing-props-delete'),
+                onTap: () {
+                  widget.onDelete!();
+                  Navigator.of(context).pop();
+                },
+                child: const SizedBox(height: 46, child: Center(child: Text('Delete', style: TextStyle(fontSize: 16, color: kIosSystemRed)))),
+              ),
+            ]),
+          ],
         ]),
       ),
     );

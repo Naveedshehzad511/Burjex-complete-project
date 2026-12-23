@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:btrader_core/btrader_core.dart';
 
+import 'ios_glass.dart';
+import 'ios_objects.dart';
 import 'radial_chart_menu.dart';
 
 /// Drawing-tools sheet: pick a tool to place (lines, ray, arrow, rectangle,
@@ -12,6 +14,11 @@ void showDrawingsSheet(
   required int digits,
   required void Function(DrawingType) onSelectTool,
 }) {
+  // iPhone: MT5's Objects pages.
+  if (iosGlass) {
+    showIosObjects(context, symbol: symbol, digits: digits, onSelectTool: onSelectTool);
+    return;
+  }
   showModalBottomSheet(
     context: context,
     showDragHandle: true,

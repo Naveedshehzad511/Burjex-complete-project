@@ -77,34 +77,6 @@ List<double?> ema(List<double> src, int period) {
   return out;
 }
 
-/// EMA over a possibly gappy series (leading `null`s from an upstream warm-up,
-/// e.g. the MACD line). Seeds once `period` consecutive real values are seen.
-List<double?> _emaNullable(List<double?> src, int period) {
-  final n = src.length;
-  final out = List<double?>.filled(n, null);
-  if (period <= 0) return out;
-  final k = 2 / (period + 1);
-  double sum = 0;
-  int count = 0;
-  double? prev;
-  for (var i = 0; i < n; i++) {
-    final v = src[i];
-    if (v == null) continue;
-    if (prev == null) {
-      sum += v;
-      count++;
-      if (count == period) {
-        prev = sum / period;
-        out[i] = prev;
-      }
-    } else {
-      prev = (v - prev) * k + prev;
-      out[i] = prev;
-    }
-  }
-  return out;
-}
-
 /// Weighted Moving Average (linear weights 1..period, newest heaviest).
 List<double?> wma(List<double> src, int period) {
   final n = src.length;

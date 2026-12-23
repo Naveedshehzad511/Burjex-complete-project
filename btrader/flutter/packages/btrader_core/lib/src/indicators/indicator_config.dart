@@ -6,6 +6,8 @@ enum IndicatorType {
   sma, ema, wma, bollinger, rsi, macd, stochastic, atr, cci, adx, psar, volume, ichimoku,
   // MT5's other standard indicators.
   adxMt5, ama, dema, envelopes, frama, stdDev, tema, vidya, bearsPower, bullsPower, chaikin, deMarker, force, momentum, osma, rvi, trix, williamsR, accDist, mfi, obv, ac, alligator, ao, fractals, gator, bwMfi,
+  // Added later; new values go at the END so saved configs keep their names.
+  smma,
 }
 
 /// MT5's indicator groups, in the order of its "Add indicator" list.
@@ -37,6 +39,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.sma => 'Simple MA',
         IndicatorType.ema => 'Exponential MA',
         IndicatorType.wma => 'Weighted MA',
+        IndicatorType.smma => 'Smoothed MA',
         IndicatorType.bollinger => 'Bollinger Bands',
         IndicatorType.rsi => 'RSI',
         IndicatorType.macd => 'MACD',
@@ -80,6 +83,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.sma => 'SMA',
         IndicatorType.ema => 'EMA',
         IndicatorType.wma => 'WMA',
+        IndicatorType.smma => 'SMMA',
         IndicatorType.bollinger => 'BB',
         IndicatorType.rsi => 'RSI',
         IndicatorType.macd => 'MACD',
@@ -125,6 +129,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.sma ||
         IndicatorType.ema ||
         IndicatorType.wma ||
+        IndicatorType.smma ||
         IndicatorType.bollinger ||
         IndicatorType.psar ||
         IndicatorType.ichimoku ||
@@ -204,6 +209,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.sma ||
         IndicatorType.ema ||
         IndicatorType.wma ||
+        IndicatorType.smma ||
         IndicatorType.rsi ||
         IndicatorType.atr =>
           const [IndicatorParamField('period', 'Period')],
@@ -292,6 +298,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.sma => {'period': 20},
         IndicatorType.ema => {'period': 20},
         IndicatorType.wma => {'period': 20},
+        IndicatorType.smma => {'period': 20},
         IndicatorType.bollinger => {'period': 20, 'mult': 2},
         IndicatorType.rsi => {'period': 14},
         IndicatorType.macd => {'fast': 12, 'slow': 26, 'signal': 9},
@@ -336,6 +343,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.sma => const ['SMA'],
         IndicatorType.ema => const ['EMA'],
         IndicatorType.wma => const ['WMA'],
+        IndicatorType.smma => const ['SMMA'],
         IndicatorType.bollinger => const ['Upper', 'Basis', 'Lower'],
         IndicatorType.rsi => const ['RSI'],
         IndicatorType.macd => const ['MACD', 'Signal'],
@@ -380,6 +388,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.sma => const [0xFF2196F3],
         IndicatorType.ema => const [0xFFFF9800],
         IndicatorType.wma => const [0xFFAB47BC],
+        IndicatorType.smma => const [0xFF26A69A],
         IndicatorType.bollinger => const [0xFF42A5F5, 0xFF90A4AE, 0xFF42A5F5],
         IndicatorType.rsi => const [0xFF7E57C2],
         IndicatorType.macd => const [0xFF9E9E9E, 0xFFEF5350], // MT5: grey bars, red signal

@@ -2,10 +2,18 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:btrader_core/btrader_core.dart';
 
+import 'ios_glass.dart';
+import 'ios_indicators.dart';
+
 /// Opens the "Indicators" management sheet: list of added indicators (toggle /
 /// edit / remove) plus an "Add indicator" picker. Mirrors the app's existing
 /// modal-bottom-sheet trade UI.
 void showIndicatorsSheet(BuildContext context) {
+  // iPhone: MT5's Indicators pages.
+  if (iosGlass) {
+    showIosIndicators(context);
+    return;
+  }
   showModalBottomSheet(
     context: context,
     showDragHandle: true,

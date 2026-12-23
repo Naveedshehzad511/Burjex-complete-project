@@ -164,6 +164,8 @@ ComputedIndicator computeIndicator(IndicatorConfig cfg, List<Candle> candles) {
         isOverlay: true,
         lines: [ComputedLine(ema(src(), cfg.paramInt('period')), color(0), width: 1.6, label: lbl(0))],
       );
+    case IndicatorType.smma:
+      return overlay1(smma(src(), cfg.paramInt('period')));
     case IndicatorType.wma:
       return ComputedIndicator(
         id: cfg.id,
