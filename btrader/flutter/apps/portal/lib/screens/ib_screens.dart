@@ -299,7 +299,7 @@ class _IbWalletCard extends StatelessWidget {
             : const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF071A33), kNavy, Color(0xFF0B3F73)]),
         borderRadius: BorderRadius.circular(iosGlass ? 28 : 22),
         boxShadow: iosGlass
-            ? const [BoxShadow(color: Color(0x4D8B5CF6), blurRadius: 28, offset: Offset(0, 12))]
+            ? const [BoxShadow(color: Color(0x2E8B5CF6), blurRadius: 24, offset: Offset(0, 10))]
             : const [BoxShadow(color: Color(0x33002D58), blurRadius: 24, offset: Offset(0, 10))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
