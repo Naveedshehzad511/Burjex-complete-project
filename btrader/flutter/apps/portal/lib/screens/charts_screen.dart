@@ -1935,8 +1935,8 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
                   keyboardType:
                       const TextInputType.numberWithOptions(decimal: true),
                   style: TextStyle(
-                      fontWeight: iosGlass ? FontWeight.w400 : FontWeight.w500,
-                      fontSize: iosGlass ? 15.5 : 14 * uiK,
+                      fontWeight: iosGlass ? FontWeight.w500 : FontWeight.w500,
+                      fontSize: iosGlass ? 15 : 14 * uiK,
                       letterSpacing: iosGlass ? 0 : null,
                       color: iosGlass && cs.brightness == Brightness.light ? Colors.black : cs.onSurface,
                       fontFeatures: const [FontFeature.tabularFigures()]),
