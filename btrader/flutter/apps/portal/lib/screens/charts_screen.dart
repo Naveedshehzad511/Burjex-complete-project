@@ -1070,8 +1070,8 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     final pal = ref.read(chartColorsProvider).palette;
     Color lineOf(bool buy, ChartColorKey buyK, ChartColorKey sellK) => pal[buy ? buyK : sellK] ?? (buy ? tc.buy : tc.sell);
     Color? textOf(bool buy) => pal[buy ? ChartColorKey.buyText : ChartColorKey.sellText];
-    final slColor = pal[ChartColorKey.slLine] ?? kDefaultChartColors[ChartColorKey.slLine]!,
-        tpColor = pal[ChartColorKey.tpLine] ?? kDefaultChartColors[ChartColorKey.tpLine]!;
+    final slColor = pal[ChartColorKey.slLine] ?? chartDefault(ChartColorKey.slLine, Theme.of(context).brightness),
+        tpColor = pal[ChartColorKey.tpLine] ?? chartDefault(ChartColorKey.tpLine, Theme.of(context).brightness);
     final slText = pal[ChartColorKey.slText], tpText = pal[ChartColorKey.tpText];
     // Desktop terminal (MT5 desktop): SL / TP lines are dragged with the mouse straight away (no tap first), and
     // dragging a position's own line away from it sets a new SL (towards the loss side) or TP (profit side).

@@ -88,6 +88,10 @@ Color? chartDefaultColor(ChartColorKey k, Brightness b) {
   return kDefaultChartColors[k];
 }
 
+/// The default colour of [k] as drawn: [chartDefaultColor] (iPhone: Apple's red for SL, falling candles, Ask), else
+/// the plain default. Use this, not [kDefaultChartColors] directly, so the iPhone reds apply.
+Color chartDefault(ChartColorKey k, Brightness b) => chartDefaultColor(k, b) ?? kDefaultChartColors[k]!;
+
 const _teal = Color(0xFF26A69A), _red = Color(0xFFEF5350);
 
 /// Full palettes of the predefined schemes (the Default scheme has none: it leaves the theme in charge).

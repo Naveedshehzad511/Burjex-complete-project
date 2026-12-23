@@ -1872,12 +1872,12 @@ class _CandleChartState extends State<CandleChart> with SingleTickerProviderStat
               priceZoom: _priceZoom,
               dragLevelKey: _dragLevelKey,
               dragLevelPrice: _dragLevelPrice,
-              up: widget.palette[ChartColorKey.bullCandle] ?? kDefaultChartColors[ChartColorKey.bullCandle]!,
-              down: widget.palette[ChartColorKey.bearCandle] ?? kDefaultChartColors[ChartColorKey.bearCandle]!,
-              barUp: widget.palette[ChartColorKey.barUp] ?? kDefaultChartColors[ChartColorKey.barUp]!,
-              barDown: widget.palette[ChartColorKey.barDown] ?? kDefaultChartColors[ChartColorKey.barDown]!,
-              bid: widget.palette[ChartColorKey.bidLine] ?? kDefaultChartColors[ChartColorKey.bidLine]!,
-              ask: widget.palette[ChartColorKey.askLine] ?? kDefaultChartColors[ChartColorKey.askLine]!,
+              up: widget.palette[ChartColorKey.bullCandle] ?? chartDefault(ChartColorKey.bullCandle, Theme.of(context).brightness),
+              down: widget.palette[ChartColorKey.bearCandle] ?? chartDefault(ChartColorKey.bearCandle, Theme.of(context).brightness),
+              barUp: widget.palette[ChartColorKey.barUp] ?? chartDefault(ChartColorKey.barUp, Theme.of(context).brightness),
+              barDown: widget.palette[ChartColorKey.barDown] ?? chartDefault(ChartColorKey.barDown, Theme.of(context).brightness),
+              bid: widget.palette[ChartColorKey.bidLine] ?? chartDefault(ChartColorKey.bidLine, Theme.of(context).brightness),
+              ask: widget.palette[ChartColorKey.askLine] ?? chartDefault(ChartColorKey.askLine, Theme.of(context).brightness),
               grid: widget.palette[ChartColorKey.grid] ??
                   chartDefaultColor(ChartColorKey.grid, Theme.of(context).brightness) ??
                   const Color(0xFF363A45), // dark chart
