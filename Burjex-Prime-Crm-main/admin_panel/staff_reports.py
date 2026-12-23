@@ -416,3 +416,45 @@ def send_request_alert(tx_id: int) -> int:
         return 0
     subject, body = render_request_alert(tx, kind)
     return _send(subject, body, f"staff_request_alert:{tx.id}")
+
+
+# ── New KYC documents ────────────────────────────────────────────────────────────────────────────
+
+KYC_KINDS = {"KYCIdentity": "Identity document", "KYCAddress": "Proof of address"}
+
+
+def render_kyc_alert(record) -> tuple[str, str]:
+    user = record.user
+    name = user.display_name() if user else ""
+    kind = KYC_KINDS.get(type(record).__name__, "KYC document")
+    subject = f"New KYC pending - {kind} - {name}"
+    rows = [
+        ("Document", f"{kind} ({getattr(record, 'document_type', '') or '-'})"),
+        ("Status", "Pending review"),
+        ("Client", name),
+        ("Email", getattr(user, "email", "") or ""),
+        ("Phone", getattr(user, "phone", "") or ""),
+        ("Time", _pkt(timezone.now())),
+    ]
+    body = (
+        f'<div style="font-family:Arial,Helvetica,sans-serif;color:{_INK};max-width:560px">'
+        f'<h2 style="margin:0 0 12px;color:#B45309">New KYC waiting for review</h2>'
+        f'<table style="{_TABLE}">'
+        + "".join("<tr>" + _td(f'<span style="color:{_GREY}">{_e(k)}</span>') + _td(f"<b>{_e(v)}</b>") + "</tr>" for k, v in rows if v)
+        + "</table>"
+        f'<p style="color:{_GREY};font-size:12px">Review and approve or reject it in the CRM admin panel (KYC).</p></div>'
+    )
+    return subject, body
+
+
+def send_kyc_alert(model_name: str, pk: int) -> int:
+    from accounts.models import KYCAddress, KYCIdentity
+
+    if not recipients():
+        return 0
+    model = {"KYCIdentity": KYCIdentity, "KYCAddress": KYCAddress}.get(model_name)
+    record = model.objects.select_related("user").filter(pk=pk).first() if model else None
+    if record is None or record.status != model.Status.PENDING:
+        return 0
+    subject, body = render_kyc_alert(record)
+    return _send(subject, body, f"staff_kyc_alert:{model_name}:{pk}")

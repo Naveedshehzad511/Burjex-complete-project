@@ -154,3 +154,42 @@ class RequestAlertTests(TestCase):
             tx.status = Transaction.Status.APPROVED
             tx.save()
         self.assertEqual(len([m for m in mail.outbox if "request" in m.subject]), 1)
+
+
+@override_settings(CRM_STAFF_REPORT_EMAILS="ops@example.com", EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class KycAlertTests(TestCase):
+    def setUp(self):
+        _fake_smtp(self)
+        self.ali = _user("Ali Raza")
+
+    def _save(self, obj):
+        with self.captureOnCommitCallbacks(execute=True):
+            with mock.patch("admin_panel.tasks.staff_kyc_alert_task.delay", side_effect=RuntimeError("no broker")):
+                obj.save()
+        return obj
+
+    def _kyc_mails(self):
+        return [m for m in mail.outbox if "KYC" in m.subject]
+
+    def test_new_identity_and_address_alert(self):
+        from accounts.models import KYCAddress, KYCIdentity
+
+        self._save(KYCIdentity(user=self.ali, document_type="Passport", front_file="kyc/identity/front/a.jpg"))
+        self._save(KYCAddress(user=self.ali, document_type="Utility bill", document_file="kyc/address/b.pdf"))
+        subjects = [m.subject for m in self._kyc_mails()]
+        self.assertEqual(subjects, ["New KYC pending - Identity document - Ali Raza", "New KYC pending - Proof of address - Ali Raza"])
+
+    def test_review_does_not_alert_resubmit_does(self):
+        from accounts.models import KYCIdentity
+
+        row = self._save(KYCIdentity(user=self.ali, front_file="kyc/identity/front/a.jpg"))
+        row.status = KYCIdentity.Status.REJECTED
+        self._save(row)  # admin rejects: no alert
+        self.assertEqual(len(self._kyc_mails()), 1)
+        row.status = KYCIdentity.Status.PENDING
+        row.front_file = "kyc/identity/front/new.jpg"
+        self._save(row)  # client sends new documents: alert
+        self.assertEqual(len(self._kyc_mails()), 2)
+        row.document_type = "National ID"
+        self._save(row)  # another edit, same files, still pending: no alert
+        self.assertEqual(len(self._kyc_mails()), 2)

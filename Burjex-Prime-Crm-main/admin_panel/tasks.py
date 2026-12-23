@@ -162,3 +162,11 @@ def staff_request_alert_task(tx_id: int) -> int:
     from admin_panel.staff_reports import send_request_alert
 
     return send_request_alert(tx_id)
+
+
+@shared_task(name="admin_panel.tasks.staff_kyc_alert_task")
+def staff_kyc_alert_task(model_name: str, pk: int) -> int:
+    """Email the staff mailbox about KYC documents a client just sent (pending review). Read-only."""
+    from admin_panel.staff_reports import send_kyc_alert
+
+    return send_kyc_alert(model_name, pk)

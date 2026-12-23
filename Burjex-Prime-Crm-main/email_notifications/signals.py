@@ -406,3 +406,57 @@ def on_new_money_request(sender, instance, created, **kwargs):
                 logger.exception("Staff request alert failed tx=%s", tx_id)
 
     db_transaction.on_commit(_dispatch)
+
+
+# ---------------------------------------------------------------------------
+# Staff alert: a client sent KYC documents (identity / proof of address) for review
+# ---------------------------------------------------------------------------
+
+def _kyc_files(instance) -> tuple:
+    return tuple(str(getattr(instance, f, "") or "") for f in ("front_file", "back_file", "document_file"))
+
+
+@receiver(pre_save, sender="accounts.KYCIdentity")
+@receiver(pre_save, sender="accounts.KYCAddress")
+def remember_kyc_document(sender, instance, **kwargs):
+    prev = sender.objects.filter(pk=instance.pk).first() if instance.pk else None
+    instance._staff_prev = (prev.status, _kyc_files(prev)) if prev else None
+
+
+@receiver(post_save, sender="accounts.KYCIdentity")
+@receiver(post_save, sender="accounts.KYCAddress")
+def on_kyc_document_submitted(sender, instance, created, **kwargs):
+    """Email the staff mailbox once when documents arrive for review: a new PENDING record, a record set back to
+    PENDING, or new files on a pending one. Approve / reject and other edits send nothing. Read-only."""
+    if getattr(instance, "status", "") != "PENDING":
+        return
+    prev = getattr(instance, "_staff_prev", None)
+    if not created and prev is not None and prev[0] == "PENDING" and prev[1] == _kyc_files(instance):
+        return
+    try:
+        from admin_panel.staff_reports import recipients
+
+        if not recipients():
+            return
+    except Exception:
+        logger.exception("Staff KYC alert check failed")
+        return
+
+    from django.db import transaction as db_transaction
+
+    name, pk = sender.__name__, instance.pk
+
+    def _dispatch() -> None:
+        try:
+            from admin_panel.tasks import staff_kyc_alert_task
+
+            staff_kyc_alert_task.delay(name, pk)
+        except Exception:
+            try:
+                from admin_panel.staff_reports import send_kyc_alert
+
+                send_kyc_alert(name, pk)
+            except Exception:
+                logger.exception("Staff KYC alert failed %s=%s", name, pk)
+
+    db_transaction.on_commit(_dispatch)
