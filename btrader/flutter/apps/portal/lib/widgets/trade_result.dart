@@ -169,11 +169,11 @@ class _TradeResultCard extends StatelessWidget {
 
   Widget _doneText(TradeResultText t, Color ink) {
     // Smaller and regular weight, as in MT5 (client: the card's text was too big).
-    final base = TextStyle(fontSize: 15, height: 1.35, color: ink, fontWeight: FontWeight.w400, fontFeatures: const [FontFeature.tabularFigures()]);
+    final base = TextStyle(fontSize: 15, height: 1.35, color: ink, fontWeight: FontWeight.w500, fontFeatures: const [FontFeature.tabularFigures()]);
     return Text.rich(
       TextSpan(children: [
         TextSpan(text: '${t.ticket} '),
-        TextSpan(text: t.what, style: TextStyle(color: t.buy ? _blue : _red, fontWeight: FontWeight.w500)),
+        TextSpan(text: t.what, style: TextStyle(color: t.buy ? _blue : _red, fontWeight: FontWeight.w600)),
         TextSpan(text: ' ${t.symbol}'),
         if (t.price != null) TextSpan(text: ' at\n${t.price}'),
         TextSpan(text: '\n${t.result}'),

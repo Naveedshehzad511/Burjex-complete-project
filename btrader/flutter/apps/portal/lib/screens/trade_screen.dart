@@ -570,7 +570,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                             // MT5 iOS: the floating P/L in the narrow (condensed) title font, larger.
                             style: TextStyle(
                                 fontFamily: kMt5TitleFont,
-                                fontSize: 23,
+                                fontSize: 20, // smaller, client's request (was 23)
                                 fontWeight: FontWeight.w500,
                                 color: posList.isEmpty ? Colors.black : plColor,
                                 fontFeatures: const [FontFeature.tabularFigures()])),
@@ -1129,7 +1129,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             child: Row(children: [
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
-                child: Text('$k:', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: ink)),
+                child: Text('$k:', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: ink)),
               ),
               const Spacer(),
               ConstrainedBox(
@@ -1140,7 +1140,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                   child: Text(v,
                       key: ValueKey('trade-row-$k'),
                       maxLines: 1,
-                      style: TextStyle(fontSize: 18.2, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: color ?? ink, fontFeatures: const [FontFeature.tabularFigures()])),
+                      style: TextStyle(fontSize: 17.2, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: color ?? ink, fontFeatures: const [FontFeature.tabularFigures()])),
                 ),
               ),
             ]),
@@ -1332,7 +1332,7 @@ class _TradeTile extends StatelessWidget {
           tag: '${p.side.toLowerCase()} ${mt5Volume(p.volume)}',
           tagColor: p.side == 'BUY' ? kIosMt5Blue : kIosMt5Red,
           line2: cur != null ? '${price(p.openPrice, p.digits)} → ${price(cur!, p.digits)}' : price(p.openPrice, p.digits),
-          right: Text(mt5Money(pl), style: TextStyle(fontFamily: kMt5TitleFont, fontSize: 26, fontWeight: FontWeight.w500, color: plColor, fontFeatures: tab)), // MT5 iOS: large condensed
+          right: Text(mt5Money(pl), style: TextStyle(fontFamily: kMt5TitleFont, fontSize: 24.5, fontWeight: FontWeight.w500, color: plColor, fontFeatures: tab)), // MT5 iOS: large condensed
         ),
       );
     }
@@ -1446,11 +1446,11 @@ class _IosRow extends StatelessWidget {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               // MT5 iOS: "XAUUSD sell 0.01" in the narrow (condensed) font, larger than the price line.
-              style: const TextStyle(fontFamily: kMt5TitleFont, fontSize: 19.5, height: 1.15, letterSpacing: -1.2, fontWeight: FontWeight.w500),
+              style: const TextStyle(fontFamily: kMt5TitleFont, fontSize: 18.5, height: 1.15, letterSpacing: -1.1, fontWeight: FontWeight.w500),
             ),
             const SizedBox(height: 5),
             // MT5 iOS: the price line in the regular font, plain weight, grey.
-            Text(line2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 19, height: 1.2, letterSpacing: 0.3, fontWeight: FontWeight.w400, color: light ? const Color(0xFF4C4B51) : grey, fontFeatures: tab)),
+            Text(line2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17.5, height: 1.2, letterSpacing: 0.3, fontWeight: FontWeight.w400, color: light ? const Color(0xFF4C4B51) : grey, fontFeatures: tab)),
             if (line3 != null)
               Text(line3!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, color: grey, fontFeatures: tab)),
           ]),

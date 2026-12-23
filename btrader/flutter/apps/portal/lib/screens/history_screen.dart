@@ -352,16 +352,16 @@ class _HistoryRow extends StatelessWidget {
     final light = Theme.of(context).brightness == Brightness.light;
     final grey = ios && light ? const Color(0xFF555557) : faint;
     final titleStyle = ios
-        ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 19.5, height: 1.15, letterSpacing: 0, fontWeight: FontWeight.w600)
+        ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 18.5, height: 1.15, letterSpacing: 0, fontWeight: FontWeight.w600)
         : const TextStyle(fontSize: 16);
     final line2Style = ios
-        ? TextStyle(fontSize: 15.5, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w400, color: grey, fontFeatures: const [FontFeature.tabularFigures()])
+        ? TextStyle(fontSize: 14.5, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w400, color: grey, fontFeatures: const [FontFeature.tabularFigures()])
         : TextStyle(fontSize: 14, color: faint, fontFeatures: const [FontFeature.tabularFigures()]);
     TextStyle moneyStyle(double v) => ios
-        ? TextStyle(fontFamily: kMt5TitleFont, fontSize: 19.5, height: 1.15, fontWeight: FontWeight.w500, color: v >= 0 ? tc.up : tc.down, fontFeatures: const [FontFeature.tabularFigures()])
+        ? TextStyle(fontFamily: kMt5TitleFont, fontSize: 18.5, height: 1.15, fontWeight: FontWeight.w500, color: v >= 0 ? tc.up : tc.down, fontFeatures: const [FontFeature.tabularFigures()])
         : TextStyle(fontSize: 14, color: v >= 0 ? tc.up : tc.down, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]);
     final dateStyle = ios
-        ? TextStyle(fontSize: 13.5, color: grey, fontFeatures: const [FontFeature.tabularFigures()])
+        ? TextStyle(fontSize: 13, color: grey, fontFeatures: const [FontFeature.tabularFigures()])
         : TextStyle(fontSize: 12.5, color: faint, fontFeatures: const [FontFeature.tabularFigures()]);
     final pad = ios ? const EdgeInsets.fromLTRB(17, 9.5, 17, 9.5) : const EdgeInsets.fromLTRB(16, 3, 16, 3);
 
