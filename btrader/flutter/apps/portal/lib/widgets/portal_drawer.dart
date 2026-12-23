@@ -128,10 +128,7 @@ class PortalDrawer extends ConsumerWidget {
               ),
               const SizedBox(width: 8),
               Expanded(
-                child: Text('Burjex Prime',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 19, fontWeight: appW800, color: accent)),
+                child: Text('Burjex Prime', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 19, fontWeight: appW800, color: accent)),
               ),
               IconButton.filled(
                 tooltip: 'Close menu',
@@ -184,8 +181,7 @@ class PortalDrawer extends ConsumerWidget {
                   item(Icons.south_west_rounded, 'Deposit Report', () => go('/p/report-deposits')),
                   item(Icons.north_east_rounded, 'Withdraw Report', () => go('/p/report-withdrawals')),
                 ],
-                if (allowInternalTransfer)
-                  item(Icons.receipt_long_outlined, 'Internal Transfers', () => go('/p/report-transfers')),
+                if (allowInternalTransfer) item(Icons.receipt_long_outlined, 'Internal Transfers', () => go('/p/report-transfers')),
                 item(Icons.candlestick_chart_outlined, 'Deal Report', () => go('/p/report-deals')),
                 item(Icons.assessment_outlined, 'Summary Report', () => go('/p/report-summary')),
               ] else
@@ -218,8 +214,7 @@ class PortalDrawer extends ConsumerWidget {
                 contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
                 leading: Icon(Icons.headset_mic_outlined, size: 26, color: accent),
                 title: Text('Need Help?', style: TextStyle(fontWeight: appW800, fontSize: 15.5)),
-                subtitle: Text('Live chat and support tickets.',
-                    style: TextStyle(fontSize: 13, height: 1.25, color: cs.onSurface.withValues(alpha: 0.72))),
+                subtitle: Text('Live chat and support tickets.', style: TextStyle(fontSize: 13, height: 1.25, color: cs.onSurface.withValues(alpha: 0.72))),
                 trailing: Icon(Icons.chevron_right, color: cs.onSurface.withValues(alpha: 0.85)),
                 onTap: () => go('/support'),
               ),
@@ -291,9 +286,11 @@ class _IosMenu extends ConsumerWidget {
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, height: 1.2, fontWeight: FontWeight.w500, color: p.ink)),
+                    Text(label,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, height: 1.2, fontWeight: FontWeight.w500, color: p.ink)),
                     if (subtitle != null)
-                      Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: p.grey)),
+                      Text(subtitle,
+                          maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: p.grey)),
                   ]),
                 ),
                 Icon(Icons.chevron_right_rounded, size: 19, color: p.grey.withValues(alpha: 0.6)),
@@ -325,9 +322,7 @@ class _IosMenu extends ConsumerWidget {
     var name = profile == null ? '' : (full.isNotEmpty ? full : (profile.name.contains('@') ? '' : profile.name));
     if (name.isEmpty && !dashName.contains('@')) name = dashName.trim();
     // Not loaded yet (offline, first start): a person glyph, never a "?".
-    final initials = name.trim().isEmpty
-        ? ''
-        : name.trim().split(RegExp(r'\s+')).take(2).map((e) => e.isEmpty ? '' : e[0].toUpperCase()).join();
+    final initials = name.trim().isEmpty ? '' : name.trim().split(RegExp(r'\s+')).take(2).map((e) => e.isEmpty ? '' : e[0].toUpperCase()).join();
 
     final profileCard = Container(
       margin: const EdgeInsets.fromLTRB(12, 0, 12, 14),
@@ -345,7 +340,9 @@ class _IosMenu extends ConsumerWidget {
               width: 46,
               height: 46,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF3478F6), Color(0xFF8B5CF6)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
+              decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(colors: [Color(0xFF3478F6), Color(0xFF8B5CF6)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
               child: initials.isEmpty
                   ? const Icon(Icons.person_rounded, color: Colors.white, size: 26)
                   : Text(initials, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
@@ -353,19 +350,23 @@ class _IosMenu extends ConsumerWidget {
             const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name.isEmpty ? 'My Profile' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: p.ink)),
+                Text(name.isEmpty ? 'My Profile' : name,
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: p.ink)),
                 if (profile != null && profile.email.isNotEmpty)
-                  Text(profile.email, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: p.grey)),
+                  Text(profile.email,
+                      maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: p.grey)),
                 if (profile != null) ...[
                   const SizedBox(height: 5),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                        color: profile.kycApproved ? const Color(0x1F34C759) : const Color(0x1FFF9500), borderRadius: BorderRadius.circular(7)),
+                    decoration:
+                        BoxDecoration(color: profile.kycApproved ? const Color(0x1F34C759) : const Color(0x1FFF9500), borderRadius: BorderRadius.circular(7)),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
-                      if (profile.kycApproved) const Padding(padding: EdgeInsets.only(right: 3), child: Icon(Icons.check_rounded, size: 13, color: Color(0xFF1F9D46))),
+                      if (profile.kycApproved)
+                        const Padding(padding: EdgeInsets.only(right: 3), child: Icon(Icons.check_rounded, size: 13, color: Color(0xFF1F9D46))),
                       Text(profile.kycApproved ? 'KYC VERIFIED' : 'KYC PENDING',
-                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: profile.kycApproved ? const Color(0xFF1F9D46) : const Color(0xFFC77700))),
+                          style: TextStyle(
+                              fontSize: 11, fontWeight: FontWeight.w700, color: profile.kycApproved ? const Color(0xFF1F9D46) : const Color(0xFFC77700))),
                     ]),
                   ),
                 ],
@@ -391,70 +392,75 @@ class _IosMenu extends ConsumerWidget {
     return Drawer(
       width: math.min(w * 0.72, 320),
       backgroundColor: p.bg,
+      // A light shadow (the default deep one is costly to animate over Home's glass tab bar).
+      elevation: 4,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(28))),
-      child: SafeArea(
-        bottom: false,
-        child: Column(children: [
-          Expanded(
-            // No title and no close button: a tap on the dimmed screen beside the menu, or a swipe, closes it.
-            child: ListView(padding: EdgeInsets.only(top: 12, bottom: 20 + MediaQuery.paddingOf(context).bottom), children: [
-              profileCard,
-              card([
-                row(Icons.home_rounded, _blue, 'Dashboard', () => Navigator.of(context).pop()),
-                if (!hideFunding) row(Icons.account_balance_wallet_rounded, const Color(0xFF34C759), 'My Wallet', () => go('/wallet')),
-                row(Icons.savings_rounded, const Color(0xFFFF9500), 'Cashback', () => go('/cashback')),
-                row(Icons.verified_user_rounded, const Color(0xFF30B0C7), 'KYC', () => go('/kyc')),
-              ]),
-              if (!hideFunding) ...[
-                header('My Fund'),
+      // Painted once and slid as a picture while the menu opens, so the slide stays smooth.
+      child: RepaintBoundary(
+        child: SafeArea(
+          bottom: false,
+          child: Column(children: [
+            Expanded(
+              // No title and no close button: a tap on the dimmed screen beside the menu, or a swipe, closes it.
+              child: ListView(padding: EdgeInsets.only(top: 12, bottom: 20 + MediaQuery.paddingOf(context).bottom), children: [
+                profileCard,
                 card([
-                  row(Icons.south_rounded, const Color(0xFF30B0C7), 'Deposit', () => go('/deposit')),
-                  row(Icons.north_rounded, const Color(0xFFFF3B30), 'Withdraw', () => go('/withdraw')),
-                  row(Icons.swap_horiz_rounded, const Color(0xFF5856D6), 'Internal Transfer', () => go('/transfer')),
-                  row(Icons.receipt_long_rounded, const Color(0xFF8E8E93), 'Transactions', () => go('/p/transactions')),
+                  row(Icons.home_rounded, _blue, 'Dashboard', () => Navigator.of(context).pop()),
+                  if (!hideFunding) row(Icons.account_balance_wallet_rounded, const Color(0xFF34C759), 'My Wallet', () => go('/wallet')),
+                  row(Icons.savings_rounded, const Color(0xFFFF9500), 'Cashback', () => go('/cashback')),
+                  row(Icons.verified_user_rounded, const Color(0xFF30B0C7), 'KYC', () => go('/kyc')),
                 ]),
-              ] else if (allowInternalTransfer)
-                card([row(Icons.swap_horiz_rounded, const Color(0xFF5856D6), 'Internal Transfer', () => go('/transfer'))]),
-              header('IB Programme'),
-              card(ibRows),
-              header('My Data'),
-              card([
                 if (!hideFunding) ...[
-                  row(Icons.south_west_rounded, const Color(0xFF30B0C7), 'Deposit Report', () => go('/p/report-deposits')),
-                  row(Icons.north_east_rounded, const Color(0xFFFF3B30), 'Withdraw Report', () => go('/p/report-withdrawals')),
-                ],
-                if (allowInternalTransfer) row(Icons.receipt_long_rounded, const Color(0xFF5856D6), 'Internal Transfers', () => go('/p/report-transfers')),
-                row(Icons.candlestick_chart_rounded, _blue, 'Deal Report', () => go('/p/report-deals')),
-                row(Icons.assessment_rounded, const Color(0xFF34C759), 'Summary Report', () => go('/p/report-summary')),
-              ]),
-              card([
-                row(Icons.card_giftcard_rounded, const Color(0xFFFF2D55), 'Trade And Win', () => go('/soon/Trade%20And%20Win')),
-                if (kIsWeb) row(Icons.desktop_windows_rounded, const Color(0xFF636366), 'Desktop Terminal', () => go('/desktop-terminal')),
-                row(Icons.gavel_rounded, const Color(0xFF636366), 'Legal Agreements', () => go('/legal')),
-              ]),
-              card([row(Icons.headset_mic_rounded, const Color(0xFF34C759), 'Need Help?', () => go('/support'), subtitle: 'Live chat and support tickets')]),
-              Container(
-                margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-                decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(22)),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  key: const ValueKey('menu-logout'),
-                  highlightColor: p.pressed,
-                  splashColor: Colors.transparent,
-                  onTap: () async {
-                    Navigator.of(context).pop();
-                    ref.read(tradingSessionProvider.notifier).reset();
-                    await ref.read(managedAccountsProvider.notifier).clear();
-                    await ref.read(crmSessionProvider.notifier).logout();
-                  },
-                  child: const SizedBox(
-                      height: 46, child: Center(child: Text('Log Out', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: kIosSystemRed)))),
+                  header('My Fund'),
+                  card([
+                    row(Icons.south_rounded, const Color(0xFF30B0C7), 'Deposit', () => go('/deposit')),
+                    row(Icons.north_rounded, const Color(0xFFFF3B30), 'Withdraw', () => go('/withdraw')),
+                    row(Icons.swap_horiz_rounded, const Color(0xFF5856D6), 'Internal Transfer', () => go('/transfer')),
+                    row(Icons.receipt_long_rounded, const Color(0xFF8E8E93), 'Transactions', () => go('/p/transactions')),
+                  ]),
+                ] else if (allowInternalTransfer)
+                  card([row(Icons.swap_horiz_rounded, const Color(0xFF5856D6), 'Internal Transfer', () => go('/transfer'))]),
+                header('IB Programme'),
+                card(ibRows),
+                header('My Data'),
+                card([
+                  if (!hideFunding) ...[
+                    row(Icons.south_west_rounded, const Color(0xFF30B0C7), 'Deposit Report', () => go('/p/report-deposits')),
+                    row(Icons.north_east_rounded, const Color(0xFFFF3B30), 'Withdraw Report', () => go('/p/report-withdrawals')),
+                  ],
+                  if (allowInternalTransfer) row(Icons.receipt_long_rounded, const Color(0xFF5856D6), 'Internal Transfers', () => go('/p/report-transfers')),
+                  row(Icons.candlestick_chart_rounded, _blue, 'Deal Report', () => go('/p/report-deals')),
+                  row(Icons.assessment_rounded, const Color(0xFF34C759), 'Summary Report', () => go('/p/report-summary')),
+                ]),
+                card([
+                  row(Icons.card_giftcard_rounded, const Color(0xFFFF2D55), 'Trade And Win', () => go('/soon/Trade%20And%20Win')),
+                  if (kIsWeb) row(Icons.desktop_windows_rounded, const Color(0xFF636366), 'Desktop Terminal', () => go('/desktop-terminal')),
+                  row(Icons.gavel_rounded, const Color(0xFF636366), 'Legal Agreements', () => go('/legal')),
+                ]),
+                card([row(Icons.headset_mic_rounded, const Color(0xFF34C759), 'Need Help?', () => go('/support'), subtitle: 'Live chat and support tickets')]),
+                Container(
+                  margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
+                  decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(22)),
+                  clipBehavior: Clip.antiAlias,
+                  child: InkWell(
+                    key: const ValueKey('menu-logout'),
+                    highlightColor: p.pressed,
+                    splashColor: Colors.transparent,
+                    onTap: () async {
+                      Navigator.of(context).pop();
+                      ref.read(tradingSessionProvider.notifier).reset();
+                      await ref.read(managedAccountsProvider.notifier).clear();
+                      await ref.read(crmSessionProvider.notifier).logout();
+                    },
+                    child: const SizedBox(
+                        height: 46, child: Center(child: Text('Log Out', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: kIosSystemRed)))),
+                  ),
                 ),
-              ),
-              const Center(child: AppVersionText()),
-            ]),
-          ),
-        ]),
+                const Center(child: AppVersionText()),
+              ]),
+            ),
+          ]),
+        ),
       ),
     );
   }

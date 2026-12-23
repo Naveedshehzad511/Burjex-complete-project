@@ -18,6 +18,7 @@ import '../widgets/market_info.dart';
 import '../widgets/manage_accounts.dart';
 import '../widgets/market_movers.dart';
 import '../widgets/portal_drawer.dart';
+import 'ib_screens.dart' show ibStateProvider;
 import '../state/crypto_policy.dart';
 import '../widgets/portal_ui.dart';
 import '../widgets/ios_glass.dart';
@@ -159,6 +160,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     // Opens, fills, closes (manual, SL / TP, other devices) and partial closes all bump this one counter.
     ref.listen<int>(tradeEventEpochProvider, (_, __) => _refreshSoon());
     final profile = ref.watch(crmProfileProvider).valueOrNull;
+    // Load the IB standing with Home, so the side menu has it ready and opens at once (it used to wait for it).
+    ref.listen(ibStateProvider, (_, __) {});
     final dark = Theme.of(context).brightness == Brightness.dark;
 
     // Header scales with screen width: compact on phones, roomier on tablet/desktop.

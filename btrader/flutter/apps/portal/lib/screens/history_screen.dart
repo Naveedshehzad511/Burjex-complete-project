@@ -386,11 +386,11 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
         Text(k,
             style: ios
-                ? TextStyle(fontSize: 19, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: ink)
+                ? TextStyle(fontSize: 17.5, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: ink)
                 : TextStyle(fontWeight: bold ? appW800 : FontWeight.w600, fontSize: 16, height: 1.2)),
         Text(v,
             style: ios
-                ? TextStyle(fontSize: 19, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: ink, fontFeatures: const [FontFeature.tabularFigures()]) // black, as MT5
+                ? TextStyle(fontSize: 17.5, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w600, color: ink, fontFeatures: const [FontFeature.tabularFigures()]) // black, as MT5
                 : TextStyle(fontSize: 16, height: 1.2, fontWeight: appW800, color: color, fontFeatures: const [FontFeature.tabularFigures()])),
       ]),
     );
@@ -424,16 +424,16 @@ class _HistoryRow extends StatelessWidget {
     final light = Theme.of(context).brightness == Brightness.light;
     final grey = ios && light ? const Color(0xFF555557) : faint;
     final titleStyle = ios
-        ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 19, height: 1.15, letterSpacing: -0.8, fontWeight: FontWeight.w600)
+        ? const TextStyle(fontFamily: kMt5TitleFont, fontSize: 17.5, height: 1.15, letterSpacing: -0.7, fontWeight: FontWeight.w600)
         : const TextStyle(fontSize: 16);
     final line2Style = ios
-        ? TextStyle(fontSize: 16.8, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w400, color: light ? const Color(0xFF4C4B51) : grey, fontFeatures: const [FontFeature.tabularFigures()])
+        ? TextStyle(fontSize: 15.5, height: 1.2, letterSpacing: 0, fontWeight: FontWeight.w400, color: light ? const Color(0xFF4C4B51) : grey, fontFeatures: const [FontFeature.tabularFigures()])
         : TextStyle(fontSize: 14, color: faint, fontFeatures: const [FontFeature.tabularFigures()]);
     TextStyle moneyStyle(double v) => ios
-        ? TextStyle(fontFamily: kMt5TitleFont, fontSize: 18.5, height: 1.15, letterSpacing: -0.2, fontWeight: FontWeight.w500, color: mt5PlColor(context, v), fontFeatures: const [FontFeature.tabularFigures()])
+        ? TextStyle(fontFamily: kMt5TitleFont, fontSize: 17, height: 1.15, letterSpacing: -0.2, fontWeight: FontWeight.w500, color: mt5PlColor(context, v), fontFeatures: const [FontFeature.tabularFigures()])
         : TextStyle(fontSize: 14, color: v >= 0 ? tc.up : tc.down, fontWeight: FontWeight.w600, fontFeatures: const [FontFeature.tabularFigures()]);
     final dateStyle = ios
-        ? TextStyle(fontSize: 16.2, height: 1.245, letterSpacing: 0, fontWeight: FontWeight.w400, color: light ? const Color(0xFF4C4B51) : grey, fontFeatures: const [FontFeature.tabularFigures()])
+        ? TextStyle(fontSize: 15, height: 1.245, letterSpacing: 0, fontWeight: FontWeight.w400, color: light ? const Color(0xFF4C4B51) : grey, fontFeatures: const [FontFeature.tabularFigures()])
         : TextStyle(fontSize: 12.5, color: faint, fontFeatures: const [FontFeature.tabularFigures()]);
     final pad = ios ? const EdgeInsets.fromLTRB(20, 8, 20, 8) : const EdgeInsets.fromLTRB(16, 3, 16, 3);
 

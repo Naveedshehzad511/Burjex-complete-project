@@ -455,7 +455,7 @@ class _QuoteRowState extends State<_QuoteRow> {
     final changeColor = diff < 0 ? kMt5QuoteDown : kMt5QuoteUp;
     final priceColor = _lastMove > 0 ? kMt5QuoteUp : (_lastMove < 0 ? kMt5QuoteDown : Colors.black);
     final spread = t == null ? 0 : ((t.ask - t.bid) / point).round();
-    const small = TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: kMt5QuoteGrey, height: 1.2, letterSpacing: 0.3, fontFeatures: [FontFeature.tabularFigures()]);
+    const small = TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: kMt5QuoteGrey, height: 1.2, letterSpacing: 0.3, fontFeatures: [FontFeature.tabularFigures()]);
     const col = 96.0; // each price column, right-aligned, as MT5
 
     Widget priceCol(Widget child) => SizedBox(width: col, child: Align(alignment: Alignment.centerRight, child: child));
@@ -485,7 +485,7 @@ class _QuoteRowState extends State<_QuoteRow> {
                       child: Text(widget.display,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontFamily: kMt5TitleFont, fontWeight: FontWeight.w500, fontSize: 19, height: 1.3, letterSpacing: -0.6, color: Colors.black)),
+                          style: const TextStyle(fontFamily: kMt5TitleFont, fontWeight: FontWeight.w500, fontSize: 17.5, height: 1.3, letterSpacing: -0.5, color: Colors.black)),
                     ),
                     if (widget.alerted) ...[
                       const SizedBox(width: 4),
@@ -536,7 +536,7 @@ class _QuoteRowState extends State<_QuoteRow> {
 
   /// MT5 iOS's price: the leading digits, the two big digits and a raised last digit, in the condensed font.
   static Widget _mt5IosPrice(double v, int digits, Color color) => BigFigurePrice(
-      value: v, digits: digits, color: color, fontFamily: kMt5TitleFont, baseSize: 18, weight: FontWeight.w400, bigWeight: FontWeight.w500, raisedSup: true);
+      value: v, digits: digits, color: color, fontFamily: kMt5TitleFont, baseSize: 16.5, weight: FontWeight.w400, bigWeight: FontWeight.w500, raisedSup: true);
 
   /// Bid / Ask. iPhone: MT5 iOS's condensed figures, a little larger, the big pips semibold.
   static Widget _price(double v, int digits, Color color, bool ios) => ios
