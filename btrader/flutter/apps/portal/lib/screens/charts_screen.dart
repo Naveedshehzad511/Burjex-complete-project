@@ -132,8 +132,28 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
     });
   }
 
+  StateController<bool>? _editBarFlag;
+
+  /// Tells the shell whether the SL / TP edit bar is open (iPhone: the tab bar steps aside meanwhile).
+  void _syncEditBar() {
+    if (!iosGlass) return;
+    final open = _edit != null;
+    _editBarFlag ??= ref.read(chartEditBarProvider.notifier);
+    final flag = _editBarFlag!;
+    if (flag.state == open) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (flag.mounted && flag.state != (mounted && _edit != null)) flag.state = mounted && _edit != null;
+    });
+  }
+
   @override
   void dispose() {
+    final flag = _editBarFlag;
+    if (flag != null && flag.state) {
+      Future.microtask(() {
+        if (flag.mounted) flag.state = false;
+      });
+    }
     _volCtrl.dispose();
     _volFocus.dispose();
     _sessionClock?.cancel();
@@ -1489,6 +1509,7 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    _syncEditBar();
     ref.watch(marketSocketProvider);
     ref.watch(feedSubscriptionProvider);
     ref.watch(chartSymbolProvider);
@@ -2379,11 +2400,13 @@ class _ChartsScreenState extends ConsumerState<ChartsScreen> {
       drawerScrimColor: Colors.black.withValues(alpha: 0.45),
       body: Padding(
         // iPhone: the chart (and its time scale) ends above the glass tab bar.
-        padding: EdgeInsets.only(bottom: iosGlass ? MediaQuery.paddingOf(context).bottom : 0),
-        // That bottom space is taken here once: the panels inside (SL / TP edit bar) must not add it again.
+        // With the SL / TP edit bar open the tab bar is hidden (see shell.dart) and the bar keeps only its own
+        // home-indicator space, so it sits at the bottom of the screen.
+        padding: EdgeInsets.only(bottom: iosGlass && _edit == null ? MediaQuery.paddingOf(context).bottom : 0),
+        // That bottom space is taken here once: nothing inside must add it again.
         child: MediaQuery.removePadding(
         context: context,
-        removeBottom: iosGlass,
+        removeBottom: iosGlass && _edit == null,
         child: SafeArea(
         bottom: false,
         // The toolbar floats above the page (a Stack, not the first Column item) so its

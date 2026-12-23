@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'crm/crm.dart';
-import 'nav.dart' show terminalMaximizedProvider;
+import 'nav.dart' show chartEditBarProvider, terminalMaximizedProvider;
 import 'screens/history_screen.dart' show historyProvider;
 import 'screens/ib_screens.dart' show refreshIbState;
 import 'services/sound_service.dart';
@@ -196,11 +196,14 @@ class _PortalShellState extends ConsumerState<PortalShell> with WidgetsBindingOb
         // Each page still ends above it: lists take the bar's height as bottom padding.
         extendBody: true,
         body: widget.child,
-        bottomNavigationBar: GlassTabBar(
-          items: [for (final d in dest) (d.icon, d.selected, d.label)],
-          selectedIndex: index,
-          onSelect: go,
-        ),
+        // Chart with the SL / TP edit bar open: no tab bar, the edit bar takes the bottom (MT5 iOS).
+        bottomNavigationBar: loc.startsWith('/chart') && ref.watch(chartEditBarProvider)
+            ? null
+            : GlassTabBar(
+                items: [for (final d in dest) (d.icon, d.selected, d.label)],
+                selectedIndex: index,
+                onSelect: go,
+              ),
       );
     }
 

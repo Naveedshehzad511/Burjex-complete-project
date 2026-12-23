@@ -32,6 +32,9 @@ class BTraderEmbedNav extends InheritedWidget {
 /// Web Trading Terminal: the chart fills the whole window (Market Watch, Toolbox and the side menu hidden).
 final terminalMaximizedProvider = StateProvider<bool>((_) => false);
 
+/// iPhone chart: the SL / TP edit bar is open, so the tab bar steps aside and the bar sits at the bottom (MT5).
+final chartEditBarProvider = StateProvider<bool>((_) => false);
+
 /// Set by the web Trading Terminal: inside it, New Order and Chart open in the terminal itself instead of
 /// navigating away. Absent everywhere else, so nothing else changes.
 class TerminalNav extends InheritedWidget {
