@@ -365,3 +365,44 @@ def on_internal_transfer_status_change(sender, instance, created, **kwargs):
             "date": str(getattr(instance, "processed_at", "") or ""),
         },
     )
+
+
+# ---------------------------------------------------------------------------
+# Staff alert: a new withdrawal request or a deposit waiting for approval
+# ---------------------------------------------------------------------------
+
+@receiver(post_save, sender="transactions.Transaction")
+def on_new_money_request(sender, instance, created, **kwargs):
+    """Email the staff mailbox (CRM_STAFF_REPORT_EMAILS) once a new PENDING deposit / withdrawal is saved.
+
+    Read-only and after the commit: it never changes the request, and a mail failure is only logged."""
+    if not created or getattr(instance, "status", "") != "PENDING":
+        return
+    try:
+        from admin_panel.staff_reports import _request_kind, recipients
+
+        if not recipients() or _request_kind(instance) is None:
+            return
+    except Exception:
+        logger.exception("Staff request alert check failed")
+        return
+
+    from django.db import transaction as db_transaction
+
+    tx_id = instance.pk
+
+    def _dispatch() -> None:
+        try:
+            from admin_panel.tasks import staff_request_alert_task
+
+            staff_request_alert_task.delay(tx_id)
+        except Exception:
+            # No worker reachable: send it here instead (the request itself is already saved).
+            try:
+                from admin_panel.staff_reports import send_request_alert
+
+                send_request_alert(tx_id)
+            except Exception:
+                logger.exception("Staff request alert failed tx=%s", tx_id)
+
+    db_transaction.on_commit(_dispatch)

@@ -535,6 +535,29 @@ CELERY_BEAT_SCHEDULE = {
         "schedule": 86400.0,
     },
 }
+
+# Staff emails (admin_panel/staff_reports.py): the daily report and new withdrawal / pending deposit alerts go to
+# these addresses (comma separated). Empty: nothing is sent.
+CRM_STAFF_REPORT_EMAILS = os.environ.get("CRM_STAFF_REPORT_EMAILS", "").strip()
+# When the daily report goes out, in Pakistan time (default 10:00).
+_report_h, _, _report_m = (os.environ.get("CRM_STAFF_REPORT_TIME_PKT", "10:00").strip() or "10:00").partition(":")
+try:
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _Zone
+
+    from celery.schedules import crontab as _crontab
+
+    # Celery reads a crontab in its own time zone (CELERY_TIMEZONE), so the Pakistan time is turned into that zone's
+    # clock (both are fixed offsets: Pakistan UTC+5, the CRM's default Etc/GMT-3 = UTC+3, so 10:00 PKT = 08:00).
+    _now = _dt.now(_Zone("UTC"))
+    _shift_min = int((_now.astimezone(_Zone("Asia/Karachi")).utcoffset() - _now.astimezone(_Zone(CELERY_TIMEZONE)).utcoffset()).total_seconds() // 60)
+    _at_min = (int(_report_h or 10) * 60 + int(_report_m or 0) - _shift_min) % (24 * 60)
+    CELERY_BEAT_SCHEDULE["staff-daily-report"] = {
+        "task": "admin_panel.tasks.staff_daily_report_task",
+        "schedule": _crontab(hour=_at_min // 60, minute=_at_min % 60),
+    }
+except Exception:  # celery missing (some scripts): no schedule
+    pass
 CRM_BACKUP_DIR = (os.environ.get("CRM_BACKUP_DIR") or "").strip() or str(BASE_DIR / "storage" / "backups")
 Path(CRM_BACKUP_DIR).mkdir(parents=True, exist_ok=True)
 

@@ -146,3 +146,19 @@ def send_bulk_email_chunk(job_id: str, user_ids: list) -> None:
     from admin_panel.bulk_email import run_chunk
 
     run_chunk(job_id, [int(i) for i in user_ids])
+
+
+@shared_task(name="admin_panel.tasks.staff_daily_report_task")
+def staff_daily_report_task() -> dict:
+    """Morning report to the staff mailbox (CRM_STAFF_REPORT_EMAILS): top IBs, top clients' P/L. Read-only."""
+    from admin_panel.staff_reports import send_daily_report
+
+    return send_daily_report()
+
+
+@shared_task(name="admin_panel.tasks.staff_request_alert_task")
+def staff_request_alert_task(tx_id: int) -> int:
+    """Email the staff mailbox about a new withdrawal / pending deposit request. Read-only."""
+    from admin_panel.staff_reports import send_request_alert
+
+    return send_request_alert(tx_id)
