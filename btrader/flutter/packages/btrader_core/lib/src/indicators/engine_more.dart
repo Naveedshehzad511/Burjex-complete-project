@@ -323,13 +323,15 @@ List<double?> chaikinOsc(List<Candle> c, int fast, int slow) {
   return _sub(emaOf(ad, fast), emaOf(ad, slow));
 }
 
-/// On Balance Volume.
+/// On Balance Volume (MT5's OBV.mq5: starts at the first bar's volume).
 List<double?> obv(List<Candle> c) {
   double v = 0;
   return [
     for (var i = 0; i < c.length; i++)
       () {
-        if (i > 0) {
+        if (i == 0) {
+          v = c[0].v;
+        } else {
           if (c[i].c > c[i - 1].c) v += c[i].v;
           if (c[i].c < c[i - 1].c) v -= c[i].v;
         }
@@ -395,8 +397,9 @@ List<double?> accelerator(List<Candle> c) {
   final up = _nulls(n), dn = _nulls(n);
   for (var i = 2; i < n - 2; i++) {
     final h = c[i].h, l = c[i].l;
-    if (h > c[i - 1].h && h > c[i - 2].h && h > c[i + 1].h && h > c[i + 2].h) up[i] = h;
-    if (l < c[i - 1].l && l < c[i - 2].l && l < c[i + 1].l && l < c[i + 2].l) dn[i] = l;
+    // MT5's Fractals.mq5: strictly beyond the two later bars, at least equal to the two earlier ones.
+    if (h > c[i + 1].h && h > c[i + 2].h && h >= c[i - 1].h && h >= c[i - 2].h) up[i] = h;
+    if (l < c[i + 1].l && l < c[i + 2].l && l <= c[i - 1].l && l <= c[i - 2].l) dn[i] = l;
   }
   return (up: up, down: dn);
 }

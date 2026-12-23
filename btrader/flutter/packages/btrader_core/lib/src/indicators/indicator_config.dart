@@ -295,7 +295,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.bollinger => {'period': 20, 'mult': 2},
         IndicatorType.rsi => {'period': 14},
         IndicatorType.macd => {'fast': 12, 'slow': 26, 'signal': 9},
-        IndicatorType.stochastic => {'kPeriod': 14, 'kSlow': 3, 'dPeriod': 3},
+        IndicatorType.stochastic => {'kPeriod': 5, 'kSlow': 3, 'dPeriod': 3}, // MT5's defaults
         IndicatorType.atr => {'period': 14},
         IndicatorType.cci => {'period': 20},
         IndicatorType.adx => {'period': 14},
@@ -382,7 +382,7 @@ extension IndicatorTypeMeta on IndicatorType {
         IndicatorType.wma => const [0xFFAB47BC],
         IndicatorType.bollinger => const [0xFF42A5F5, 0xFF90A4AE, 0xFF42A5F5],
         IndicatorType.rsi => const [0xFF7E57C2],
-        IndicatorType.macd => const [0xFF2196F3, 0xFFFF7043],
+        IndicatorType.macd => const [0xFF9E9E9E, 0xFFEF5350], // MT5: grey bars, red signal
         IndicatorType.stochastic => const [0xFF2196F3, 0xFFFF7043],
         IndicatorType.atr => const [0xFF26A69A],
         IndicatorType.cci => const [0xFF26A69A],

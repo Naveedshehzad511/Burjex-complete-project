@@ -171,13 +171,14 @@ List<double?> rsi(List<double> src, int period) {
 }
 
 double _rsiFrom(double avgGain, double avgLoss) {
-  if (avgLoss == 0) return 100;
+  // MT5: no losses → 100, and no movement at all → 50.
+  if (avgLoss == 0) return avgGain == 0 ? 50 : 100;
   final rs = avgGain / avgLoss;
   return 100 - 100 / (1 + rs);
 }
 
-/// MACD: `macd` = EMA(fast) − EMA(slow); `signal` = EMA(macd, signalPeriod);
-/// `hist` = macd − signal.
+/// MACD as MT5's MACD.mq5: `macd` = EMA(fast) − EMA(slow); `signal` = the SIMPLE average of `macd` over
+/// [signalPeriod] (MT5 uses an SMA here, not an EMA); `hist` = macd − signal (MT5's OsMA).
 ({List<double?> macd, List<double?> signal, List<double?> hist}) macd(
     List<double> src, int fast, int slow, int signalPeriod) {
   final n = src.length;
@@ -188,7 +189,7 @@ double _rsiFrom(double avgGain, double avgLoss) {
     final a = ef[i], b = es[i];
     if (a != null && b != null) line[i] = a - b;
   }
-  final sig = _emaNullable(line, signalPeriod);
+  final sig = _smaNullable(line, signalPeriod);
   final hist = List<double?>.filled(n, null);
   for (var i = 0; i < n; i++) {
     final m = line[i], s = sig[i];
@@ -197,22 +198,32 @@ double _rsiFrom(double avgGain, double avgLoss) {
   return (macd: line, signal: sig, hist: hist);
 }
 
-/// Stochastic oscillator. `k` is the slowed %K (SMA of raw %K over `kSlow`);
-/// `d` is the SMA of %K over `dPeriod`. Raw %K uses a `kPeriod` look-back.
+/// Stochastic oscillator as MT5's Stochastic.mq5: over the last `kSlow` bars,
+/// %K = Σ(Close − LowestLow) / Σ(HighestHigh − LowestLow) × 100 (lowest / highest over `kPeriod`);
+/// `d` is the SMA of %K over `dPeriod`.
 ({List<double?> k, List<double?> d}) stochastic(
     List<Candle> candles, int kPeriod, int kSlow, int dPeriod) {
   final n = candles.length;
-  final raw = List<double?>.filled(n, null);
+  final num = List<double?>.filled(n, null), den = List<double?>.filled(n, null);
   for (var i = kPeriod - 1; i < n; i++) {
     double hi = candles[i].h, lo = candles[i].l;
     for (var j = i - kPeriod + 1; j <= i; j++) {
       if (candles[j].h > hi) hi = candles[j].h;
       if (candles[j].l < lo) lo = candles[j].l;
     }
-    final range = hi - lo;
-    raw[i] = range == 0 ? 100.0 : (candles[i].c - lo) / range * 100;
+    num[i] = candles[i].c - lo;
+    den[i] = hi - lo;
   }
-  final k = _smaNullable(raw, kSlow);
+  final slow = kSlow < 1 ? 1 : kSlow;
+  final k = List<double?>.filled(n, null);
+  for (var i = kPeriod - 1 + slow - 1; i < n; i++) {
+    double sn = 0, sd = 0;
+    for (var j = i - slow + 1; j <= i; j++) {
+      sn += num[j]!;
+      sd += den[j]!;
+    }
+    k[i] = sd == 0 ? 100.0 : sn / sd * 100;
+  }
   final d = _smaNullable(k, dPeriod);
   return (k: k, d: d);
 }
@@ -240,7 +251,7 @@ List<double?> _smaNullable(List<double?> src, int period) {
   return out;
 }
 
-/// Average True Range (Wilder smoothing).
+/// Average True Range as MT5's ATR.mq5: the SIMPLE average of the True Range over [period].
 List<double?> atr(List<Candle> candles, int period) {
   final n = candles.length;
   final out = List<double?>.filled(n, null);
@@ -255,11 +266,10 @@ List<double?> atr(List<Candle> candles, int period) {
   for (var i = 1; i <= period; i++) {
     sum += tr[i];
   }
-  double prev = sum / period;
-  out[period] = prev;
+  out[period] = sum / period;
   for (var i = period + 1; i < n; i++) {
-    prev = (prev * (period - 1) + tr[i]) / period;
-    out[i] = prev;
+    sum += tr[i] - tr[i - period];
+    out[i] = sum / period;
   }
   return out;
 }

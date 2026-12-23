@@ -193,16 +193,15 @@ ComputedIndicator computeIndicator(IndicatorConfig cfg, List<Candle> candles) {
         fixedRange: (lo: 0, hi: 100),
       );
     case IndicatorType.macd:
+      // MT5: the MACD line drawn as bars in its own colour, the (SMA) signal as a line over them.
       final m = macd(src(), cfg.paramInt('fast'), cfg.paramInt('slow'), cfg.paramInt('signal'));
       return ComputedIndicator(
         id: cfg.id,
         type: t,
         isOverlay: false,
-        lines: [
-          ComputedLine(m.macd, color(0), width: 1.4, label: lbl(0)),
-          ComputedLine(m.signal, color(1), width: 1.4, label: lbl(1)),
-        ],
-        histogram: ComputedLine(m.hist, color(0), label: 'Hist'),
+        lines: [ComputedLine(m.signal, color(1), width: 1.4, label: lbl(1))],
+        histogram: ComputedLine(m.macd, color(0), label: lbl(0)),
+        histColoring: HistColoring.fixed,
         zeroLine: true,
       );
     case IndicatorType.stochastic:

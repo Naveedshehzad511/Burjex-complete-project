@@ -82,13 +82,13 @@ void main() {
     ]);
     expect(f.up[2], 5);
     expect(f.up.where((v) => v != null).length, 1);
-    // OBV adds volume on an up close and subtracts it on a down close.
+    // OBV starts at the first bar's volume (MT5), adds volume on an up close and subtracts it on a down close.
     final o = obv([
       const Candle(t: 0, o: 1, h: 1, l: 1, c: 1, v: 10),
       const Candle(t: 1, o: 1, h: 2, l: 1, c: 2, v: 5),
       const Candle(t: 2, o: 2, h: 2, l: 1, c: 1.5, v: 3),
     ]);
-    expect(o, [0, 5, 2]);
+    expect(o, [10, 15, 12]);
   });
 
   test('a saved config of a new type survives JSON', () {
