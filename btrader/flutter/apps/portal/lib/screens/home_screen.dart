@@ -171,7 +171,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
           child: Material(
             color: Theme.of(context).colorScheme.surface,
             shape: const CircleBorder(),
-            elevation: 1,
+            elevation: iosGlass ? 0 : 1,
             shadowColor: Colors.black26,
             child: InkWell(
               customBorder: const CircleBorder(),
@@ -181,7 +181,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               },
               child: Tooltip(message: tip, child: SizedBox(width: btn, height: btn, child: Icon(i, size: btn * 0.5))),
             ),
-          ),
+          ).iosShadow(const CircleBorder()),
         );
 
     return Scaffold(
@@ -519,6 +519,25 @@ class _AccountSliderState extends State<_AccountSlider> {
           maintainState: true,
           child: widget.cardBuilder(accounts[_i.clamp(0, n - 1)]),
         ),
+        // iPhone: a soft shadow under the card, drawn behind the pages (the page view clips its pages, so the
+        // card itself cannot carry one).
+        if (iosGlass)
+          Positioned.fill(
+            left: n > 1 ? 2 : 0,
+            right: n > 1 ? 2 : 0,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [
+                  BoxShadow(
+                      color: (accounts[_i.clamp(0, n - 1)].isDemo ? const Color(0xFF4C1D95) : kNavy).withValues(alpha: 0.32),
+                      blurRadius: 22,
+                      spreadRadius: -4,
+                      offset: const Offset(0, 12)),
+                ],
+              ),
+            ),
+          ),
         Positioned.fill(
           child: PageView.builder(
             controller: _c,
@@ -643,10 +662,12 @@ class _ModeSwitch extends StatelessWidget {
       alignment: Alignment.centerLeft,
       child: Container(
         padding: const EdgeInsets.all(2),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: border),
-        ),
+        decoration: iosGlass && !dark
+            ? BoxDecoration(color: theme.colorScheme.surface, borderRadius: BorderRadius.circular(999), boxShadow: kIosControlShadow)
+            : BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: border),
+              ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [seg('Real', false), seg('Demo', true)]),
       ),
     );
@@ -688,7 +709,7 @@ class _TotalLine extends ConsumerWidget {
         Material(
           key: const ValueKey('home-open-account'),
           color: Theme.of(context).colorScheme.surface,
-          elevation: 2,
+          elevation: iosGlass ? 0 : 2,
           shadowColor: Colors.black.withValues(alpha: 0.35),
           borderRadius: BorderRadius.circular(10),
           child: InkWell(
@@ -699,7 +720,7 @@ class _TotalLine extends ConsumerWidget {
               child: Text('+ Open Account', style: TextStyle(fontSize: 13, fontWeight: appW800, color: Theme.of(context).colorScheme.primary)),
             ),
           ),
-        ),
+        ).iosShadow(RoundedRectangleBorder(borderRadius: BorderRadius.circular(10))),
       ]),
       Row(crossAxisAlignment: CrossAxisAlignment.baseline, textBaseline: TextBaseline.alphabetic, children: [
         Flexible(
@@ -899,7 +920,7 @@ class _ActionPanel extends ConsumerWidget {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 6, offset: Offset(0, 1))],
+        boxShadow: homeCardShadow,
       ),
       child: Row(children: [
         if (funding) ...[
@@ -958,7 +979,18 @@ class _RoundAction extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 2),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            Container(width: 46, height: 46, decoration: BoxDecoration(color: bg, shape: BoxShape.circle), child: Icon(icon, size: 21, color: fg)),
+            Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: bg,
+                  shape: BoxShape.circle,
+                  // iPhone: a filled button glows in its own colour; a light one gets a soft grey shadow.
+                  boxShadow: iosGlass && enabled
+                      ? (bg.computeLuminance() < 0.5 ? iosTintShadow(bg, strength: 0.38) : kIosControlShadow)
+                      : null,
+                ),
+                child: Icon(icon, size: 21, color: fg)),
             const SizedBox(height: 7),
             FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700))),
           ]),
@@ -985,7 +1017,7 @@ class _KycBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (title, sub) = _text;
-    return Material(
+    final banner = Material(
       color: kNavy,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
@@ -1006,12 +1038,26 @@ class _KycBanner extends StatelessWidget {
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              decoration: BoxDecoration(color: _kGold, borderRadius: BorderRadius.circular(10)),
+              decoration: BoxDecoration(
+                  color: _kGold, borderRadius: BorderRadius.circular(10), boxShadow: iosGlass ? iosTintShadow(_kGold, strength: 0.45, blur: 8, y: 3) : null),
               child: Text('Verify', style: TextStyle(color: Color(0xFF1F1300), fontWeight: appW800, fontSize: 13)),
             ),
           ]),
         ),
       ),
     );
+    if (!iosGlass) return banner;
+    // iPhone: the navy strip glows softly in its own colour.
+    return DecoratedBox(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), boxShadow: iosTintShadow(kNavy, strength: 0.28, blur: 18, y: 8)),
+      child: banner,
+    );
   }
+}
+
+extension on Widget {
+  /// iPhone: wraps a control in the soft iOS shadow of [shape]; elsewhere returns it unchanged.
+  Widget iosShadow(ShapeBorder shape) => iosGlass
+      ? DecoratedBox(decoration: ShapeDecoration(shape: shape, shadows: kIosControlShadow), child: this)
+      : this;
 }

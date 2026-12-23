@@ -1,6 +1,7 @@
 import 'symbol_icon.dart';
 import 'package:btrader_core/btrader_core.dart';
 import 'package:flutter/material.dart';
+import 'ios_glass.dart' show homeCardShadow;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../crm/crm.dart';
@@ -160,7 +161,7 @@ class _MoverCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(18),
-        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 6, offset: Offset(0, 1))],
+        boxShadow: homeCardShadow,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Row(children: [

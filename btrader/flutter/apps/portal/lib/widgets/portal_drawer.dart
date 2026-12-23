@@ -383,27 +383,17 @@ class _IosMenu extends ConsumerWidget {
     ];
 
     return Drawer(
-      width: math.min(w * 0.88, 400),
+      width: math.min(w * 0.82, 380),
       backgroundColor: p.bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(28))),
       child: SafeArea(
         bottom: false,
         child: Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 14, 12),
+            padding: const EdgeInsets.fromLTRB(20, 14, 14, 14),
             child: Row(children: [
+              // No close button: a tap anywhere on the dimmed screen beside the menu closes it.
               Expanded(child: Text('Menu', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: p.ink))),
-              Material(
-                color: p.card,
-                shape: const CircleBorder(),
-                elevation: 1.5,
-                shadowColor: Colors.black26,
-                child: InkWell(
-                  customBorder: const CircleBorder(),
-                  onTap: () => Navigator.of(context).pop(),
-                  child: SizedBox(width: 44, height: 44, child: Icon(Icons.close_rounded, size: 21, color: p.ink, semanticLabel: 'Close menu')),
-                ),
-              ),
             ]),
           ),
           Expanded(

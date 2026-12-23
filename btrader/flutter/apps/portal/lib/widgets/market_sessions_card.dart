@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'ios_glass.dart' show homeCardShadow;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../state/market_info.dart';
@@ -127,7 +128,7 @@ class _MarketSessionsCardState extends ConsumerState<MarketSessionsCard> {
       decoration: BoxDecoration(
         color: theme.colorScheme.surface,
         borderRadius: BorderRadius.circular(20),
-        boxShadow: const [BoxShadow(color: Color(0x0D000000), blurRadius: 6, offset: Offset(0, 1))],
+        boxShadow: homeCardShadow,
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [

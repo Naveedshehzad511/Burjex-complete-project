@@ -16,6 +16,25 @@ import 'package:btrader_core/btrader_core.dart';
 /// Tests switch it with `debugDefaultTargetPlatformOverride`.
 bool get iosGlass => appIsIos;
 
+/// Home's white cards on iPhone: the soft, two-layer iOS shadow (a wide light glow plus a tight contact
+/// shadow). Android and the website keep the faint single shadow they had.
+List<BoxShadow> get homeCardShadow => iosGlass
+    ? const [
+        BoxShadow(color: Color(0x12000000), blurRadius: 18, offset: Offset(0, 6)),
+        BoxShadow(color: Color(0x0A000000), blurRadius: 3, offset: Offset(0, 1)),
+      ]
+    : const [BoxShadow(color: Color(0x0D000000), blurRadius: 6, offset: Offset(0, 1))];
+
+/// iOS shadow for a small round / pill control (header buttons, Real / Demo switch, "+ Open Account").
+const List<BoxShadow> kIosControlShadow = [
+  BoxShadow(color: Color(0x14000000), blurRadius: 10, offset: Offset(0, 3)),
+  BoxShadow(color: Color(0x0A000000), blurRadius: 2, offset: Offset(0, 0.5)),
+];
+
+/// A coloured iOS shadow under a filled [c] button or card: the colour glows softly beneath it.
+List<BoxShadow> iosTintShadow(Color c, {double strength = 0.35, double blur = 12, double y = 5}) =>
+    [BoxShadow(color: c.withValues(alpha: strength), blurRadius: blur, offset: Offset(0, y))];
+
 /// iPhone wording: [ios] is MT5's term / capitalisation, shown on iPhone only; Android and the website keep [other].
 String iosText(String ios, String other) => iosGlass ? ios : other;
 
