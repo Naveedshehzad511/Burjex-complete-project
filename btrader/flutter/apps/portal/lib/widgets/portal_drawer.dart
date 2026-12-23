@@ -271,10 +271,10 @@ class _IosMenu extends ConsumerWidget {
     final w = MediaQuery.sizeOf(context).width;
 
     Widget tile(IconData icon, Color color) => Container(
-          width: 30,
-          height: 30,
-          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
-          child: Icon(icon, size: 18, color: Colors.white),
+          width: 27,
+          height: 27,
+          decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(7)),
+          child: Icon(icon, size: 16, color: Colors.white),
         );
 
     Widget row(IconData icon, Color color, String label, VoidCallback onTap, {Key? key, String? subtitle}) => InkWell(
@@ -283,50 +283,54 @@ class _IosMenu extends ConsumerWidget {
           highlightColor: p.pressed,
           splashColor: Colors.transparent,
           child: ConstrainedBox(
-            constraints: BoxConstraints(minHeight: subtitle == null ? 50 : 60),
+            constraints: BoxConstraints(minHeight: subtitle == null ? 44 : 54),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(14, 6, 12, 6),
+              padding: const EdgeInsets.fromLTRB(12, 5, 10, 5),
               child: Row(children: [
                 tile(icon, color),
-                const SizedBox(width: 14),
+                const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 17, height: 1.2, fontWeight: FontWeight.w500, color: p.ink)),
+                    Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, height: 1.2, fontWeight: FontWeight.w500, color: p.ink)),
                     if (subtitle != null)
-                      Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: p.grey)),
+                      Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: p.grey)),
                   ]),
                 ),
-                Icon(Icons.chevron_right_rounded, size: 22, color: p.grey.withValues(alpha: 0.6)),
+                Icon(Icons.chevron_right_rounded, size: 19, color: p.grey.withValues(alpha: 0.6)),
               ]),
             ),
           ),
         );
 
     Widget card(List<Widget> rows) => Container(
-          margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+          margin: const EdgeInsets.fromLTRB(12, 0, 12, 14),
           decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(22)),
           clipBehavior: Clip.antiAlias,
           child: Column(children: [
             for (var i = 0; i < rows.length; i++) ...[
-              if (i > 0) Padding(padding: const EdgeInsets.only(left: 58), child: Divider(height: 0.5, thickness: 0.5, color: p.sep)),
+              if (i > 0) Padding(padding: const EdgeInsets.only(left: 51), child: Divider(height: 0.5, thickness: 0.5, color: p.sep)),
               rows[i],
             ],
           ]),
         );
 
     Widget header(String t) => Padding(
-          padding: const EdgeInsets.fromLTRB(34, 0, 20, 7),
-          child: Text(t.toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: p.grey)),
+          padding: const EdgeInsets.fromLTRB(26, 0, 16, 6),
+          child: Text(t.toUpperCase(), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: p.grey)),
         );
 
     final full = profile == null ? '' : '${profile.firstName} ${profile.lastName}'.trim();
-    final name = profile == null ? '' : (full.isNotEmpty ? full : (profile.name.contains('@') ? '' : profile.name));
+    // Offline before the profile has loaded: the dashboard's saved name keeps the card filled.
+    final dashName = ref.watch(crmDashboardProvider).valueOrNull?.userName ?? '';
+    var name = profile == null ? '' : (full.isNotEmpty ? full : (profile.name.contains('@') ? '' : profile.name));
+    if (name.isEmpty && !dashName.contains('@')) name = dashName.trim();
+    // Not loaded yet (offline, first start): a person glyph, never a "?".
     final initials = name.trim().isEmpty
-        ? '?'
+        ? ''
         : name.trim().split(RegExp(r'\s+')).take(2).map((e) => e.isEmpty ? '' : e[0].toUpperCase()).join();
 
     final profileCard = Container(
-      margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+      margin: const EdgeInsets.fromLTRB(12, 0, 12, 14),
       decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(22)),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -335,21 +339,23 @@ class _IosMenu extends ConsumerWidget {
         highlightColor: p.pressed,
         splashColor: Colors.transparent,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
+          padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
           child: Row(children: [
             Container(
-              width: 56,
-              height: 56,
+              width: 46,
+              height: 46,
               alignment: Alignment.center,
               decoration: const BoxDecoration(shape: BoxShape.circle, gradient: LinearGradient(colors: [Color(0xFF3478F6), Color(0xFF8B5CF6)], begin: Alignment.topLeft, end: Alignment.bottomRight)),
-              child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w700)),
+              child: initials.isEmpty
+                  ? const Icon(Icons.person_rounded, color: Colors.white, size: 26)
+                  : Text(initials, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700)),
             ),
-            const SizedBox(width: 14),
+            const SizedBox(width: 12),
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(name.isEmpty ? 'My Profile' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.ink)),
+                Text(name.isEmpty ? 'My Profile' : name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: p.ink)),
                 if (profile != null && profile.email.isNotEmpty)
-                  Text(profile.email, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: p.grey)),
+                  Text(profile.email, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: p.grey)),
                 if (profile != null) ...[
                   const SizedBox(height: 5),
                   Container(
@@ -365,7 +371,7 @@ class _IosMenu extends ConsumerWidget {
                 ],
               ]),
             ),
-            Icon(Icons.chevron_right_rounded, size: 22, color: p.grey.withValues(alpha: 0.6)),
+            Icon(Icons.chevron_right_rounded, size: 19, color: p.grey.withValues(alpha: 0.6)),
           ]),
         ),
       ),
@@ -383,21 +389,15 @@ class _IosMenu extends ConsumerWidget {
     ];
 
     return Drawer(
-      width: math.min(w * 0.82, 380),
+      width: math.min(w * 0.72, 320),
       backgroundColor: p.bg,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(right: Radius.circular(28))),
       child: SafeArea(
         bottom: false,
         child: Column(children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 14, 14),
-            child: Row(children: [
-              // No close button: a tap anywhere on the dimmed screen beside the menu closes it.
-              Expanded(child: Text('Menu', style: TextStyle(fontSize: 30, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: p.ink))),
-            ]),
-          ),
           Expanded(
-            child: ListView(padding: EdgeInsets.only(bottom: 20 + MediaQuery.paddingOf(context).bottom), children: [
+            // No title and no close button: a tap on the dimmed screen beside the menu, or a swipe, closes it.
+            child: ListView(padding: EdgeInsets.only(top: 12, bottom: 20 + MediaQuery.paddingOf(context).bottom), children: [
               profileCard,
               card([
                 row(Icons.home_rounded, _blue, 'Dashboard', () => Navigator.of(context).pop()),
@@ -434,7 +434,7 @@ class _IosMenu extends ConsumerWidget {
               ]),
               card([row(Icons.headset_mic_rounded, const Color(0xFF34C759), 'Need Help?', () => go('/support'), subtitle: 'Live chat and support tickets')]),
               Container(
-                margin: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                margin: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(22)),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -448,7 +448,7 @@ class _IosMenu extends ConsumerWidget {
                     await ref.read(crmSessionProvider.notifier).logout();
                   },
                   child: const SizedBox(
-                      height: 52, child: Center(child: Text('Log Out', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: kIosSystemRed)))),
+                      height: 46, child: Center(child: Text('Log Out', style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: kIosSystemRed)))),
                 ),
               ),
               const Center(child: AppVersionText()),

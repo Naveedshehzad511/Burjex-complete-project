@@ -220,7 +220,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     ]);
                   }),
                 ),
-                iconBtn(Icons.person_outline, () => context.push('/profile'), 'Profile'),
+                // iPhone: the profile is at the top of the side menu, so Home shows only the menu button.
+                if (!iosGlass) iconBtn(Icons.person_outline, () => context.push('/profile'), 'Profile'),
                 iconBtn(Icons.menu, () => _scaffold.currentState?.openDrawer(), 'Menu'),
               ]),
               const SizedBox(height: 14),
