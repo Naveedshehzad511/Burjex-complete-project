@@ -25,6 +25,8 @@ Future<void> showTrailingStopSheet(BuildContext context, Position p, {required i
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
+    // iPhone: iOS grouped grey behind the white card.
+    backgroundColor: iosGlass ? (Theme.of(context).brightness == Brightness.light ? const Color(0xFFF2F2F7) : Colors.black) : null,
     builder: (_) => Padding(
       padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
       child: TrailingStopSheet(position: p, digits: digits, onSaved: onSaved),
@@ -152,8 +154,136 @@ class _TrailingStopSheetState extends ConsumerState<TrailingStopSheet> {
     ]);
   }
 
+  /// iPhone: an iOS grouped card, each setting a row with an iOS switch and, when on, its points underneath;
+  /// a rounded blue Save. Same keys, checks and request as the plain sheet.
+  Widget _iosBuild(BuildContext context) {
+    final p = widget.position;
+    final light = Theme.of(context).brightness == Brightness.light;
+    final card = light ? Colors.white : const Color(0xFF1C1C1E);
+    final ink = light ? Colors.black : Colors.white;
+    final grey = light ? const Color(0xFF8A8A8E) : const Color(0xFF98989F);
+    final sep = light ? const Color(0xFFE5E5EA) : const Color(0xFF38383A);
+    const blue = Color(0xFF007AFF), green = Color(0xFF34C759);
+    const tab = [FontFeature.tabularFigures()];
+
+    Widget setting({
+      required Key switchKey,
+      required Key fieldKey,
+      required String title,
+      required String help,
+      required bool on,
+      required ValueChanged<bool> onChanged,
+      required TextEditingController ctl,
+    }) =>
+        Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 11, 12, 11),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title, style: TextStyle(fontSize: 16, color: ink, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 2),
+                  Text(help, style: TextStyle(fontSize: 12.5, color: grey, height: 1.25)),
+                ]),
+              ),
+              const SizedBox(width: 10),
+              Switch.adaptive(key: switchKey, value: on, activeTrackColor: green, onChanged: _busy ? null : onChanged),
+            ]),
+          ),
+          if (on) ...[
+            Divider(height: 0.5, thickness: 0.5, color: sep, indent: 16),
+            SizedBox(
+              height: 46,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: Row(children: [
+                  Text('Points', style: TextStyle(fontSize: 16, color: ink)),
+                  const Spacer(),
+                  Text(_asPrice(_pts(ctl)), style: TextStyle(fontSize: 14, color: grey, fontFeatures: tab)),
+                  const SizedBox(width: 10),
+                  SizedBox(
+                    width: 84,
+                    child: TextField(
+                      key: fieldKey,
+                      controller: ctl,
+                      textAlign: TextAlign.right,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      style: const TextStyle(fontSize: 16, color: blue, fontWeight: FontWeight.w500, fontFeatures: tab),
+                      decoration: const InputDecoration(isDense: true, border: InputBorder.none, filled: false, contentPadding: EdgeInsets.zero),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ],
+        ]);
+
+    return SafeArea(
+      child: Padding(
+        key: const Key('trailing-sheet'),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Center(child: Text('Trailing Stop / Breakeven', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: ink))),
+          const SizedBox(height: 3),
+          Center(
+            child: Text(
+                '${p.side == 'BUY' ? 'buy' : 'sell'} ${p.volume.toStringAsFixed(2)} at ${p.openPrice.toStringAsFixed(widget.digits)}'
+                '${p.slPrice == null ? '' : '  ·  SL ${p.slPrice!.toStringAsFixed(widget.digits)}'}',
+                style: TextStyle(fontSize: 13, color: grey, fontFeatures: tab)),
+          ),
+          const SizedBox(height: 14),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: ColoredBox(
+              color: card,
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                setting(
+                  switchKey: const Key('trailing-switch'),
+                  fieldKey: const Key('trailing-points'),
+                  title: 'Trailing Stop',
+                  help: 'When the position is this many points in profit, the Stop Loss follows the price at this distance.',
+                  on: _trail,
+                  onChanged: (v) => setState(() => _trail = v),
+                  ctl: _trailPts,
+                ),
+                Divider(height: 0.5, thickness: 0.5, color: sep, indent: 16),
+                setting(
+                  switchKey: const Key('breakeven-switch'),
+                  fieldKey: const Key('breakeven-points'),
+                  title: 'Breakeven',
+                  help: 'When the position is this many points in profit, the Stop Loss moves to the open price.',
+                  on: _be,
+                  onChanged: (v) => setState(() => _be = v),
+                  ctl: _bePts,
+                ),
+              ]),
+            ),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 10),
+            Text(_error!, key: const Key('trailing-error'), textAlign: TextAlign.center, style: const TextStyle(fontSize: 13.5, color: kIosSystemRed)),
+          ],
+          const SizedBox(height: 16),
+          SizedBox(
+            height: 50,
+            child: FilledButton(
+              key: const Key('trailing-save'),
+              onPressed: _busy ? null : _save,
+              style: FilledButton.styleFrom(backgroundColor: blue, shape: const StadiumBorder()),
+              child: _busy
+                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('Save', style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w600, color: Colors.white)),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (iosGlass) return _iosBuild(context);
     final p = widget.position;
     final faint = Theme.of(context).hintColor;
     return SafeArea(
@@ -196,12 +326,6 @@ class _TrailingStopSheetState extends ConsumerState<TrailingStopSheet> {
             child: _busy
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : const Text('Save'),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'Runs on the server, also with the app closed. It only ever moves the stop loss in your favour. '
-            'Break-even is the open price: commission and swap are not included.',
-            style: TextStyle(fontSize: 11, color: faint),
           ),
         ]),
       ),

@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:btrader_core/btrader_core.dart';
 
@@ -154,25 +155,42 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
       double vol = double.parse((p.volume / 2).clamp(minLot, maxV).toStringAsFixed(2));
       final ctrl = TextEditingController(text: vol.toStringAsFixed(2));
       final display = ref.read(symbolNameProvider)(p.symbol);
+      double? picked = 0.5; // the sheet opens at half the volume
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
         showDragHandle: true,
         builder: (ctx) => StatefulBuilder(builder: (ctx, setSheet) {
           void setVol(double v) {
+            picked = null;
             vol = double.parse(v.clamp(minLot, maxV).toStringAsFixed(2));
             ctrl.text = vol.toStringAsFixed(2);
             ctrl.selection = TextSelection.collapsed(offset: ctrl.text.length);
             setSheet(() {});
           }
 
-          Widget frac(String label, double f) => Expanded(
-                child: OutlinedButton(
-                  onPressed: () => setVol(double.parse((maxV * f).toStringAsFixed(2))),
-                  style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(vertical: 8)),
-                  child: Text(label),
+          // The chosen 25% / 50% / 75% / Max turns green, so the tap is seen; − / + or typing clears it.
+          Widget frac(String label, double f) {
+            final on = picked == f;
+            const green = Color(0xFF34C759); // Apple's system green
+            return Expanded(
+              child: OutlinedButton(
+                key: ValueKey('partial-$label'),
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  setVol(double.parse((maxV * f).toStringAsFixed(2)));
+                  setSheet(() => picked = f);
+                },
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  backgroundColor: on ? green : null,
+                  foregroundColor: on ? Colors.white : null,
+                  side: on ? const BorderSide(color: green) : null,
                 ),
-              );
+                child: Text(label),
+              ),
+            );
+          }
 
           return Padding(
             padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(ctx).viewInsets.bottom),
@@ -196,6 +214,7 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
                     onChanged: (v) {
                       final d = double.tryParse(v);
                       if (d != null) vol = d;
+                      if (picked != null) setSheet(() => picked = null);
                     },
                     onEditingComplete: () {
                       setVol(vol);
