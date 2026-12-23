@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../state/start_route.dart' show isDesktopApp;
+import '../widgets/ios_glass.dart' show iosGlass, kIosControlShadow, iosTintShadow;
 import '../widgets/landing_hero.dart';
 import '../widgets/social_brand_icons.dart';
 
@@ -49,6 +50,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
   /// Full-width landing button. Secondary buttons are flat light grey; the primary one is yellow.
   Widget _btn(String label, VoidCallback onTap, {Color bg = _kBtnGrey, Color fg = _kInk, Widget? leading, Color? border}) {
+    if (iosGlass) return _iosBtn(label, onTap, bg: bg, fg: fg, leading: leading);
     return SizedBox(
       height: 50,
       width: double.infinity,
@@ -70,6 +72,37 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
             Text(label, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
           ],
         ),
+      ),
+    );
+  }
+
+  /// iPhone: a rounded iOS button with a soft shadow. Light buttons turn white (on the white page the shadow
+  /// shows their edge); a coloured one glows softly in its own colour.
+  Widget _iosBtn(String label, VoidCallback onTap, {required Color bg, required Color fg, Widget? leading}) {
+    final light = bg == _kBtnGrey;
+    final fill = light ? Colors.white : bg;
+    return Container(
+      height: 52,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: light ? kIosControlShadow : iosTintShadow(bg, strength: 0.32, blur: 16, y: 6),
+      ),
+      child: FilledButton(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: fill,
+          foregroundColor: fg,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+            side: light ? const BorderSide(color: Color(0x14000000), width: 0.5) : BorderSide.none,
+          ),
+        ),
+        child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+          if (leading != null) ...[leading, const SizedBox(width: 10)],
+          Text(label, style: const TextStyle(fontFamily: kAppFontFamily, fontSize: 17, fontWeight: FontWeight.w600)),
+        ]),
       ),
     );
   }
@@ -192,12 +225,30 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 8, 4, 0),
                       child: Row(children: [
                         const Expanded(child: Align(alignment: Alignment.centerLeft, child: LandingBrand(color: _kPrimary))),
-                        IconButton(
-                          key: const ValueKey('landing-help'),
-                          tooltip: 'Help',
-                          onPressed: _showHelp,
-                          icon: const Icon(Icons.help_outline, color: _kInk, size: 24),
-                        ),
+                        if (iosGlass)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 12),
+                            child: DecoratedBox(
+                              decoration: const BoxDecoration(shape: BoxShape.circle, boxShadow: kIosControlShadow),
+                              child: Material(
+                                color: Colors.white,
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  key: const ValueKey('landing-help'),
+                                  customBorder: const CircleBorder(),
+                                  onTap: _showHelp,
+                                  child: const SizedBox(width: 40, height: 40, child: Icon(Icons.question_mark_rounded, color: _kInk, size: 20, semanticLabel: 'Help')),
+                                ),
+                              ),
+                            ),
+                          )
+                        else
+                          IconButton(
+                            key: const ValueKey('landing-help'),
+                            tooltip: 'Help',
+                            onPressed: _showHelp,
+                            icon: const Icon(Icons.help_outline, color: _kInk, size: 24),
+                          ),
                       ]),
                     ),
                   ),

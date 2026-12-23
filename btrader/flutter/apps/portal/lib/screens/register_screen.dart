@@ -10,6 +10,8 @@ import '../pending_signup.dart';
 import '../security/geo_gate.dart';
 import 'signup_countries.dart';
 import '../widgets/password_field.dart';
+import '../widgets/ios_glass.dart' show iosGlass;
+import '../widgets/ios_indicators.dart' show IosPageHeader;
 
 const _navy = Color(0xFF002D58);
 
@@ -164,7 +166,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
   }
 
   // Same light, filled field style as the Login page.
-  InputDecoration _dec(String label) => authField(label);
+  InputDecoration _dec(String label) => authField(label, ios: true);
 
   @override
   Widget build(BuildContext context) {
@@ -183,20 +185,24 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
     return Theme(
       data: light,
       child: Scaffold(
-      backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        foregroundColor: _navy,
-        elevation: 0,
-        title: const Text('Register'),
-      ),
+      // iPhone: the iOS grey page with a round back button; elsewhere the white page as before.
+      backgroundColor: iosGlass ? const Color(0xFFF2F2F7) : Colors.white,
+      appBar: iosGlass
+          ? IosPageHeader(title: 'Create Account', onBack: () => context.canPop() ? context.pop() : context.go('/')) as PreferredSizeWidget
+          : AppBar(
+              backgroundColor: Colors.white,
+              foregroundColor: _navy,
+              elevation: 0,
+              title: const Text('Register'),
+            ),
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 420),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+              padding: EdgeInsets.fromLTRB(iosGlass ? 20 : 24, 8, iosGlass ? 20 : 24, 24),
               children: [
+                if (iosGlass) const AuthIosSection('Your details'),
                 TextField(controller: _first, textCapitalization: TextCapitalization.words, decoration: _dec('First name *')),
                 const SizedBox(height: 10),
                 TextField(controller: _last, textCapitalization: TextCapitalization.words, decoration: _dec('Last name *')),
@@ -206,7 +212,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                 InkWell(
                   onTap: _pickCountry,
                   child: InputDecorator(
-                    decoration: authField('Country *').copyWith(suffixIcon: const Icon(Icons.arrow_drop_down, color: Color(0xFF6B7280))),
+                    decoration: authField('Country *', ios: true).copyWith(suffixIcon: const Icon(Icons.arrow_drop_down, color: Color(0xFF6B7280))),
                     child: Text(
                       countryLabel,
                       // A fixed grey placeholder: readable on this always-white page whatever the app theme is.
@@ -219,7 +225,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   SizedBox(
                     width: 78,
                     child: InputDecorator(
-                      decoration: authField(' '),
+                      decoration: authField(' ', ios: true),
                       child: Text(_country == null ? '+—' : '+${_country!.dial}', textAlign: TextAlign.center),
                     ),
                   ),
@@ -232,11 +238,11 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                     ),
                   ),
                 ]),
-                const SizedBox(height: 10),
+                if (iosGlass) const AuthIosSection('Password') else const SizedBox(height: 10),
                 PasswordField(controller: _pass, decoration: _dec('Password *')),
                 const SizedBox(height: 10),
                 PasswordField(controller: _confirm, decoration: _dec('Confirm password *')),
-                const SizedBox(height: 10),
+                if (iosGlass) const AuthIosSection('Partner') else const SizedBox(height: 10),
                 TextField(
                   controller: _refCode,
                   textCapitalization: TextCapitalization.characters,
@@ -244,6 +250,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   onChanged: _onRefChanged,
                   decoration: authField(
                     'Partner Code (optional)',
+                    ios: true,
                     suffix: switch (_refCheck) {
                       _RefCheck.checking => const Padding(padding: EdgeInsets.all(14), child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))),
                       _RefCheck.valid => const Icon(Icons.check_circle, color: Color(0xFF0B7A4B)),
@@ -267,14 +274,15 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                   height: 52,
                   child: FilledButton(
                     onPressed: _busy ? null : _submit,
-                    style: FilledButton.styleFrom(backgroundColor: _navy),
+                    style: iosGlass ? authIosButton() : FilledButton.styleFrom(backgroundColor: _navy),
                     child: Text(_busy ? 'Creating…' : 'Create Account'),
                   ),
                 ),
-                TextButton(
-                  onPressed: () => context.go('/'),
-                  child: const Text('Back'),
-                ),
+                if (!iosGlass) // iPhone: the round back button in the header
+                  TextButton(
+                    onPressed: () => context.go('/'),
+                    child: const Text('Back'),
+                  ),
               ],
             ),
           ),

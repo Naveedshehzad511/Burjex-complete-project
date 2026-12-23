@@ -62,21 +62,25 @@ ButtonStyle authIosButton() => iosGlass
 
 /// The round coloured badge, big title and grey line at the top of an iOS-style [AuthPage].
 class AuthIosHero extends StatelessWidget {
-  const AuthIosHero({super.key, required this.icon, required this.title, required this.subtitle, this.color = const Color(0xFF007AFF)});
-  final IconData icon;
+  const AuthIosHero({super.key, this.icon, required this.title, required this.subtitle, this.color = const Color(0xFF007AFF), this.badge});
+  final IconData? icon;
   final String title, subtitle;
   final Color color;
+
+  /// Replaces the coloured icon tile (e.g. the brand mark on a white tile).
+  final Widget? badge;
   @override
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.fromLTRB(4, 8, 4, 22),
         child: Column(children: [
-          Container(
-            width: 68,
-            height: 68,
-            decoration: BoxDecoration(
-                color: color, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: color.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 7))]),
-            child: Icon(icon, color: Colors.white, size: 34),
-          ),
+          badge ??
+              Container(
+                width: 68,
+                height: 68,
+                decoration: BoxDecoration(
+                    color: color, borderRadius: BorderRadius.circular(20), boxShadow: [BoxShadow(color: color.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 7))]),
+                child: Icon(icon, color: Colors.white, size: 34),
+              ),
           const SizedBox(height: 16),
           Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: Colors.black)),
           const SizedBox(height: 6),
@@ -172,4 +176,35 @@ class AuthPage extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The brand mark on a white rounded tile with a soft iOS shadow (top of the iOS sign-in pages).
+class AuthIosBrandTile extends StatelessWidget {
+  const AuthIosBrandTile({super.key});
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 76,
+        height: 76,
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: const [
+            BoxShadow(color: Color(0x1A000000), blurRadius: 20, offset: Offset(0, 8)),
+            BoxShadow(color: Color(0x0D000000), blurRadius: 3, offset: Offset(0, 1)),
+          ],
+        ),
+        child: Image.asset('assets/branding/logo_mark.png', errorBuilder: (_, __, ___) => const Icon(Icons.show_chart_rounded, color: authNavy, size: 36)),
+      );
+}
+
+/// Grey upper-case section header on an iOS-style form.
+class AuthIosSection extends StatelessWidget {
+  const AuthIosSection(this.text, {super.key});
+  final String text;
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(14, 18, 14, 8),
+        child: Text(text.toUpperCase(), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: Color(0xFF8A8A8E))),
+      );
 }

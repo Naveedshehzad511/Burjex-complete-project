@@ -6,6 +6,7 @@ import 'package:btrader_core/btrader_core.dart';
 import '../crm/crm.dart';
 import '../security/geo_gate.dart';
 import '../widgets/auth_page.dart';
+import '../widgets/ios_glass.dart' show iosGlass;
 
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
@@ -50,8 +51,12 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return AuthPage(
+      iosStyle: true,
       onBack: () => context.canPop() ? context.pop() : context.go('/'),
       children: [
+        if (iosGlass)
+          const AuthIosHero(badge: AuthIosBrandTile(), title: 'Welcome to Burjex Prime', subtitle: 'Sign in to your client account')
+        else ...[
         const Text(
           'Welcome to Burjex Prime',
           style: TextStyle(
@@ -67,12 +72,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           style: TextStyle(color: Colors.grey.shade600, fontSize: 15, height: 1.4),
         ),
         const SizedBox(height: 28),
+        ],
         TextField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           autocorrect: false,
           textInputAction: TextInputAction.next,
-          decoration: authField('Email'),
+          decoration: authField('Email', ios: true),
           onSubmitted: (_) => _submit(),
         ),
         const SizedBox(height: 14),
@@ -81,6 +87,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           obscureText: _hide,
           decoration: authField(
             'Password',
+            ios: true,
             suffix: IconButton(
               onPressed: () => setState(() => _hide = !_hide),
               icon: Icon(_hide ? Icons.visibility_off_outlined : Icons.visibility_outlined),
@@ -92,7 +99,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           alignment: Alignment.centerRight,
           child: TextButton(
             onPressed: _busy ? null : () => context.push('/forgot-password'),
-            child: const Text('Forgot password?'),
+            child: Text('Forgot password?',
+                style: iosGlass ? const TextStyle(color: Color(0xFF007AFF), fontSize: 15, fontWeight: FontWeight.w600) : null),
           ),
         ),
         if (_error != null) ...[
@@ -101,8 +109,8 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
         ],
         FilledButton(
           onPressed: _busy ? null : _submit,
-          style: authPrimaryButton(),
-          child: Text(_busy ? 'Signing in…' : 'LOGIN', style: const TextStyle(fontWeight: FontWeight.w700)),
+          style: authIosButton(),
+          child: Text(_busy ? 'Signing in…' : (iosGlass ? 'Sign In' : 'LOGIN'), style: TextStyle(fontWeight: iosGlass ? FontWeight.w600 : FontWeight.w700)),
         ),
         // "Create Account" is hidden for now (registration starts from the landing page's Register):
         // const SizedBox(height: 12),
