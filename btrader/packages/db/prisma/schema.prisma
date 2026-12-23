@@ -825,8 +825,8 @@ model Account {
   marginLevel   Decimal       @default(0) @db.Decimal(28, 8)  // %
   floatingPL    Decimal       @default(0) @db.Decimal(28, 8)
 
-  marginCallLevel  Int        @default(100)   // % — warn
-  stopOutLevel     Int        @default(50)    // % — force liquidation
+  marginCallLevel  Int        @default(30)    // % — warn (margin call at 30%)
+  stopOutLevel     Int        @default(0)     // % — force liquidation: 0 = every position closed when equity reaches 0
 
   crmAccountId  String?       // CRM TradingAccount.id this maps to
   createdAt     DateTime      @default(now())
