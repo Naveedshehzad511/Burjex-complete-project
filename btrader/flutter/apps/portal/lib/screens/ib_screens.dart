@@ -11,6 +11,8 @@ import '../crm/crm.dart';
 import '../state/crypto_policy.dart';
 import '../main.dart' show kNavy;
 import '../widgets/ib_share.dart';
+import '../widgets/ios_glass.dart' show iosGlass, kIosSystemRed;
+import '../widgets/ios_indicators.dart' show IosPalette;
 import '../widgets/portal_ui.dart';
 import 'withdraw_screen.dart' show WithdrawOtpFailure, sendWithWithdrawOtp;
 import '../state/cache_for.dart';
@@ -36,17 +38,30 @@ String _money(dynamic v) {
   return n.toStringAsFixed(2);
 }
 
-Widget _sectionTitle(String t) => Padding(
-      padding: const EdgeInsets.fromLTRB(2, 18, 2, 8),
-      child: Text(t, style: TextStyle(fontSize: 16, fontWeight: appW800)),
-    );
+Widget _sectionTitle(String t) => iosGlass
+    ? Builder(
+        builder: (context) => Padding(
+          padding: const EdgeInsets.fromLTRB(18, 20, 18, 8),
+          child: Text(t.toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: IosPalette(context).grey)),
+        ),
+      )
+    : Padding(
+        padding: const EdgeInsets.fromLTRB(2, 18, 2, 8),
+        child: Text(t, style: TextStyle(fontSize: 16, fontWeight: appW800)),
+      );
 
 Widget _statTile(BuildContext context, String label, String value, {Color? valueColor, String? path, String keyPrefix = 'ib-stat-'}) {
-  final tile = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    Text(label, style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor, fontWeight: FontWeight.w600)),
-    const SizedBox(height: 3),
-    Text(value, style: TextStyle(fontSize: 15, fontWeight: appW800, color: valueColor)),
-  ]);
+  final tile = iosGlass
+      ? Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: TextStyle(fontSize: 13, color: IosPalette(context).grey, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text(value, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: valueColor ?? IosPalette(context).ink)),
+        ])
+      : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(label, style: TextStyle(fontSize: 11.5, color: Theme.of(context).hintColor, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 3),
+          Text(value, style: TextStyle(fontSize: 15, fontWeight: appW800, color: valueColor)),
+        ]);
   // A tile with a [path] opens its detailed list (the menu no longer repeats it).
   return Expanded(
     child: path == null
@@ -124,15 +139,13 @@ class IbDashboardScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final dash = ref.watch(_ibDashboardProvider);
     return PortalPage(
+      iosStyle: true,
       title: 'IB Dashboard',
       actions: [
-        IconButton(
-          onPressed: () {
-            refreshIbState(ref);
-            ref.invalidate(_ibProgressProvider);
-          },
-          icon: const Icon(Icons.refresh),
-        ),
+        portalAction(Icons.refresh_rounded, () {
+          refreshIbState(ref);
+          ref.invalidate(_ibProgressProvider);
+        }, tooltip: 'Refresh'),
       ],
       child: dash.when(
         loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
@@ -148,7 +161,7 @@ class IbDashboardScreen extends ConsumerWidget {
                     Text(d['pending_application'] == true ? 'Your IB application is under review' : 'You are not an Introducing Broker yet',
                         textAlign: TextAlign.center, style: TextStyle(fontSize: 18, fontWeight: appW800)),
                     const SizedBox(height: 18),
-                    FilledButton(onPressed: () => context.go('/ib/apply'), style: navyButton(), child: Text(d['pending_application'] == true ? 'View application' : 'Apply to become an IB')),
+                    FilledButton(onPressed: () => context.go('/ib/apply'), style: iosPageButton(), child: Text(d['pending_application'] == true ? 'View application' : 'Apply to become an IB')),
                   ]),
                 ),
               )
@@ -158,7 +171,7 @@ class IbDashboardScreen extends ConsumerWidget {
             ref.invalidate(_ibProgressProvider);
             await ref.read(_ibDashboardProvider.future);
           },
-          child: ListView(
+          child: iosGlass ? _IbDashboardIos(d: d) : ListView(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
             children: [
@@ -281,15 +294,20 @@ class _IbWalletCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF071A33), kNavy, Color(0xFF0B3F73)]),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [BoxShadow(color: Color(0x33002D58), blurRadius: 24, offset: Offset(0, 10))],
+        gradient: iosGlass
+            ? const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF5B21B6), Color(0xFF8B5CF6), Color(0xFFB07CF7)])
+            : const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF071A33), kNavy, Color(0xFF0B3F73)]),
+        borderRadius: BorderRadius.circular(iosGlass ? 28 : 22),
+        boxShadow: iosGlass
+            ? const [BoxShadow(color: Color(0x4D8B5CF6), blurRadius: 28, offset: Offset(0, 12))]
+            : const [BoxShadow(color: Color(0x33002D58), blurRadius: 24, offset: Offset(0, 10))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text('IB WALLET AVAILABLE', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1)),
         const SizedBox(height: 6),
         Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(_money(d['ib_wallet_available']), style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: appW800, height: 1.1)),
+          Text(_money(d['ib_wallet_available']),
+              style: TextStyle(color: Colors.white, fontSize: iosGlass ? 38 : 34, fontWeight: iosGlass ? FontWeight.w700 : appW800, letterSpacing: iosGlass ? -1 : 0, height: 1.1)),
           const SizedBox(width: 8),
           Padding(padding: const EdgeInsets.only(bottom: 5), child: Text('USD', style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 14))),
         ]),
@@ -333,6 +351,167 @@ class _IbWalletCard extends StatelessWidget {
   }
 }
 
+/// The IB dashboard on iPhone / iPad: the wallet card, a This Month / Lifetime switch over white stat tiles,
+/// team figures, level progress and the IB pages as grouped rows with coloured icon tiles. Same data and the
+/// same rules ([hideFunding]) as the dashboard drawn elsewhere.
+class _IbDashboardIos extends StatefulWidget {
+  const _IbDashboardIos({required this.d});
+  final Map<String, dynamic> d;
+  @override
+  State<_IbDashboardIos> createState() => _IbDashboardIosState();
+}
+
+class _IbDashboardIosState extends State<_IbDashboardIos> {
+  bool _lifetime = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.d;
+    final p = IosPalette(context);
+    Widget tile(String label, String value, {Color? color, String? path, Key? key}) {
+      final body = Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
+        decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(22)),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.grey))),
+            if (path != null) Icon(Icons.chevron_right_rounded, size: 18, color: p.grey.withValues(alpha: 0.6)),
+          ]),
+          const SizedBox(height: 6),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value, style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: color ?? p.ink)),
+          ),
+        ]),
+      );
+      return Expanded(
+        child: path == null
+            ? body
+            : GestureDetector(key: key, behavior: HitTestBehavior.opaque, onTap: () => context.push(path), child: body),
+      );
+    }
+
+    Widget pair(Widget a, Widget b) => Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: IntrinsicHeight(child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [a, const SizedBox(width: 12), b])),
+        );
+
+    const green = Color(0xFF1F9D46);
+    final month = !_lifetime;
+    final commission = month ? '${_money(d['monthly_commission'])} USD' : '${_money(d['total_commission'])} USD';
+
+    Widget seg() => Container(
+          key: const ValueKey('ib-ios-period'),
+          margin: const EdgeInsets.fromLTRB(16, 18, 16, 14),
+          padding: const EdgeInsets.all(2),
+          decoration: BoxDecoration(color: p.light ? const Color(0xFFE3E3E8) : const Color(0xFF2C2C2E), borderRadius: BorderRadius.circular(10)),
+          child: Row(children: [
+            for (final (i, label) in [(0, 'This Month'), (1, 'Lifetime')])
+              Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => setState(() => _lifetime = i == 1),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: (i == 1) == _lifetime ? p.card : Colors.transparent,
+                      borderRadius: BorderRadius.circular(8),
+                      boxShadow: (i == 1) == _lifetime ? const [BoxShadow(color: Color(0x14000000), blurRadius: 6, offset: Offset(0, 2))] : null,
+                    ),
+                    child: Text(label, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: p.ink)),
+                  ),
+                ),
+              ),
+          ]),
+        );
+
+    Widget row(IconData icon, Color color, String label, String path, {String? value}) => InkWell(
+          key: ValueKey('ib-ios-link-$path'),
+          onTap: () => context.push(path),
+          highlightColor: p.pressed,
+          splashColor: Colors.transparent,
+          child: SizedBox(
+            height: 52,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 12, 0),
+              child: Row(children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(8)),
+                  child: Icon(icon, size: 18, color: Colors.white),
+                ),
+                const SizedBox(width: 14),
+                Expanded(child: Text(label, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: p.ink))),
+                if (value != null) Text(value, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: p.grey)),
+                Icon(Icons.chevron_right_rounded, size: 22, color: p.grey.withValues(alpha: 0.6)),
+              ]),
+            ),
+          ),
+        );
+
+    final links = <Widget>[
+      row(Icons.people_alt_rounded, const Color(0xFF007AFF), 'My Clients', '/ib/clients', value: '${d['total_clients'] ?? 0}'),
+      row(Icons.payments_rounded, const Color(0xFF34C759), 'My Commission', '/ib/commission'),
+      row(Icons.account_tree_rounded, const Color(0xFFFF9500), 'IB Tree', '/ib/tree'),
+      if (!hideFunding) row(Icons.account_balance_wallet_rounded, kIosSystemRed, 'IB Withdraw', '/ib/withdraw'),
+    ];
+
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: const EdgeInsets.fromLTRB(0, 6, 0, 28),
+      children: [
+        Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _IbWalletCard(d: d)),
+        seg(),
+        if (month)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+            child: Text('${d['month_name'] ?? ''}'.toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: p.grey)),
+          ),
+        KeyedSubtree(
+          key: ValueKey(month ? 'ib-month-card' : 'ib-lifetime-card'),
+          child: Column(children: [
+            pair(
+              tile(month ? 'Commission' : 'Total commission', commission, color: month ? green : null),
+              hideFunding
+                  ? tile('Total clients', '${d['total_clients'] ?? 0}')
+                  : tile('Team net', month ? _monthMoney(d, 'team_net_month') : '${_money(d['team_net'])} USD'),
+            ),
+            if (!hideFunding)
+              pair(
+                tile('Team deposits', month ? _monthMoney(d, 'team_deposits_month') : '${_money(d['team_deposits'])} USD',
+                    color: green, path: '/ib/team-deposits', key: ValueKey('${month ? 'ib-month-' : 'ib-stat-'}/ib/team-deposits')),
+                tile('Team withdrawals', month ? _monthMoney(d, 'team_withdrawals_month') : '${_money(d['team_withdrawals'])} USD',
+                    color: kIosSystemRed, path: '/ib/team-withdrawals', key: ValueKey('${month ? 'ib-month-' : 'ib-stat-'}/ib/team-withdrawals')),
+              ),
+          ]),
+        ),
+        _sectionTitle('Team'),
+        pair(
+          tile('Live accounts', '${d['live_accounts_active'] ?? 0} / ${d['live_accounts_total'] ?? 0}'),
+          tile('Registrations', '${d['referral_registrations'] ?? 0}'),
+        ),
+        const _IbProgressSection(),
+        const SizedBox(height: 18),
+        Container(
+          margin: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(color: p.card, borderRadius: BorderRadius.circular(22)),
+          clipBehavior: Clip.antiAlias,
+          child: Column(children: [
+            for (var i = 0; i < links.length; i++) ...[
+              if (i > 0) Padding(padding: const EdgeInsets.only(left: 58), child: Divider(height: 0.5, thickness: 0.5, color: p.sep)),
+              links[i],
+            ],
+          ]),
+        ),
+      ],
+    );
+  }
+}
+
 class _QuickLink extends StatelessWidget {
   const _QuickLink({required this.icon, required this.label, required this.path});
   final IconData icon;
@@ -372,7 +551,7 @@ class _IbProgressSection extends ConsumerWidget {
         if (p['available'] != true) return const SizedBox.shrink();
         return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           _sectionTitle('Level progress'),
-          _IbProgressCard(p: p),
+          if (iosGlass) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _IbProgressCard(p: p)) else _IbProgressCard(p: p),
         ]);
       },
     );
@@ -453,8 +632,9 @@ class IbProgressScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final prog = ref.watch(_ibProgressProvider);
     return PortalPage(
+      iosStyle: true,
       title: 'IB Progress',
-      actions: [IconButton(onPressed: () => ref.invalidate(_ibProgressProvider), icon: const Icon(Icons.refresh))],
+      actions: [portalAction(Icons.refresh_rounded, () => ref.invalidate(_ibProgressProvider), tooltip: 'Refresh')],
       child: prog.when(
         loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
         error: (e, _) => ListView(padding: const EdgeInsets.all(16), children: [ErrorBox(crmMessage(e, 'Could not load your progress.'))]),
@@ -558,7 +738,7 @@ class _IbApplyScreenState extends ConsumerState<IbApplyScreen> {
           padding: const EdgeInsets.only(bottom: 14),
           child: DropdownButtonFormField<String>(
             initialValue: _answers[id] as String?,
-            decoration: portalField(context, label),
+            decoration: portalField(context, label, ios: true),
             items: [for (final c in choices) DropdownMenuItem(value: c, child: Text(c))],
             onChanged: (v) => setState(() => _answers[id] = v),
           ),
@@ -587,7 +767,7 @@ class _IbApplyScreenState extends ConsumerState<IbApplyScreen> {
           child: TextField(
             controller: _controllers[id],
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: portalField(context, label),
+            decoration: portalField(context, label, ios: true),
             onChanged: (v) => _answers[id] = v,
           ),
         );
@@ -598,7 +778,7 @@ class _IbApplyScreenState extends ConsumerState<IbApplyScreen> {
           child: TextField(
             controller: _controllers[id],
             maxLines: 4,
-            decoration: portalField(context, label),
+            decoration: portalField(context, label, ios: true),
             onChanged: (v) => _answers[id] = v,
           ),
         );
@@ -606,7 +786,7 @@ class _IbApplyScreenState extends ConsumerState<IbApplyScreen> {
         _controllers.putIfAbsent(id, () => TextEditingController());
         return Padding(
           padding: const EdgeInsets.only(bottom: 14),
-          child: TextField(controller: _controllers[id], decoration: portalField(context, label), onChanged: (v) => _answers[id] = v),
+          child: TextField(controller: _controllers[id], decoration: portalField(context, label, ios: true), onChanged: (v) => _answers[id] = v),
         );
     }
   }
@@ -620,6 +800,7 @@ class _IbApplyScreenState extends ConsumerState<IbApplyScreen> {
     if (ib == IbState.approved || (ib == IbState.pending && !_submitted)) {
       final approved = ib == IbState.approved;
       return PortalPage(
+        iosStyle: true,
         title: 'IB Application',
         child: Padding(
           padding: const EdgeInsets.all(32),
@@ -633,13 +814,14 @@ class _IbApplyScreenState extends ConsumerState<IbApplyScreen> {
                 textAlign: TextAlign.center, style: TextStyle(color: Theme.of(context).hintColor)),
             if (approved) ...[
               const SizedBox(height: 18),
-              FilledButton(onPressed: () => context.go('/ib/dashboard'), style: navyButton(), child: const Text('Open IB dashboard')),
+              FilledButton(onPressed: () => context.go('/ib/dashboard'), style: iosPageButton(), child: const Text('Open IB dashboard')),
             ],
           ]),
         ),
       );
     }
     return PortalPage(
+      iosStyle: true,
       title: 'IB Application',
       child: _submitted
           ? Padding(
@@ -669,7 +851,7 @@ class _IbApplyScreenState extends ConsumerState<IbApplyScreen> {
                   if (_error != null) ...[ErrorBox(_error!), const SizedBox(height: 10)],
                   FilledButton(
                     onPressed: _busy ? null : () => _submit(questions),
-                    style: navyButton(),
+                    style: iosPageButton(),
                     child: Text(_busy ? 'Submitting…' : 'Submit application'),
                   ),
                 ],
@@ -694,8 +876,9 @@ class IbClientsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(_ibClientsProvider);
     return PortalPage(
+      iosStyle: true,
       title: 'My Clients',
-      actions: [IconButton(onPressed: () => ref.invalidate(_ibClientsProvider), icon: const Icon(Icons.refresh))],
+      actions: [portalAction(Icons.refresh_rounded, () => ref.invalidate(_ibClientsProvider), tooltip: 'Refresh')],
       child: data.when(
         loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
         error: (e, _) => ListView(padding: const EdgeInsets.all(16), children: [ErrorBox(crmMessage(e, 'Could not load your clients.'))]),
@@ -799,8 +982,9 @@ class IbCommissionScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(_ibCommissionProvider);
     return PortalPage(
+      iosStyle: true,
       title: 'My Commission',
-      actions: [IconButton(onPressed: () => ref.invalidate(_ibCommissionProvider), icon: const Icon(Icons.refresh))],
+      actions: [portalAction(Icons.refresh_rounded, () => ref.invalidate(_ibCommissionProvider), tooltip: 'Refresh')],
       child: data.when(
         loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
         error: (e, _) => ListView(padding: const EdgeInsets.all(16), children: [ErrorBox(crmMessage(e, 'Could not load your commission history.'))]),
@@ -872,8 +1056,9 @@ class IbTreeScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(_ibTreeProvider);
     return PortalPage(
+      iosStyle: true,
       title: 'IB Tree Chart',
-      actions: [IconButton(onPressed: () => ref.invalidate(_ibTreeProvider), icon: const Icon(Icons.refresh))],
+      actions: [portalAction(Icons.refresh_rounded, () => ref.invalidate(_ibTreeProvider), tooltip: 'Refresh')],
       child: data.when(
         loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
         error: (e, _) => ListView(padding: const EdgeInsets.all(16), children: [ErrorBox(crmMessage(e, 'Could not load your referral tree.'))]),
@@ -1015,8 +1200,9 @@ class _IbWithdrawScreenState extends ConsumerState<IbWithdrawScreen> {
   Widget build(BuildContext context) {
     final data = ref.watch(_ibWithdrawProvider);
     return PortalPage(
+      iosStyle: true,
       title: 'IB Withdraw',
-      actions: [IconButton(onPressed: () => ref.invalidate(_ibWithdrawProvider), icon: const Icon(Icons.refresh))],
+      actions: [portalAction(Icons.refresh_rounded, () => ref.invalidate(_ibWithdrawProvider), tooltip: 'Refresh')],
       child: data.when(
         loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
         error: (e, _) => ListView(padding: const EdgeInsets.all(16), children: [
@@ -1080,7 +1266,7 @@ class _IbWithdrawScreenState extends ConsumerState<IbWithdrawScreen> {
                   _ok ? Text(_msg!, style: const TextStyle(color: _kGreen, fontWeight: FontWeight.w600)) : ErrorBox(_msg!),
                   const SizedBox(height: 10),
                 ],
-                FilledButton(onPressed: _busy ? null : _submit, style: navyButton(), child: Text(_busy ? 'Submitting…' : 'Request withdrawal')),
+                FilledButton(onPressed: _busy ? null : _submit, style: iosPageButton(), child: Text(_busy ? 'Submitting…' : 'Request withdrawal')),
               ],
               const SizedBox(height: 22),
               _sectionTitle('History'),
@@ -1112,6 +1298,7 @@ class IbTeamReportScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final data = ref.watch(_ibTeamReportProvider(kind));
     return PortalPage(
+      iosStyle: true,
       title: kind == 'deposits' ? 'Team Deposits' : 'Team Withdrawals',
       actions: [IconButton(onPressed: () => ref.invalidate(_ibTeamReportProvider(kind)), icon: const Icon(Icons.refresh))],
       child: data.when(

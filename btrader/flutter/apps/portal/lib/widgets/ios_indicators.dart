@@ -26,10 +26,13 @@ class IosPalette {
 
 /// MT5 iOS page header: round back button, centred title, optional round action on the right.
 class IosPageHeader extends StatelessWidget implements PreferredSizeWidget {
-  const IosPageHeader({super.key, required this.title, this.trailing, this.backKey});
+  const IosPageHeader({super.key, required this.title, this.trailing, this.backKey, this.onBack});
   final String title;
   final Widget? trailing;
   final Key? backKey;
+
+  /// What the back button does; by default the page is popped.
+  final VoidCallback? onBack;
 
   @override
   Size get preferredSize => const Size.fromHeight(56);
@@ -45,7 +48,7 @@ class IosPageHeader extends StatelessWidget implements PreferredSizeWidget {
           Text(title, style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w700, color: p.ink)),
           Positioned(
             left: 12,
-            child: IosRoundIcon(key: backKey ?? const ValueKey('ios-page-back'), icon: Icons.arrow_back_ios_new, onTap: () => Navigator.of(context).maybePop()),
+            child: IosRoundIcon(key: backKey ?? const ValueKey('ios-page-back'), icon: Icons.arrow_back_ios_new, onTap: onBack ?? () => Navigator.of(context).maybePop()),
           ),
           if (trailing != null) Positioned(right: 12, child: trailing!),
         ]),
