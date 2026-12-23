@@ -5,6 +5,7 @@ import 'package:btrader_core/btrader_core.dart';
 
 import '../crm/crm.dart';
 import '../widgets/auth_page.dart';
+import '../widgets/ios_glass.dart' show iosGlass;
 import '../widgets/otp_code_field.dart';
 import '../widgets/password_field.dart';
 
@@ -93,20 +94,30 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   Widget build(BuildContext context) {
     return AuthPage(
       title: 'Forgot password',
+      iosStyle: true,
       onBack: () => context.canPop() ? context.pop() : context.go('/login'),
       children: [
+        if (iosGlass)
+          AuthIosHero(
+            icon: _codeSent ? Icons.mark_email_read_rounded : Icons.lock_reset_rounded,
+            title: _codeSent ? 'Check your email' : 'Reset password',
+            subtitle: _codeSent
+                ? 'Enter the 6-digit code we emailed you, then choose a new password.'
+                : 'Enter the email on your account. We will send a 6-digit code.',
+          )
+        else
         Text(
           _codeSent
               ? 'Enter the 6-digit code we emailed you, then choose a new password.'
               : 'Enter the email on your account. We will send a 6-digit code.',
           style: TextStyle(color: Colors.grey.shade700, fontSize: 15, height: 1.4),
         ),
-        const SizedBox(height: 22),
+        if (!iosGlass) const SizedBox(height: 22),
         TextField(
           controller: _email,
           keyboardType: TextInputType.emailAddress,
           enabled: !_codeSent,
-          decoration: authField('Email'),
+          decoration: authField('Email', ios: true),
         ),
         if (!_codeSent) ...[
           const SizedBox(height: 16),
@@ -115,8 +126,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy ? null : _send,
-            style: authPrimaryButton(),
-            child: Text(_busy ? 'Sending…' : 'Send code', style: const TextStyle(fontWeight: FontWeight.w700)),
+            style: authIosButton(),
+            child: Text(_busy ? 'Sending…' : 'Send code', style: TextStyle(fontWeight: iosGlass ? FontWeight.w600 : FontWeight.w700)),
           ),
         ] else ...[
           const SizedBox(height: 14),
@@ -124,12 +135,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           const SizedBox(height: 12),
           PasswordField(
             controller: _pass,
-            decoration: authField('New password', helper: 'At least 8 characters'),
+            decoration: authField('New password', helper: 'At least 8 characters', ios: true),
           ),
           const SizedBox(height: 12),
           PasswordField(
             controller: _confirm,
-            decoration: authField('Confirm password'),
+            decoration: authField('Confirm password', ios: true),
           ),
           const SizedBox(height: 16),
           if (_ok != null) Text(_ok!, style: const TextStyle(color: Color(0xFF0B7A4B), height: 1.35)),
@@ -137,8 +148,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           const SizedBox(height: 16),
           FilledButton(
             onPressed: _busy ? null : _save,
-            style: authPrimaryButton(),
-            child: Text(_busy ? 'Saving…' : 'Set new password', style: const TextStyle(fontWeight: FontWeight.w700)),
+            style: authIosButton(),
+            child: Text(_busy ? 'Saving…' : 'Set new password', style: TextStyle(fontWeight: iosGlass ? FontWeight.w600 : FontWeight.w700)),
           ),
           TextButton(
             onPressed: _busy ? null : _send,

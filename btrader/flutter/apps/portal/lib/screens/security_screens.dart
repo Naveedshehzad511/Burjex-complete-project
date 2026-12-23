@@ -8,6 +8,8 @@ import 'package:local_auth/local_auth.dart';
 import '../crm/crm.dart';
 import '../security/app_lock.dart';
 import '../main.dart' show kNavy;
+import '../widgets/ios_glass.dart' show iosGlass;
+import '../widgets/ios_indicators.dart' show IosPalette, IosRoundIcon;
 import '../widgets/portal_ui.dart';
 import '../state/start_route.dart';
 import '../widgets/otp_code_field.dart';
@@ -402,6 +404,7 @@ class _ForgotPinFlowState extends ConsumerState<ForgotPinFlow> {
         footer: TextButton(onPressed: widget.onCancel, child: const Text('Cancel')),
       );
     }
+    if (iosGlass) return _ios(context);
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.symmetric(horizontal: 28),
@@ -429,6 +432,88 @@ class _ForgotPinFlowState extends ConsumerState<ForgotPinFlow> {
           TextButton(onPressed: widget.onCancel, child: const Text('Cancel')),
         ]),
       ),
+    );
+  }
+
+  /// iPhone / iPad: the send-code and enter-code steps on an iOS grey page, with a coloured badge, a big title,
+  /// a white code field and a blue button. Same steps and checks as above.
+  Widget _ios(BuildContext context) {
+    final p = IosPalette(context);
+    const blue = Color(0xFF007AFF);
+    final button = FilledButton.styleFrom(
+      backgroundColor: blue,
+      foregroundColor: Colors.white,
+      disabledBackgroundColor: blue.withValues(alpha: 0.35),
+      disabledForegroundColor: Colors.white,
+      minimumSize: const Size.fromHeight(52),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      textStyle: const TextStyle(fontFamily: kAppFontFamily, fontSize: 17, fontWeight: FontWeight.w600),
+    );
+    Widget message(String text, Color color) => Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Text(text, textAlign: TextAlign.center, style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w600)),
+        );
+    return ColoredBox(
+      color: p.bg,
+      child: Column(children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: IosRoundIcon(key: const ValueKey('forgot-pin-close'), icon: Icons.close_rounded, onTap: widget.onCancel),
+          ),
+        ),
+        Expanded(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Center(
+                    child: Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        color: _step == 0 ? const Color(0xFFFF9500) : blue,
+                        borderRadius: BorderRadius.circular(20),
+                        boxShadow: [BoxShadow(color: (_step == 0 ? const Color(0xFFFF9500) : blue).withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 7))],
+                      ),
+                      child: Icon(_step == 0 ? Icons.pin_rounded : Icons.mark_email_read_rounded, color: Colors.white, size: 34),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(_step == 0 ? 'Forgot your PIN?' : 'Check your email',
+                      textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: p.ink)),
+                  const SizedBox(height: 6),
+                  Text(
+                    _step == 0 ? 'We will email a 6-digit code to your registered address. You stay signed in.' : 'Enter the 6-digit code we emailed you.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 15.5, height: 1.35, color: p.grey),
+                  ),
+                  const SizedBox(height: 26),
+                  if (_step == 0)
+                    FilledButton(onPressed: _busy ? null : _send, style: button, child: Text(_busy ? 'Sending…' : 'Send code'))
+                  else ...[
+                    OtpCodeField(controller: _code, fieldKey: const ValueKey('pin-otp-code'), onChanged: (_) => setState(() {})),
+                    const SizedBox(height: 16),
+                    FilledButton(onPressed: _busy || _code.text.length != 6 ? null : _verify, style: button, child: Text(_busy ? 'Checking…' : 'Verify')),
+                    const SizedBox(height: 6),
+                    TextButton(
+                      onPressed: _busy ? null : () => _send(again: true),
+                      child: const Text('Send a new code', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: blue)),
+                    ),
+                  ],
+                  if (_notice != null) message(_notice!, const Color(0xFF1F9D46)),
+                  if (_error != null) message(_error!, const Color(0xFFFF3B30)),
+                  const SizedBox(height: 4),
+                  TextButton(onPressed: widget.onCancel, child: Text('Cancel', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: p.grey))),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ]),
     );
   }
 }

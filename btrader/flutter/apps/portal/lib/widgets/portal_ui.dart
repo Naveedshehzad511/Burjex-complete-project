@@ -1,3 +1,4 @@
+import 'package:btrader_core/btrader_core.dart' show kAppFontFamily;
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
@@ -32,7 +33,8 @@ class IosHeaderAction extends StatelessWidget {
 InputDecoration portalField(BuildContext context, String label, {Widget? suffix, String? helper, bool ios = false}) {
   if ((ios && iosGlass) || IosPortalScope.of(context)) {
     final p = IosPalette(context);
-    OutlineInputBorder b(Color c, [double w = 0]) => OutlineInputBorder(
+    // Underline-style borders keep the floating label inside the white box (an outline would lift it onto the edge).
+    UnderlineInputBorder b(Color c, [double w = 0]) => UnderlineInputBorder(
         borderRadius: BorderRadius.circular(14), borderSide: w == 0 ? BorderSide.none : BorderSide(color: c, width: w));
     return InputDecoration(
       labelText: label,
@@ -41,7 +43,7 @@ InputDecoration portalField(BuildContext context, String label, {Widget? suffix,
       filled: true,
       fillColor: p.card,
       labelStyle: TextStyle(color: p.grey, fontWeight: FontWeight.w500),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 17),
+      contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       border: b(p.sep),
       enabledBorder: b(p.sep),
       focusedBorder: b(const Color(0xFF007AFF), 1.5),
@@ -73,7 +75,7 @@ ButtonStyle iosPageButton({Color color = const Color(0xFF007AFF)}) => iosGlass
         foregroundColor: Colors.white,
         minimumSize: const Size.fromHeight(52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 17),
+        textStyle: const TextStyle(fontFamily: kAppFontFamily, fontWeight: FontWeight.w600, fontSize: 17),
       )
     : navyButton();
 

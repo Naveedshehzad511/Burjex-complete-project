@@ -6,6 +6,8 @@ import 'package:go_router/go_router.dart';
 import '../crm/crm.dart';
 import '../main.dart' show kNavy;
 import '../widgets/app_version.dart';
+import '../widgets/ios_indicators.dart' show IosPalette;
+import '../widgets/ios_glass.dart' show iosGlass;
 import '../widgets/portal_ui.dart';
 import 'security_screens.dart';
 import '../widgets/password_field.dart';
@@ -101,6 +103,7 @@ class _OpenAccountScreenState extends ConsumerState<OpenAccountScreen> {
   Widget build(BuildContext context) {
     final types = ref.watch(_accountTypesProvider);
     return PortalPage(
+      iosStyle: true,
       title: widget.demo ? 'Open Demo Account' : 'Open Real Account',
       child: types.when(
         loading: () => const Center(child: CircularProgressIndicator(strokeWidth: 2)),
@@ -113,11 +116,16 @@ class _OpenAccountScreenState extends ConsumerState<OpenAccountScreen> {
           final lev = type.leverages;
           final levValue = lev.contains(_leverage) ? _leverage! : lev.first;
           return ListView(padding: const EdgeInsets.all(16), children: [
-            const Text('Choose an account type', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 12),
+            if (iosGlass) ...[
+              _iosHead(context, widget.demo),
+              _iosSection(context, 'Account'),
+            ] else ...[
+              const Text('Choose an account type', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+              const SizedBox(height: 12),
+            ],
             DropdownButtonFormField<int>(
               initialValue: type.id,
-              decoration: portalField(context, 'Account type'),
+              decoration: portalField(ios: true, context, 'Account type'),
               items: [for (final t in d.types) DropdownMenuItem(value: t.id, child: Text(t.name))],
               onChanged: (v) => setState(() {
                 _typeId = v;
@@ -127,29 +135,29 @@ class _OpenAccountScreenState extends ConsumerState<OpenAccountScreen> {
             const SizedBox(height: 12),
             DropdownButtonFormField<int>(
               initialValue: levValue,
-              decoration: portalField(context, 'Leverage'),
+              decoration: portalField(ios: true, context, 'Leverage'),
               items: [for (final l in lev) DropdownMenuItem(value: l, child: Text('1:$l'))],
               onChanged: (v) => setState(() => _leverage = v),
             ),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               initialValue: d.currencies.contains(_currency) ? _currency : d.currencies.first,
-              decoration: portalField(context, 'Currency'),
+              decoration: portalField(ios: true, context, 'Currency'),
               items: [for (final c in d.currencies) DropdownMenuItem(value: c, child: Text(c))],
               onChanged: (v) => setState(() => _currency = v ?? _currency),
             ),
+            if (iosGlass) _iosSection(context, 'Passwords') else const SizedBox(height: 12),
+            PasswordField(controller: _main, decoration: portalField(ios: true, context, 'Trading password')),
             const SizedBox(height: 12),
-            PasswordField(controller: _main, decoration: portalField(context, 'Trading password')),
-            const SizedBox(height: 12),
-            PasswordField(controller: _investor, decoration: portalField(context, 'Investor password')),
+            PasswordField(controller: _investor, decoration: portalField(ios: true, context, 'Investor password')),
             const SizedBox(height: 6),
             Text('Trading and investor passwords must differ (min. 8 characters). The investor password gives read-only access.',
-                style: TextStyle(fontSize: 12, color: Theme.of(context).hintColor)),
+                style: TextStyle(fontSize: iosGlass ? 13 : 12, color: iosGlass ? IosPalette(context).grey : Theme.of(context).hintColor)),
             if (_error != null) ...[const SizedBox(height: 12), ErrorBox(_error!)],
             const SizedBox(height: 18),
             FilledButton(
               onPressed: _busy ? null : () => _submit(type),
-              style: navyButton(),
+              style: iosPageButton(),
               child: Text(_busy ? 'Opening…' : (widget.demo ? '+ Open Demo Account' : '+ Open Real Account')),
             ),
           ]);
@@ -158,6 +166,34 @@ class _OpenAccountScreenState extends ConsumerState<OpenAccountScreen> {
     );
   }
 }
+
+/// iOS: the round badge and title over the Open Account form.
+Widget _iosHead(BuildContext context, bool demo) {
+  final p = IosPalette(context);
+  final c = demo ? const Color(0xFFFF9500) : const Color(0xFF34C759);
+  return Padding(
+    padding: const EdgeInsets.fromLTRB(4, 6, 4, 4),
+    child: Column(children: [
+      Container(
+        width: 64,
+        height: 64,
+        decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(18), boxShadow: [BoxShadow(color: c.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 6))]),
+        child: Icon(demo ? Icons.science_rounded : Icons.account_balance_wallet_rounded, color: Colors.white, size: 32),
+      ),
+      const SizedBox(height: 12),
+      Text(demo ? 'New Demo Account' : 'New Real Account', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: p.ink)),
+      const SizedBox(height: 4),
+      Text(demo ? 'Practise with virtual money, no risk.' : 'Choose the type, leverage and passwords.',
+          textAlign: TextAlign.center, style: TextStyle(fontSize: 15, color: p.grey)),
+    ]),
+  );
+}
+
+/// iOS grey section header inside a form.
+Widget _iosSection(BuildContext context, String t) => Padding(
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 8),
+      child: Text(t.toUpperCase(), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 0.3, color: IosPalette(context).grey)),
+    );
 
 // ── Profile ─────────────────────────────────────────────────────────────────
 

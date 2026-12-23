@@ -331,7 +331,7 @@ class _BalanceCard extends ConsumerWidget {
               disabledForegroundColor: Colors.white38,
               padding: const EdgeInsets.symmetric(vertical: 12),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(iosGlass ? 14 : 22)),
-              textStyle: TextStyle(fontWeight: iosGlass ? FontWeight.w600 : FontWeight.w700, fontSize: iosGlass ? 15 : 13),
+              textStyle: TextStyle(fontFamily: kAppFontFamily, fontWeight: iosGlass ? FontWeight.w600 : FontWeight.w700, fontSize: iosGlass ? 15 : 13),
             ),
             child: FittedBox(child: Text(label)),
           ),
