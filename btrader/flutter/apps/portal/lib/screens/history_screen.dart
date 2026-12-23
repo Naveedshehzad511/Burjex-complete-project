@@ -121,8 +121,23 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     _shownKey = key;
     _shownCount = count;
     if (!jump) return;
+    _jumpToEnd(0);
+  }
+
+  /// Jump to the newest deals and the totals at the bottom. The list builds its rows lazily, so the
+  /// first end is only an estimate: after a jump the rows near the end get laid out and the real end
+  /// moves further down. Jump again on the next frames until the end stops moving, so History never
+  /// opens half way up the list.
+  void _jumpToEnd(int tries) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      if (!mounted || !_scroll.hasClients) return;
+      final end = _scroll.position.maxScrollExtent;
+      if (_scroll.position.pixels != end) _scroll.jumpTo(end);
+      if (tries < 8) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scroll.hasClients && _scroll.position.maxScrollExtent != end) _jumpToEnd(tries + 1);
+        });
+      }
     });
   }
 
@@ -359,21 +374,32 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     );
   }
 
-  Widget _sumRow(BuildContext context, String k, String v, Color? color, {bool bold = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 1.5),
-        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          // Same type as the Trade screen's account summary.
-          Text(k, style: TextStyle(fontWeight: bold ? (iosGlass ? FontWeight.w700 : appW800) : FontWeight.w600, fontSize: 16, height: 1.2)),
-          Text(v,
-              style: TextStyle(
-                  fontSize: 16,
-                  height: 1.2,
-                  // iPhone: the same weight as the Trade tab's summary figures (MT5 iOS).
-                  fontWeight: iosGlass ? (bold ? FontWeight.w700 : FontWeight.w600) : appW800,
-                  color: color,
-                  fontFeatures: const [FontFeature.tabularFigures()])),
-        ]),
-      );
+  Widget _sumRow(BuildContext context, String k, String v, Color? color, {bool bold = false}) {
+    // iPhone (MT5 iOS): the totals in the same narrow font and size as the symbol on each deal row
+    // above, so the list and its totals read as one. Android / web keep the Trade-summary type.
+    final ios = iosGlass;
+    final light = Theme.of(context).brightness == Brightness.light;
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: ios ? 2.5 : 1.5),
+      child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text(k,
+            style: ios
+                ? TextStyle(fontFamily: kMt5TitleFont, fontSize: 18.5, height: 1.2, letterSpacing: 0, fontWeight: bold ? FontWeight.w700 : FontWeight.w600, color: light ? Colors.black : null)
+                : TextStyle(fontWeight: bold ? appW800 : FontWeight.w600, fontSize: 16, height: 1.2)),
+        Text(v,
+            style: ios
+                ? TextStyle(
+                    fontFamily: kMt5TitleFont,
+                    fontSize: 18.5,
+                    height: 1.2,
+                    letterSpacing: 0,
+                    fontWeight: bold ? FontWeight.w700 : FontWeight.w600,
+                    color: color ?? (light ? Colors.black : null),
+                    fontFeatures: const [FontFeature.tabularFigures()])
+                : TextStyle(fontSize: 16, height: 1.2, fontWeight: appW800, color: color, fontFeatures: const [FontFeature.tabularFigures()])),
+      ]),
+    );
+  }
 }
 
 class _HistoryRow extends StatelessWidget {

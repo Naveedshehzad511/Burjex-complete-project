@@ -84,8 +84,8 @@ Future<void> showIosActionSheet(
   return showCupertinoModalPopup<void>(
     context: context,
     builder: (ctx) => _iosLook(ctx, CupertinoActionSheet(
-      title: title == null ? null : Text(title),
-      message: message == null ? null : Text(message),
+      title: title == null ? null : Text(title, style: const TextStyle(fontWeight: _kIosCardTitle)),
+      message: message == null ? null : Text(message, style: const TextStyle(fontWeight: _kIosCardText)),
       actions: [
         for (final a in actions)
           CupertinoActionSheetAction(
@@ -95,18 +95,24 @@ Future<void> showIosActionSheet(
               Navigator.pop(ctx);
               a.onTap();
             },
-            child: Text(a.label),
+            child: Text(a.label, style: const TextStyle(fontWeight: _kIosCardText)),
           ),
       ],
       cancelButton: CupertinoActionSheetAction(
         key: const ValueKey('ios-sheet-cancel'),
         isDefaultAction: true,
         onPressed: () => Navigator.pop(ctx),
-        child: const Text('Cancel'),
+        child: const Text('Cancel', style: TextStyle(fontWeight: _kIosCardDefault)),
       ),
     )),
   );
 }
+
+/// iPhone alert / action-sheet text, one step heavier than Apple's default (400) so it reads firmly
+/// on the frosted card; the default (bold) choice stays a step above the rest.
+const _kIosCardText = FontWeight.w500;
+const _kIosCardDefault = FontWeight.w600;
+const _kIosCardTitle = FontWeight.w600;
 
 // ── Alert ───────────────────────────────────────────────────────────────────
 
@@ -144,16 +150,19 @@ Future<bool> showIosConfirm(
     context: context,
     barrierDismissible: true,
     builder: (ctx) => _iosLook(ctx, CupertinoAlertDialog(
-      title: Text(title),
-      content: message == null ? null : Text(message),
+      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+      content: message == null ? null : Text(message, style: const TextStyle(fontWeight: _kIosCardText)),
       actions: [
-        CupertinoDialogAction(key: const ValueKey('ios-confirm-cancel'), onPressed: () => Navigator.pop(ctx, false), child: Text(cancel)),
+        CupertinoDialogAction(
+            key: const ValueKey('ios-confirm-cancel'),
+            onPressed: () => Navigator.pop(ctx, false),
+            child: Text(cancel, style: const TextStyle(fontWeight: _kIosCardText))),
         CupertinoDialogAction(
           key: const ValueKey('ios-confirm-ok'),
           isDestructiveAction: destructive,
           isDefaultAction: !destructive,
           onPressed: () => Navigator.pop(ctx, true),
-          child: Text(confirm),
+          child: Text(confirm, style: TextStyle(fontWeight: destructive ? _kIosCardText : _kIosCardDefault)),
         ),
       ],
     )),
