@@ -118,7 +118,7 @@ class IosObjectsScreen extends ConsumerWidget {
                     child: Text(label,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w500, color: filled ? Colors.white : (color ?? p.ink))),
+                        style: TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: filled ? Colors.white : (color ?? p.ink))),
                   ),
                 ]),
               ),

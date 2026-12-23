@@ -42,7 +42,7 @@ class IosPageHeader extends StatelessWidget implements PreferredSizeWidget {
       child: SizedBox(
         height: 56,
         child: Stack(alignment: Alignment.center, children: [
-          Text(title, style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: p.ink)),
+          Text(title, style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w700, color: p.ink)),
           Positioned(
             left: 12,
             child: IosRoundIcon(key: backKey ?? const ValueKey('ios-page-back'), icon: Icons.arrow_back_ios_new, onTap: () => Navigator.of(context).maybePop()),
@@ -138,18 +138,18 @@ class IosRow extends StatelessWidget {
       highlightColor: p.pressed,
       splashColor: Colors.transparent,
       child: ConstrainedBox(
-        constraints: BoxConstraints(minHeight: subtitle == null ? 46 : 58),
+        constraints: BoxConstraints(minHeight: subtitle == null ? 46 : 60),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
           child: Row(children: [
             if (leading != null) ...[leading!, const SizedBox(width: 12)],
             Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(title, style: TextStyle(fontSize: 16, color: titleColor ?? p.ink)),
-                if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 13, color: p.grey)),
+                Text(title, style: TextStyle(fontSize: 17.5, height: 1.2, fontWeight: FontWeight.w500, color: titleColor ?? p.ink)),
+                if (subtitle != null) Text(subtitle!, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w500, color: p.grey)),
               ]),
             ),
-            if (value != null) Text(value!, style: TextStyle(fontSize: 16, color: p.grey)),
+            if (value != null) Text(value!, style: TextStyle(fontSize: 17.5, height: 1.2, fontWeight: FontWeight.w500, color: p.grey)),
             if (trailing != null) trailing!,
             if (chevron) Padding(padding: const EdgeInsets.only(left: 4), child: Icon(Icons.chevron_right, size: 20, color: p.grey)),
           ]),
@@ -265,7 +265,7 @@ class IosIndicatorsScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: Row(children: [
-                Expanded(child: Text(t, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: _blue))),
+                Expanded(child: Text(t, style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w600, color: _blue))),
                 const Icon(Icons.add_circle_outline, size: 22, color: _blue),
               ]),
             ),
@@ -297,7 +297,7 @@ class IosIndicatorsScreen extends ConsumerWidget {
             InkWell(
               key: const ValueKey('ios-ind-delete-all'),
               onTap: () => _confirmDeleteAll(context, ctrl),
-              child: const SizedBox(height: 46, child: Center(child: Text('Delete All', style: TextStyle(fontSize: 16, color: kIosSystemRed)))),
+              child: const SizedBox(height: 46, child: Center(child: Text('Delete All', style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w500, color: kIosSystemRed)))),
             ),
           ]),
         ],
@@ -438,7 +438,7 @@ class _IosIndicatorPropertiesScreenState extends ConsumerState<IosIndicatorPrope
             child: Text(f.isInt ? v.round().toString() : _fmt(v),
                 key: ValueKey('ios-ind-${f.key}-value'),
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16, color: _blue, fontFeatures: [FontFeature.tabularFigures()])),
+                style: const TextStyle(fontSize: 17.5, fontWeight: FontWeight.w500, color: _blue, fontFeatures: [FontFeature.tabularFigures()])),
           ),
         ),
         b('+', step, 'plus'),
@@ -526,7 +526,7 @@ class _IosIndicatorPropertiesScreenState extends ConsumerState<IosIndicatorPrope
                 ctrl.remove(widget.config.id);
                 Navigator.of(context).pop();
               },
-              child: const SizedBox(height: 46, child: Center(child: Text('Delete', style: TextStyle(fontSize: 16, color: kIosSystemRed)))),
+              child: const SizedBox(height: 46, child: Center(child: Text('Delete', style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w500, color: kIosSystemRed)))),
             ),
           ]),
         ],

@@ -28,6 +28,13 @@ DateTime serverTime(DateTime d) => d.toUtc().add(Duration(seconds: serverUtcOffs
 String dateTime(DateTime d) => _dt.format(serverTime(d));
 String hms(DateTime d) => _hms.format(serverTime(d));
 
+/// MT5's date and time: 2026.12.21 17:18:29, server time.
+String mt5DateTime(DateTime d) {
+  final t = serverTime(d);
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${t.year}.${two(t.month)}.${two(t.day)} ${two(t.hour)}:${two(t.minute)}:${two(t.second)}';
+}
+
 /// MT5 "big figure" price split: the bulk of the number is normal-size, the two
 /// pip digits are enlarged, and (for 3/5-digit fractional-pip symbols) the last
 /// digit is a small superscript. e.g. 1.10379 → normal "1.10", big "37", sup "9".
