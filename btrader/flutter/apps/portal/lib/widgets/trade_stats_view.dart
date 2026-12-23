@@ -90,9 +90,6 @@ class TradeStatsView extends StatelessWidget {
       row(iosText('Largest Loss Trade', 'Largest loss'), s.largestLoss > 0 ? '-${money(s.largestLoss)}' : '—', color: s.largestLoss > 0 ? tc.down : null),
       row(iosText('Best Symbol', 'Best symbol'), '${symbolName(best.$1)}  ${signed(best.$2)}', color: pl(best.$2)),
       if (s.bySymbol.length > 1) row(iosText('Worst Symbol', 'Worst symbol'), '${symbolName(worst.$1)}  ${signed(worst.$2)}', color: pl(worst.$2)),
-      const SizedBox(height: 8),
-      Text('Each closed trade counts once, including its swap and commission. Deposits and withdrawals are not included.',
-          style: TextStyle(fontSize: 11.5, color: hint)),
     ]);
   }
 }
