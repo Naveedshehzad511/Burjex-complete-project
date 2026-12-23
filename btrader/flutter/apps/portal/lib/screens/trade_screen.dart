@@ -5,6 +5,7 @@ import 'package:btrader_core/btrader_core.dart';
 
 import '../widgets/trade_result.dart';
 import 'close_position_screen.dart';
+import 'modify_position_screen.dart';
 import '../state/market_order.dart';
 import '../widgets/margin_warning.dart';
 import '../widgets/trailing_stop_sheet.dart';
@@ -1184,7 +1185,39 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
         );
       });
 
+  /// Sends SL / TP for [p] (null removes it): the one request both the iPhone Modify window and the sheet use.
+  /// Market closed / no live price: nothing is sent and the user is told why. True when the server accepted it.
+  Future<bool> _saveSlTp(BuildContext context, WidgetRef ref, Position p, double? sl, double? tp, Future<void> Function() refresh) async {
+    final block = orderBlockFor(ref.read, p.symbol);
+    if (block != null) {
+      SoundService.instance.error();
+      Notice.of(context).show(block, kind: NoticeKind.error);
+      return false;
+    }
+    var ok = false;
+    try {
+      await ref.read(apiClientProvider).patch('/positions/${p.id}', {'slPrice': sl, 'tpPrice': tp});
+      SoundService.instance.orderModified(position: true);
+      ok = true;
+    } catch (e) {
+      // Server is authoritative — say why it refused, and reconcile.
+      SoundService.instance.error();
+      if (context.mounted) {
+        Notice.of(context).show(apiErrorMessage(e, fallback: iosText('Stop Loss / Take Profit not saved', 'Could not save SL/TP')), kind: NoticeKind.error);
+      }
+    }
+    await refresh();
+    return ok;
+  }
+
   Future<void> _modify(BuildContext context, WidgetRef ref, Position p, Future<void> Function() refresh) async {
+    // iPhone: MT5's Modify Position window (− / + per level, live prices, Modify). Same request as the sheet.
+    if (iosGlass) {
+      await Navigator.of(context, rootNavigator: true).push(MaterialPageRoute<void>(
+        builder: (ctx) => ModifyPositionScreen(position: p, onSave: (sl, tp) => _saveSlTp(ctx, ref, p, sl, tp, refresh)),
+      ));
+      return;
+    }
     final sl = TextEditingController(text: p.slPrice?.toString() ?? '');
     final tp = TextEditingController(text: p.tpPrice?.toString() ?? '');
     await showModalBottomSheet(
@@ -1203,28 +1236,8 @@ class _TradeScreenState extends ConsumerState<TradeScreen> {
             width: double.infinity,
             child: FilledButton(
               onPressed: () async {
-                // Market closed / no live price: nothing is sent, and the user is told why.
-                final block = orderBlockFor(ref.read, p.symbol);
-                if (block != null) {
-                  SoundService.instance.error();
-                  Notice.of(context).show(block, kind: NoticeKind.error);
-                  return;
-                }
-                try {
-                  await ref.read(apiClientProvider).patch('/positions/${p.id}', {
-                    'slPrice': double.tryParse(sl.text),
-                    'tpPrice': double.tryParse(tp.text),
-                  });
-                  SoundService.instance.orderModified(position: true);
-                  if (ctx.mounted) Navigator.pop(ctx);
-                } catch (e) {
-                  // Server is authoritative — say why it refused, and reconcile.
-                  SoundService.instance.error();
-                  if (context.mounted) {
-                    Notice.of(context).show(apiErrorMessage(e, fallback: iosText('Stop Loss / Take Profit not saved', 'Could not save SL/TP')), kind: NoticeKind.error);
-                  }
-                }
-                await refresh();
+                final ok = await _saveSlTp(context, ref, p, double.tryParse(sl.text), double.tryParse(tp.text), refresh);
+                if (ok && ctx.mounted) Navigator.pop(ctx);
               },
               child: Text(iosText('Save', 'Save SL/TP')),
             ),
