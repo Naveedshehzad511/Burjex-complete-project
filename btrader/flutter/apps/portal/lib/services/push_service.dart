@@ -65,14 +65,36 @@ class PushService {
   Future<void> register(String crmToken) async {
     _crmToken = crmToken;
     if (!await _init()) return;
-    try {
-      final m = FirebaseMessaging.instance;
-      final token = await m.getToken();
-      if (token != null && token.isNotEmpty) await _send(token);
-      _refreshSub ??= m.onTokenRefresh.listen(_send, onError: (_) {});
-    } catch (e) {
-      debugPrint('Push register failed: $e');
+    final m = FirebaseMessaging.instance;
+    _refreshSub ??= m.onTokenRefresh.listen(_send, onError: (_) {});
+    // iPhone: Firebase's token needs Apple's (APNs) token first, which arrives a moment after the permission
+    // prompt. Asking too early throws ("APNS token has not been set yet") and the phone was never registered,
+    // so no push ever reached it. Wait for Apple's token, and try again a little later if it is still missing.
+    for (final wait in const [Duration.zero, Duration(seconds: 20), Duration(seconds: 60)]) {
+      if (wait > Duration.zero) await Future<void>.delayed(wait);
+      if (_crmToken != crmToken) return; // signed out meanwhile
+      try {
+        if (defaultTargetPlatform == TargetPlatform.iOS && !await _apnsReady(m)) continue;
+        final token = await m.getToken();
+        if (token != null && token.isNotEmpty) {
+          await _send(token);
+          return;
+        }
+      } catch (e) {
+        debugPrint('Push register failed: $e');
+      }
     }
+  }
+
+  /// Waits up to ~10 s for Apple's push token (iPhone only).
+  Future<bool> _apnsReady(FirebaseMessaging m) async {
+    for (var i = 0; i < 20; i++) {
+      try {
+        if ((await m.getAPNSToken()) != null) return true;
+      } catch (_) {/* not ready yet */}
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+    }
+    return false;
   }
 
   Future<void> _send(String deviceToken) async {
