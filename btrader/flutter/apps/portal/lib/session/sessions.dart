@@ -22,6 +22,7 @@ class ActiveTrading {
     this.holderName = '',
     this.loading = false,
     this.error,
+    this.reconnecting = false,
   });
   final String? login;
   final String? accountId;
@@ -34,6 +35,10 @@ class ActiveTrading {
   final String holderName;
   final bool loading;
   final String? error;
+
+  /// [error] is only "the server could not be reached" and the app is trying again by itself
+  /// (see [TradingSessionController.openOwn]). The chart does not show a Retry bar for it.
+  final bool reconnecting;
   bool get ready => accountId != null && !loading;
 }
 
@@ -279,15 +284,54 @@ class TradingSessionController extends StateNotifier<ActiveTrading> {
             holderName: '${tokens['holderName'] ?? ''}',
           );
           _remember(login, managed: false);
+          _retryTry = 0;
         } catch (e) {
-          state = ActiveTrading(login: login, error: e is DioException ? _gwMessage(e, crmMessage(e)) : 'Could not open the account.');
+          // No answer at all (a network blip while the app opens or comes back): try again by itself
+          // instead of leaving a Retry bar up while the prices keep streaming. Real answers (wrong
+          // password, account disabled, ...) are shown as before and are not retried.
+          final offline = e is DioException && e.response == null;
+          state = ActiveTrading(
+            login: login,
+            error: e is DioException ? _gwMessage(e, crmMessage(e)) : 'Could not open the account.',
+            reconnecting: offline,
+          );
+          if (offline) _retryLater(login);
         }
       });
+  }
+
+  Timer? _retry;
+  int _retryTry = 0;
+
+  /// After 2, 4, 8, 15 s, then every 30 s, while that same account is still failing to open.
+  void _retryLater(String login) {
+    _retry?.cancel();
+    const waits = [2, 4, 8, 15, 30];
+    final wait = waits[_retryTry.clamp(0, waits.length - 1)];
+    _retryTry++;
+    _retry = Timer(Duration(seconds: wait), () {
+      if (!mounted) return;
+      final s = state;
+      if (s.login == login && s.reconnecting && !s.loading) openOwn(login);
+    });
+  }
+
+  void _stopRetry() {
+    _retry?.cancel();
+    _retry = null;
+    _retryTry = 0;
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
   }
 
   /// "+" flow: sign into any trading account with its trading OR investor password.
   /// Returns null on success, otherwise the message to show in the dialog.
   Future<String?> addManaged(String login, String password) async {
+    _stopRetry();
     String? result;
     await _run(() async {
       final prev = state;
@@ -326,6 +370,7 @@ class TradingSessionController extends StateNotifier<ActiveTrading> {
 
   /// One-tap switch to a saved managed account — refresh-token based, no password.
   Future<String?> openManaged(ManagedAccount a) async {
+    _stopRetry();
     String? result;
     await _run(() async {
       final prev = state;
@@ -358,6 +403,7 @@ class TradingSessionController extends StateNotifier<ActiveTrading> {
 
   /// Sign-out: forget the session and what was remembered for the next start.
   void reset() {
+    _stopRetry();
     state = const ActiveTrading();
     unawaited(LastTrading.clear());
   }

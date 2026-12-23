@@ -225,6 +225,9 @@ class ActiveAccountBar extends ConsumerWidget {
     // dashboard): after a refresh it flashed over the chart while the session restored. Errors,
     // read-only and managed sessions still show.
     if (onlyWhenSpecial && !(s.managed || s.readonly || s.error != null)) return const SizedBox.shrink();
+    // A dropped connection that the app is already retrying by itself: no red Retry bar over the chart
+    // (the prices are usually still streaming). It clears itself once the account opens.
+    if (onlyWhenSpecial && s.reconnecting && !s.managed && !s.readonly) return const SizedBox.shrink();
     return Container(
       margin: EdgeInsets.fromLTRB(16, compact ? 4 : 8, 16, compact ? 2 : 4),
       // The compact bar (over the chart) takes only the room its one line needs.
