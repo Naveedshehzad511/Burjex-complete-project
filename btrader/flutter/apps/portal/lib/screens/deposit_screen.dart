@@ -25,16 +25,21 @@ import '../widgets/portal_ui.dart';
 /// - [crypto]  a fixed wallet address the admin configured;
 /// - [gateway] a payment provider (Match2Pay): the client picks a network and pays on the
 ///             provider's page. Nothing to upload.
-/// - [upi]     SmilePayz India UPI (web only): the client enters rupees and pays on SmilePayz's page;
+/// - [upi]     SmilePayz India UPI (website and Android app): the client enters rupees and pays on SmilePayz's page;
 ///             the CRM credits the account only when SmilePayz confirms the payment.
 enum DepositKind { manual, crypto, gateway, upi }
 
 /// The id the India UPI card uses in this screen (it is not a CRM payment gateway row).
 const kUpiMethodId = -1;
 
-/// India UPI is offered on the website only, not in the phone apps. Replaceable in tests.
+/// Where India UPI is offered: the website and the Android app. Never on iPhone / iPad, where the app has no
+/// deposits at all ([hideFunding]).
+bool upiAllowedOn({required bool web, required TargetPlatform platform}) =>
+    web || platform == TargetPlatform.android;
+
+/// Whether this build offers India UPI ([upiAllowedOn]). Replaceable in tests.
 @visibleForTesting
-bool upiOnThisPlatform = kIsWeb;
+bool upiOnThisPlatform = upiAllowedOn(web: kIsWeb, platform: defaultTargetPlatform);
 
 /// One deposit method as the admin configured it in the CRM (`/deposits/methods/` `gateways[]`).
 class DepositMethod {
@@ -178,7 +183,7 @@ class DepositSetup {
         networks: const [],
       );
 
-  /// The India UPI card, when the CRM has it switched on and this is the website.
+  /// The India UPI card, when the CRM has it switched on and this platform offers it ([upiOnThisPlatform]).
   static DepositMethod? _upi(Object? raw) {
     if (!upiOnThisPlatform || raw is! Map || raw['enabled'] != true) return null;
     final rate = double.tryParse(DepositMethod._s(raw['inr_per_usd'])) ?? 0;
@@ -1088,6 +1093,8 @@ class _UpiOrderStatusState extends ConsumerState<UpiOrderStatus> {
         const Center(child: Padding(padding: EdgeInsets.all(12), child: CircularProgressIndicator(strokeWidth: 2)))
       else if (_open.contains(status))
         Text(
+            // In the app the payment page opens in the browser: say where to come back to.
+            '${kIsWeb ? '' : 'After paying, come back to this app. '}'
             'If you have paid, this page updates by itself once SmilePayz confirms it. You can also leave; '
             'your balance is credited automatically.',
             textAlign: TextAlign.center,

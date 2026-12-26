@@ -309,7 +309,14 @@ void main() {
     expect(find.text('100648 — Balance 4.52'), findsOneWidget);
   });
 
-  group('India UPI (SmilePayz, website only)', () {
+  test('India UPI is offered on the website and in the Android app, never on iPhone / iPad', () {
+    expect(upiAllowedOn(web: true, platform: TargetPlatform.iOS), isTrue);
+    expect(upiAllowedOn(web: false, platform: TargetPlatform.android), isTrue);
+    expect(upiAllowedOn(web: false, platform: TargetPlatform.iOS), isFalse);
+    expect(upiAllowedOn(web: false, platform: TargetPlatform.macOS), isFalse);
+  });
+
+  group('India UPI (SmilePayz, website and Android app)', () {
     const spz = {'enabled': true, 'name': 'India UPI', 'currency': 'INR', 'inr_per_usd': '85.0000', 'min_amount': '500.00', 'max_amount': '0.00'};
     setUp(() => upiOnThisPlatform = true);
     tearDown(() => upiOnThisPlatform = false);
@@ -320,7 +327,7 @@ void main() {
       expect(upiUsdEstimate(1000, 0), 0);
     });
 
-    testWidgets('not offered in the phone apps', (t) async {
+    testWidgets('not offered where the platform has no UPI (iPhone)', (t) async {
       upiOnThisPlatform = false;
       await _pump(t, [_bank], smilepayz: spz);
       expect(find.byKey(const ValueKey('deposit-method-$kUpiMethodId')), findsNothing);
